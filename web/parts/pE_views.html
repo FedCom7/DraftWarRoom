@@ -74,7 +74,26 @@
   <div class="an-bar" id="wv-rules" style="margin-top:-4px"></div>
   <div class="strip" id="wv-strip"></div>
 
-  <div class="an-grid" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+  <div class="wv-sec"><h3>Piano d'azione</h3><span style="color:var(--k-muted);font-size:12px">chi non toccare, chi mollare, chi tenere d'occhio</span></div>
+  <div class="wx-grid">
+    <div class="chartcard"><h3>Da non tagliare</h3>
+      <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo. Le mosse qui sotto non li toccano.</p>
+      <div id="wx-protect"></div></div>
+    <div class="chartcard"><h3>Kicker e difese</h3>
+      <p class="cn">Si cambiano solo con altri kicker e difese, contando il bye. Un K/DST fra i migliori della lega si lascia, salvo un salto molto grande.</p>
+      <div id="wx-kd"></div></div>
+    <div class="chartcard"><h3>Panchina: chi ti fa perdere tempo</h3>
+      <p class="cn">Un giocatore in panchina per più giornate senza mai entrare nella formazione ideale e senza segnali di ritorno è un posto sprecato: il sistema dà una scadenza prima del taglio, così non si resta per speranza.</p>
+      <div id="wx-bench" style="overflow-x:auto"></div></div>
+    <div class="chartcard"><h3>Appena acceso</h3>
+      <div id="wx-new" style="overflow-x:auto"></div></div>
+    <div class="chartcard"><h3>Radar: chi può diventare forte</h3>
+      <p class="cn">Probabilità di breakout dei liberi (diventare da titolare nel resto della stagione) dal modello addestrato sugli anni passati: utilizzo, snap, target share, punti contro punti attesi dall'utilizzo, compagni assenti, forza dell'attacco. Il filtro reparto è quello in alto.</p>
+      <div id="wx-radar" style="overflow-x:auto"></div></div>
+
+  </div>
+
+  <div class="an-grid" style="grid-template-columns:minmax(0,1fr)">
     <div class="chartcard">
       <h3>Le mosse che rafforzano la formazione</h3>
       <p class="cn" id="wv-moves-cn"></p>
@@ -148,6 +167,11 @@
       <span style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--k-muted)">Colonne <span class="chips" id="wv-cg"></span></span>
     </div>
     <div class="tscroll"><table class="antable wv-tab" id="wv-table" data-clip="25"></table></div>
+  </div>
+
+  <div class="chartcard" style="margin-top:10px">
+    <h3>Che cosa dicono gli anni passati</h3>
+    <div id="wx-hist" style="overflow-x:auto"></div>
   </div>
 </div>
 </div>

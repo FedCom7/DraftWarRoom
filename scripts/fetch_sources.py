@@ -142,6 +142,18 @@ def main():
     for season in (y, prev):
         save(f"nflverse/injuries_{season}.csv",
              get(f"{NFLVERSE}/injuries/injuries_{season}.csv"), f"infortuni {season}")
+    # Storico NFL completo (2019 → anno prima del precedente): serve al laboratorio waiver
+    # per misurare, sulle stagioni passate, che segnali precedono un breakout. Le stagioni
+    # chiuse non cambiano: si scaricano una volta sola.
+    for season in range(2019, prev):
+        for kind, folder in (("stats_player_week", "stats_player"), ("snap_counts", "snap_counts")):
+            name = f"nflverse/{kind}_{season}.csv"
+            if os.path.exists(os.path.join(RAW, name)):
+                continue
+            try:
+                save(name, get(f"{NFLVERSE}/{folder}/{kind}_{season}.csv"), f"{kind} {season} (storico)")
+            except RuntimeError as err:
+                print(f"  {kind} {season} non disponibile: {err}")
     # Next Gen Stats: nflverse non pubblica i file per singolo anno recenti, ma
     # quelli multi-anno compressi contengono anche 2025 e 2026.
     for kind in ("receiving", "rushing", "passing"):

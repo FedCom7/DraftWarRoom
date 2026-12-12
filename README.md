@@ -56,6 +56,18 @@ dell'interfaccia è lo stesso, cambia solo come arrivano i dati.
 
 Quando un dato esiste su più fonti vince quella più in alto; quando manca si scende.
 
+### Laboratorio waiver (`scripts/waiver_lab.py`)
+
+Backtest sulle stagioni NFL 2019-2025 (`nflverse/stats_player_week_*` e `snap_counts_*`, scaricati
+una volta da `fetch_sources.py`): per ogni giocatore non ancora da titolare e ogni giornata di
+taglio misura quali segnali (livello e salto di utilizzo, snap, target share, punti contro punti
+attesi dall'utilizzo, compagni assenti, forza dell'attacco) precedono il diventare titolare.
+Una regressione logistica per ruolo, validata sugli ultimi due anni, dà la probabilità di
+breakout dei giocatori di oggi. Esce in `console.json` come `wlab`; il modello è in cache in
+`data/build/wlab_model.json`. La pagina Waiver lo usa per protezioni (K/DST migliori e
+infortunati da aspettare), panchina da svuotare con scadenza, radar dei liberi e storia dei
+non draftati diventati fondamentali.
+
 ### Statistiche unite (`scripts/merge_stats.py`)
 
 Per la stagione in corso ogni statistica, giornata per giornata, prende **ESPN se la
