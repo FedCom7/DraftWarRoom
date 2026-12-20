@@ -343,6 +343,64 @@ function computeAll(){
   RES={B,weeks,W,pr,title,inSemi};
 }
 
+/* ---------- waiver: i liberi che alzano la probabilità di titolo ---------- */
+const WLIM={QB:2,RB:4,WR:4,TE:2,K:1,DST:1};
+function usableWeeks(){return POW.filter(w=>w>W0()||(w===W0()&&!anyStarted()))}
+function wSig(){return[W0(),roster(MY).map(p=>p.id).sort().join(','),POOL.filter(p=>!p.own).length,...TEAMS().map(t=>roster(t).length)].join('|')}
+function pWeek(players,w){
+  const r=RES.weeks[w];if(!r)return null;
+  const ctx=makeCtx(players,w,r.opps),lk=locks(MY,w);
+  const extra=new Set(players.filter(p=>!p.own).map(p=>p.id));
+  const b=optimize(ctx,{forced:lk.forced,banned:lk.banned,lim:WLIM,extra});
+  return b?{P:b.P,ids:new Set(b.idx.map(i=>ctx.it[i].p.id))}:null;
+}
+function titleWith(Pw){return POW.reduce((s,w)=>s*(Pw[w]!=null?Pw[w]:(RES.pr[w]==null?0:RES.pr[w])),1)}
+let WSTATE={sig:'',rows:null,busy:false,tok:0},WCB=new Set();
+const wDone=()=>WCB.forEach(f=>{try{f(WSTATE)}catch(e){console.error(e)}});
+async function runWaiver(){
+  const sig=wSig();
+  if(WSTATE.sig===sig&&(WSTATE.rows||WSTATE.busy))return;
+  const tok=++WSTATE.tok;WSTATE.sig=sig;WSTATE.busy=true;WSTATE.rows=null;
+  const UW=usableWeeks();
+  if(!RES.inSemi||!UW.length){WSTATE.busy=false;WSTATE.rows=[];WSTATE.uw=UW;wDone();return}
+  const mine=roster(MY).filter(p=>{const lr=LROW.get(p.id);return!(lr&&lr.slot==='IR')});
+  const irs=roster(MY).filter(p=>!mine.includes(p));
+  const base={};UW.forEach(w=>{base[w]=pWeek(mine.concat(irs),w)});
+  const baseT=titleWith(Object.fromEntries(UW.map(w=>[w,base[w]?base[w].P:null])));
+  /* candidati: i migliori liberi di ogni reparto per media e per ceiling nelle giornate utili */
+  const fr=POOL.filter(p=>!p.own&&POSS.includes(p.pos));
+  const score=(p,f)=>avg(UW.map(w=>f(dist(p,w))))||0;
+  const cands=new Set();
+  POSS.forEach(pos=>{const a=fr.filter(p=>p.pos===pos&&UW.some(w=>dist(p,w).mu>0.5));
+    a.sort((x,y)=>score(y,d=>d.mu)-score(x,d=>d.mu)).slice(0,pos==='K'||pos==='DST'?5:8).forEach(p=>cands.add(p));
+    a.sort((x,y)=>score(y,d=>d.ceil)-score(x,d=>d.ceil)).slice(0,3).forEach(p=>cands.add(p))});
+  const out=[];let n=0;const list=[...cands];
+  for(const c of list){
+    if(tok!==WSTATE.tok)return;
+    if(++n%3===0){WSTATE.prog=[n,list.length];WCB.forEach(f=>{try{f(WSTATE,true)}catch(e){}});await new Promise(r=>setTimeout(r,0))}
+    const plus=mine.concat(irs,[c]);
+    const pw={};UW.forEach(w=>{pw[w]=pWeek(plus,w)});
+    const startsIn=UW.filter(w=>pw[w]&&pw[w].ids.has(c.id));
+    if(!startsIn.length){out.push({c,d:null,dT:0,dw:{},startsIn,why:'non entra mai in formazione'});continue}
+    /* chi tagliare: fra chi non serve in formazione, i tre con meno punti attesi; vince chi costa meno */
+    const used=new Set();UW.forEach(w=>pw[w]&&pw[w].ids.forEach(id=>used.add(id)));
+    const lockNow=locks(MY,W0()).forced;
+    const drops=mine.filter(p=>!used.has(p.id)&&!lockNow.has(p.id)).sort((a,b)=>score(a,d=>d.mu)-score(b,d=>d.mu)).slice(0,3);
+    /* e chi fa lo stesso ruolo: un D/ST o un K si cambiano di solito uno per uno */
+    mine.filter(p=>p.pos===c.pos&&!drops.includes(p)&&!lockNow.has(p.id)).forEach(p=>drops.push(p));
+    const tried=drops.map(d=>{const ros=plus.filter(p=>p.id!==d.id);const P={};UW.forEach(w=>{const x=pWeek(ros,w);P[w]=x?x.P:null});
+      return{d,T:titleWith(P),P}}).sort((a,b)=>b.T-a.T);
+    const bestD=tried[0]||null,alt=tried[1]||null;
+    if(!bestD){out.push({c,d:null,dT:0,dw:{},startsIn,why:'nessun taglio possibile senza perdere un titolare'});continue}
+    const dw={};UW.forEach(w=>{dw[w]=(bestD.P[w]||0)-(base[w]?base[w].P:0)});
+    out.push({c,d:bestD.d,dT:bestD.T-baseT,dw,startsIn,P:bestD.P,alt:alt?{d:alt.d,dT:alt.T-baseT}:null});
+  }
+  if(tok!==WSTATE.tok)return;
+  out.sort((a,b)=>b.dT-a.dT);
+  WSTATE.rows=out;WSTATE.busy=false;WSTATE.uw=UW;WSTATE.baseT=baseT;WSTATE.base=base;
+  wDone();
+}
+
 /* ---------- titolo e finale per tutte e quattro le squadre ---------- */
 function teamOdds(){
   const B=RES.B,out={};
@@ -386,6 +444,21 @@ function outlook(team,base){
   return out;
 }
 
+/* ---------- la formazione nella forma di pG_js.lineupOf: la consigliata per te, la più
+   probabile (per punti attesi) per gli altri; punti = media del motore, live ---------- */
+function lineupRows(t,w){
+  let slots;
+  if(t===MY&&RES.weeks[w]){const x=RES.weeks[w];slots=x.best.slots.map(i=>i>=0?x.ctx.it[i].p:null)}
+  else slots=teamLine(t,w).slots;
+  if(!slots||!slots.length)return null;
+  const ord=[0,1,2,5,3,4,6,7,8],labs=['QB','RB','RB','RB/WR','WR','WR','TE','D/ST','K'];
+  const pts=p=>dist(p,w).mu;
+  const rows=ord.map((k,i)=>({lab:labs[i],x:slots[k]?{p:slots[k],pts:pts(slots[k])}:null}));
+  const used=new Set(slots.filter(Boolean).map(p=>p.id));
+  const bench=roster(t).filter(p=>!used.has(p.id)).map(p=>({p,pts:pts(p)})).sort((a,b)=>b.pts-a.pts);
+  return{rows,bench};
+}
+
 /* ---------- aggiornamento: si ricalcola solo quando cambia qualcosa ---------- */
 let SIG='',ODDS=null;
 function sig(){
@@ -398,6 +471,7 @@ function ensure(force){
   const s=sig();
   if(!force&&s===SIG&&RES)return RES;
   STC.clear();computeAll();ODDS=teamOdds();SIG=s;
+  setTimeout(()=>{try{runWaiver()}catch(e){console.error('waiver',e)}},30);   // i liberi per il titolo, in sottofondo
   /* le pagine che leggono la simulazione di stagione vedono titolo e finale del motore */
   const sim=(((TOP.review||{}).outlook||{}).sim)||null;
   if(sim)Object.keys(ODDS).forEach(t=>{const x=sim[t];if(!x)return;
@@ -406,7 +480,8 @@ function ensure(force){
   return RES;
 }
 
-window.DWR_ENG={ensure,res:()=>RES,odds:()=>ODDS,outlook,
+window.DWR_ENG={ensure,res:()=>RES,odds:()=>ODDS,outlook,lineupRows,
+  waiver:()=>WSTATE,runWaiver,onWaiver:f=>WCB.add(f),usableWeeks,
   stats,CV,RHO,rho,dist,matchupOf,MLAB,muParts,injNow,roster,gameOf,kickOf,stateOf,oppTxt,anyStarted,
   makeCtx,evalSet,optimize,locks,teamLine,h2h,TEAMS,seeding,bracket,gameAt,done,winnerOf,semiWin,oppsForTeam,
   PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS,LROW:()=>LROW};

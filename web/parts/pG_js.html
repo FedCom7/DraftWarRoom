@@ -94,6 +94,11 @@ const mine=()=>POOL.filter(p=>p.own===MY).sort((a,b)=>b.proj-a.proj);
 const SLOTS=[['QB',['QB']],['RB',['RB']],['RB',['RB']],['RB/WR',['RB','WR']],['WR',['WR']],['WR',['WR']],['TE',['TE']],['D/ST',['DST']],['K',['K']]];
 const lineup=week=>lineupOf(MY,week);
 function lineupOf(teamId,week){
+  const E=window.DWR_ENG;                       // con il motore: la stessa formazione di ogni pagina, live
+  if(E&&E.res()&&week>=E.W0()&&week<=E.LASTW){const v=E.lineupRows(teamId,week);if(v)return v}
+  return lineupOf0(teamId,week);
+}
+function lineupOf0(teamId,week){
   const pl=POOL.filter(p=>p.own===teamId).map(p=>({p,pts:weekPts(p,week)})).sort((a,b)=>b.pts-a.pts);
   const used=new Set(),rows=[];
   SLOTS.forEach(([lab,el])=>{

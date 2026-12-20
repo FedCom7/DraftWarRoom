@@ -49,7 +49,8 @@ function renderWeek(){
 
   /* formazione schierata contro formazione migliore */
   const set=setLineup(MY), best=lineupOf(MY,W);
-  const projOf=r=>{const p=pOf(r.id);return p?M.weekPts(p,W):0};
+  const E=window.DWR_ENG,ER=E&&E.res(),EW=ER&&ER.weeks[W];
+  const projOf=r=>{const p=pOf(r.id);return p?(ER?E.dist(p,W).mu:M.weekPts(p,W)):0};
   const setSt=set.filter(r=>r.starter&&r.slot!=='IR');
   const setTot=setSt.reduce((s,r)=>s+projOf(r),0), bestTot=best.rows.reduce((s,r)=>s+(r.x?r.x.pts:0),0);
   const bestIds=new Set(best.rows.filter(r=>r.x).map(r=>r.x.p.id));
@@ -125,23 +126,31 @@ function renderWeek(){
     const fix=bench?`Metti ${esc(bench.p.name)} dalla panchina (${n1(bench.pts)} attesi).${fa&&fa.pts>bench.pts+2?` Meglio ancora il libero ${esc(fa.p.name)} (${fa.p.nfl}, ${n1(fa.pts)}).`:''}`
       :fa?`In rosa non hai un sostituto: il miglior libero è ${esc(fa.p.name)} (${fa.p.nfl}, ${n1(fa.pts)} attesi).`:'';
     if(p.bye===W)add('bad',`<b>${esc(p.name)}</b> (${r.slot}) è titolare ma è in <b>bye</b>.`,fix,rp&&rp.own!==MY?'waiver':'myteam',rp&&rp.own!==MY?'Waiver':'La mia rosa');
-    else if(OUT.includes(s))add(s==='D'?'warn':'bad',`<b>${esc(p.name)}</b> (${r.slot}) è <b>${esc(s)}</b>${s==='D'?' (in dubbio, probabilmente fuori)':''}.`,fix,'myteam','La mia rosa');
+    else if(OUT.includes(s))add(s==='D'?'warn':'bad',`<b>${esc(p.name)}</b> (${r.slot}) è <b>${esc(s)}</b>${s==='D'?' (in dubbio, probabilmente fuori)':''}.`,fix,'myteam','Rosa');
     else if(s==='Q')add('warn',`<b>${esc(p.name)}</b> (${r.slot}) è in dubbio (Q).`,`Controlla il report prima di ${fmtKick(kickOf(p.nfl,W))}: se non gioca, l'alternativa migliore in rosa è già nella formazione consigliata.`,'week','—');
   });
-  // 2. formazione non ottimale
-  if(bestTot-setTot>=1)add('bad',`La formazione schierata su ESPN lascia <b>${n1(bestTot-setTot)} punti attesi</b> rispetto a quella migliore.`,`Cambi segnati in rosso nella tabella qui sotto (${n1(setTot)} contro ${n1(bestTot)}).`,'week','—');
-  // 3. reparti senza riserve (QB singolo, TE singolo…)
-  ['QB','TE'].forEach(pos=>{const n=mine.filter(p=>p.pos===pos&&!OUT.includes(p.inj)).length;
-    if(n===0)add('bad',`Non hai un <b>${pos}</b> disponibile in rosa.`,'Serve un waiver prima della partita.','waiver','Waiver');});
+  // 2. formazione non ottimale: in probabilità di vittoria, come nella pagina Formazione
+  if(EW&&EW.espn){const d=EW.best.P-EW.espn.P;
+    if(d>=0.005)add(d>=0.02?'bad':'warn',`La formazione schierata su ESPN ti dà <b>${Math.round(EW.espn.P*100)}%</b> di vittoria, quella consigliata <b>${Math.round(EW.best.P*100)}%</b>.`,`Cambi evidenziati nella tabella qui sotto e nella pagina Formazione.`,'lineup','Formazione')}
+  else if(bestTot-setTot>=1)add('bad',`La formazione schierata su ESPN lascia <b>${n1(bestTot-setTot)} punti attesi</b> rispetto a quella migliore.`,`Cambi segnati in rosso nella tabella qui sotto (${n1(setTot)} contro ${n1(bestTot)}).`,'week','—');
+  // 3. reparti senza riserve (QB singolo, TE singolo…): se l'unico si fa male, lo slot resta vuoto
+  const WS=E?E.waiver():null,wrows=WS&&WS.rows?WS.rows:[];
+  ['QB','TE','K','DST'].forEach(pos=>{const n=mine.filter(p=>p.pos===pos&&!OUT.includes(injOf(p)&&injOf(p).s||p.inj)&&p.bye!==W).length;
+    if(n===0)add('bad',`Non hai un <b>${pos}</b> disponibile in rosa.`,'Serve un waiver prima della partita.','waiver','Waiver');
+    else if(n===1&&(pos==='QB'||pos==='TE')){const fa=wrows.filter(x=>x.c.pos===pos)[0];
+      add('warn',`Hai un solo <b>${pos}</b> disponibile: se si fa male, lo slot resta vuoto.`,fa?`Il miglior ${pos} libero per i playoff è ${esc(fa.c.name)} (${fa.c.nfl})${fa.dT>0.0005?`, che alza anche il titolo di ${(fa.dT*100).toFixed(1)} punti %`:''}.`:'Valuta una riserva dai liberi.','lineup','Formazione')}});
   // 4. giovedì
   const thu=setSt.map(r=>pOf(r.id)).filter(p=>p&&p.bye!==W&&(((TOP.nfl||{}).weekday||{})[String(W)]||{})[p.nfl]==='Thursday');
   if(thu.length){const k=kickOf(thu[0].nfl,W),st=stateOf(thu[0].nfl);
     add(st.state==='pre'?'warn':'info',`Giocano <b>giovedì sera</b> (notte fra giovedì e venerdì in Italia): ${thu.map(p=>esc(p.name)).join(', ')}.`,st.state==='pre'?`Si bloccano al calcio d'inizio, ${fmtKick(k)}: le decisioni su di loro vanno prese prima.`:'Partita già iniziata: sono bloccati.','week','—')}
   // 5. le prossime settimane con buchi
   const holes=ol.filter(r=>r.w>W&&r.w<=W+3&&r.holes.length);
-  if(holes.length)add('warn',`Buchi in formazione nelle prossime settimane: ${holes.map(r=>`<b>s${r.w}</b> (${r.holes.map(h=>h.lab+(h.p?' '+esc(last(h.p.name)):'')).join(', ')})`).join(' · ')}.`,'Bye o infortuni: si coprono con la panchina o con un waiver prima che arrivino.','myteam','La mia rosa');
-  // 6. liberi che battono un titolare
-  const top=free.filter(x=>x.v-weakest[x.p.pos]>=1.5).slice(0,3);
+  if(holes.length)add('warn',`Buchi in formazione nelle prossime settimane: ${holes.map(r=>`<b>s${r.w}</b> (${r.holes.map(h=>h.lab+(h.p?' '+esc(last(h.p.name)):'')).join(', ')})`).join(' · ')}.`,'Bye o infortuni: si coprono con la panchina o con un waiver prima che arrivino.','myteam','Rosa');
+  // 6. liberi: ai playoff conta quanto alzano il titolo (motore), prima quanto battono un titolare
+  const wgood=wrows.filter(x=>x.dT>=0.003).slice(0,3);
+  if(wgood.length)add('warn',`Liberi che alzano la probabilità di titolo: ${wgood.map(x=>`<b>${esc(x.c.name)}</b> (${x.c.pos}, +${(x.dT*100).toFixed(1)} punti %, taglia ${esc(x.d?x.d.name:'—')})`).join(', ')}.`,'Ogni libero è provato in rosa sulle giornate di playoff in cui può giocare.','lineup','Formazione');
+  else if(WS&&WS.busy)add('info','Sto provando i liberi per i playoff…','Il risultato compare qui da solo.','lineup','Formazione');
+  const top=wgood.length||(WS&&WS.rows&&WS.rows.length)?[]:free.filter(x=>x.v-weakest[x.p.pos]>=1.5).slice(0,3);
   if(top.length)add('warn',`Liberi che valgono più di un tuo titolare: ${top.map(x=>`<b>${esc(x.p.name)}</b> (${x.p.pos}, +${n1(x.v-weakest[x.p.pos])}/g)`).join(', ')}.`,'La pagina Waiver prova ogni sostituzione e dice chi tagliare.','waiver','Waiver');
   // 7. scadenza scambi
   if(R0.tradeDeadline){const days=Math.ceil((R0.tradeDeadline-now)/864e5);
@@ -152,13 +161,17 @@ function renderWeek(){
   if(wd.length){const td=new Date().getDay();let k=0;while(k<7&&!wd.includes((td+k)%7))k++;
     const names=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
     add('info',`Waiver: sei <b>${(ST[MY]||{}).waiver||'—'}°</b> nella priorità. Prossima elaborazione ${k===0?'oggi':names[(td+k)%7]}${R0.waiverHour!=null?' (ore '+R0.waiverHour+' orario ESPN)':''}.`,'Chi prende un giocatore dal waiver scende in fondo alla priorità; gli svincolati si prendono subito senza perderla.','waiver','Waiver');}
+  // 8b. playoff: dove sei e cosa serve
+  if(ER&&ER.inSemi&&W<=E.LASTW){const sw=ER.weeks[E.POW[0]],fw=ER.weeks[E.POW[1]];
+    add('info',`Playoff: titolo <b>${Math.round(ER.title*100)}%</b>. Semifinale (giornata ${E.POW[0]})${sw?` contro <b>${nmT(sw.opps[0].t)}</b>`:''} ${ER.pr[E.POW[0]]!=null?Math.round(ER.pr[E.POW[0]]*100)+'%':'—'}, finale ${ER.pr[E.POW[1]]!=null?Math.round(ER.pr[E.POW[1]]*100)+'%':'—'}${fw&&fw.opps.length>1?' (avversario: '+fw.opps.map(o=>`${ab(o.t)} ${Math.round(o.wt*100)}%`).join(', ')+')':''}.`,
+      'Formazione consigliata per ogni giornata e liberi che alzano il titolo nella pagina Formazione.','lineup','Formazione')}
   // 9. avversario
   if(opp){const issues=setLineup(opp).filter(r=>r.starter).map(r=>({r,p:pOf(r.id)})).filter(x=>x.p&&(x.p.bye===W||OUT.includes(x.r.inj||x.p.inj)));
     add('info',`Contro <b>${nmT(opp)}</b>: vittoria stimata <b>${cur.prob!=null?Math.round(cur.prob*100)+'%':'—'}</b> (${n1(cur.tot||0)} contro ${n1(cur.ot||0)} con le formazioni migliori).`,
-      issues.length?`Ha titolari che non giocano: ${issues.map(x=>esc(x.p.name)+(x.p.bye===W?' (bye)':' ('+(x.r.inj||x.p.inj)+')')).join(', ')}. Potrebbe correre al waiver.`:'Schiera una formazione completa.','matchup','Matchup');}
+      issues.length?`Ha titolari che non giocano: ${issues.map(x=>esc(x.p.name)+(x.p.bye===W?' (bye)':' ('+(x.r.inj||x.p.inj)+')')).join(', ')}. Potrebbe correre al waiver.`:'Schiera una formazione completa.','matchup','Sfida');}
   // 10. movimenti
   const others=TX.filter(t=>t.team!==MY);
-  if(others.length)add('info',`${others.length} mosse degli avversari negli ultimi 7 giorni.`,others.slice(0,3).map(t=>`${nmT(t.team)}: + ${t.add.map(i=>{const p=pOf(i);return p?esc(p.name):'#'+i}).join(', ')}`).join(' · '),'teams','Le squadre');
+  if(others.length)add('info',`${others.length} mosse degli avversari negli ultimi 7 giorni.`,others.slice(0,3).map(t=>`${nmT(t.team)}: + ${t.add.map(i=>{const p=pOf(i);return p?esc(p.name):'#'+i}).join(', ')}`).join(' · '),'teams','Lega');
   if(!todo.some(t=>t.lvl==='bad'||t.lvl==='warn'))todo.unshift({lvl:'ok',txt:'<b>Tutto a posto</b> per questa giornata.',sub:'Formazione completa e migliore, nessun infortunio aperto.'});
   const ordr={bad:0,warn:1,ok:2,info:3};todo.sort((a,b)=>ordr[a.lvl]-ordr[b.lvl]);
   $('#wk-todo').innerHTML=todo.map(t=>`<li class="${t.lvl}"><i></i><div>${t.txt}${t.sub?`<small>${t.sub}</small>`:''}</div>${t.link&&t.link!=='week'?`<a href="#${t.link}" data-view="${t.link}">${t.ll} →</a>`:'<span></span>'}</li>`).join('');
@@ -178,6 +191,10 @@ function renderWeek(){
       <div class="kv"><span>contro</span><b>${opp?nmT(opp):'—'}</b></div>
       <div class="kv"><span>vittoria stimata</span><b>${cur.prob!=null?Math.round(cur.prob*100)+'%':'—'}</b></div>
       <div class="verd">Sei ${(ST[MY]||{}).seed||'—'}° (${rec.w??0}-${rec.l??0}).</div></div>
+    ${ER&&ER.inSemi?`<div class="sc" style="border-top-color:#F2D82E"><h4>Playoff</h4>
+      <div class="kv"><span>titolo</span><b style="color:var(--k-y)">${Math.round(ER.title*100)}%</b></div>
+      <div class="kv"><span>semifinale · finale</span><b>${ER.pr[E.POW[0]]!=null?Math.round(ER.pr[E.POW[0]]*100)+'%':'—'} · ${ER.pr[E.POW[1]]!=null?Math.round(ER.pr[E.POW[1]]*100)+'%':'—'}</b></div>
+      <div class="verd">${wrows[0]&&wrows[0].dT>=0.003?`Mossa migliore: ${esc(wrows[0].c.name)} (+${(wrows[0].dT*100).toFixed(1)} punti %).`:'Nessun libero cambia il titolo.'}</div></div>`:''}
     <div class="sc"><h4>Calendario</h4>
       <div class="kv"><span>prima partita</span><b>${fmtKick(firstKick)}</b></div>
       <div class="kv"><span>scadenza scambi</span><b>${dl==null?'—':dl>0?dl+' giorni':'chiusi'}</b></div>
@@ -314,6 +331,8 @@ function renderNfl(){
 }
 
 R.week=renderWeek;R.nflleague=renderNfl;
+/* i liberi per il titolo arrivano dal motore qualche istante dopo: la Plancia si aggiorna da sola */
+if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{const v=document.getElementById('view-week');if(!partial&&v&&!v.hidden)renderWeek()});
 const cur=(location.hash||'').slice(1);
 if(cur==='week'||cur==='nflleague')window.DWR_VIEW(cur);
 })();

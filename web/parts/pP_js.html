@@ -68,7 +68,7 @@ const posTag=pos=>`<span class="pos pos-${pos}">${pos}</span>`;
 const abT=t=>esc((TBY.get(t)||{}).abbr||('#'+t));
 const nmT=t=>esc((TBY.get(t)||{}).name||('#'+t));
 const colT=t=>(C&&C.TEAMCOL[t])||'#8593A2';
-let RES=null,SEL=null,WSTATE={sig:'',rows:null,busy:false,tok:0},WPOS='ALL';
+let RES=null,SEL=null,WPOS='ALL';
 
 /* ---------- rendering ---------- */
 const slotOrder=[0,1,2,3,4,5,6,7,8];
@@ -246,63 +246,13 @@ function renderRoster(r){
         <td class="num">${x.dv==null?'<span class="dp z">—</span>':dpp(x.dv)}</td></tr>`}).join('')+'</tbody>';
 }
 
-/* ---------- waiver: i liberi che alzano la probabilità di titolo ---------- */
-const WLIM={QB:2,RB:4,WR:4,TE:2,K:1,DST:1};
-function usableWeeks(){return POW.filter(w=>w>W0()||(w===W0()&&!anyStarted()))}
-function wSig(){return[W0(),roster(MY).map(p=>p.id).sort().join(','),POOL.filter(p=>!p.own).length,...TEAMS().map(t=>roster(t).length)].join('|')}
-function pWeek(players,w){
-  const r=RES.weeks[w];if(!r)return null;
-  const ctx=makeCtx(players,w,r.opps),lk=locks(MY,w);
-  const extra=new Set(players.filter(p=>!p.own).map(p=>p.id));
-  const b=optimize(ctx,{forced:lk.forced,banned:lk.banned,lim:WLIM,extra});
-  return b?{P:b.P,ids:new Set(b.idx.map(i=>ctx.it[i].p.id))}:null;
-}
-function titleWith(Pw){return POW.reduce((s,w)=>s*(Pw[w]!=null?Pw[w]:(RES.pr[w]==null?0:RES.pr[w])),1)}
-async function runWaiver(){
-  const sig=wSig();
-  if(WSTATE.sig===sig&&(WSTATE.rows||WSTATE.busy))return;
-  const tok=++WSTATE.tok;WSTATE.sig=sig;WSTATE.busy=true;WSTATE.rows=null;
-  const UW=usableWeeks();
-  if(!RES.inSemi||!UW.length){WSTATE.busy=false;WSTATE.rows=[];WSTATE.uw=UW;renderWaiver();renderStrip();return}
-  const mine=roster(MY).filter(p=>{const lr=ENG.LROW().get(p.id);return!(lr&&lr.slot==='IR')});
-  const irs=roster(MY).filter(p=>!mine.includes(p));
-  const base={};UW.forEach(w=>{base[w]=pWeek(mine.concat(irs),w)});
-  const baseT=titleWith(Object.fromEntries(UW.map(w=>[w,base[w]?base[w].P:null])));
-  /* candidati: i migliori liberi di ogni reparto per media e per ceiling nelle giornate utili */
-  const fr=POOL.filter(p=>!p.own&&POSS.includes(p.pos));
-  const score=(p,f)=>avg(UW.map(w=>f(dist(p,w))))||0;
-  const cands=new Set();
-  POSS.forEach(pos=>{const a=fr.filter(p=>p.pos===pos&&UW.some(w=>dist(p,w).mu>0.5));
-    a.sort((x,y)=>score(y,d=>d.mu)-score(x,d=>d.mu)).slice(0,pos==='K'||pos==='DST'?5:8).forEach(p=>cands.add(p));
-    a.sort((x,y)=>score(y,d=>d.ceil)-score(x,d=>d.ceil)).slice(0,3).forEach(p=>cands.add(p))});
-  const out=[];let n=0;const list=[...cands];
-  for(const c of list){
-    if(tok!==WSTATE.tok)return;
-    if(++n%3===0){$('#fp-wstat').textContent=`calcolo ${n}/${list.length}…`;await new Promise(r=>setTimeout(r,0))}
-    const plus=mine.concat(irs,[c]);
-    const pw={};UW.forEach(w=>{pw[w]=pWeek(plus,w)});
-    const startsIn=UW.filter(w=>pw[w]&&pw[w].ids.has(c.id));
-    if(!startsIn.length){out.push({c,d:null,dT:0,dw:{},startsIn,why:'non entra mai in formazione'});continue}
-    /* chi tagliare: fra chi non serve in formazione, i tre con meno punti attesi; vince chi costa meno */
-    const used=new Set();UW.forEach(w=>pw[w]&&pw[w].ids.forEach(id=>used.add(id)));
-    const lockNow=locks(MY,W0()).forced;
-    const drops=mine.filter(p=>!used.has(p.id)&&!lockNow.has(p.id)).sort((a,b)=>score(a,d=>d.mu)-score(b,d=>d.mu)).slice(0,3);
-    /* e chi fa lo stesso ruolo: un D/ST o un K si cambiano di solito uno per uno */
-    mine.filter(p=>p.pos===c.pos&&!drops.includes(p)&&!lockNow.has(p.id)).forEach(p=>drops.push(p));
-    const tried=drops.map(d=>{const ros=plus.filter(p=>p.id!==d.id);const P={};UW.forEach(w=>{const x=pWeek(ros,w);P[w]=x?x.P:null});
-      return{d,T:titleWith(P),P}}).sort((a,b)=>b.T-a.T);
-    const bestD=tried[0]||null,alt=tried[1]||null;
-    if(!bestD){out.push({c,d:null,dT:0,dw:{},startsIn,why:'nessun taglio possibile senza perdere un titolare'});continue}
-    const dw={};UW.forEach(w=>{dw[w]=(bestD.P[w]||0)-(base[w]?base[w].P:0)});
-    out.push({c,d:bestD.d,dT:bestD.T-baseT,dw,startsIn,P:bestD.P,alt:alt?{d:alt.d,dT:alt.T-baseT}:null});
-  }
-  if(tok!==WSTATE.tok)return;
-  out.sort((a,b)=>b.dT-a.dT);
-  WSTATE.rows=out;WSTATE.busy=false;WSTATE.uw=UW;WSTATE.baseT=baseT;WSTATE.base=base;
-  renderWaiver();renderStrip();
-}
+/* ---------- waiver per il titolo: calcolati dal motore (pO_engine), qui solo la vista ---------- */
+let WSTATE=ENG.waiver();
+ENG.onWaiver((st,partial)=>{WSTATE=st;if(!document.getElementById('view-lineup')||document.getElementById('view-lineup').hidden)return;
+  if(partial){$('#fp-wstat').textContent=`calcolo ${st.prog[0]}/${st.prog[1]}…`;return}
+  renderWaiver();renderStrip()});
 function renderWaiver(){
-  const RU=TOP.rules||{},UW=WSTATE.uw||usableWeeks();
+  const RU=TOP.rules||{},UW=WSTATE.uw||ENG.usableWeeks();
   const days={MONDAY:'lun',TUESDAY:'mar',WEDNESDAY:'mer',THURSDAY:'gio',FRIDAY:'ven',SATURDAY:'sab',SUNDAY:'dom'};
   const rl=RU.waiverType?`Waiver ${RU.waiverType==='WAIVERS_TRADITIONAL'?'tradizionali (priorità)':esc(RU.waiverType)}${RU.waiverDays&&RU.waiverDays.length?', elaborati '+RU.waiverDays.map(d=>days[d]||d).join(' ')+(RU.waiverHour!=null?' alle '+RU.waiverHour:''):''}; la tua priorità è ${((TOP.standings||{})[MY]||{}).waiver||'—'}ª. `:'';
   $('#fp-w-cn').innerHTML=`${rl}Ogni libero è provato davvero: si aggiunge alla rosa, si ricalcola la formazione che massimizza la vittoria in ${UW.length?'giornata '+UW.join(' e '):'nessuna giornata'} e si taglia il giocatore che costa meno (fra quelli che non servono in formazione, contando anche il valore di riserva per chi è in dubbio). Il guadagno è in <b>punti percentuali di probabilità di titolo</b>${UW.length&&UW[0]>W0()?`; la giornata ${W0()} è già iniziata, quindi un libero preso ora conta dalla ${UW[0]}`:''}.`;
@@ -368,7 +318,7 @@ function render(){
   $('#fp-title').textContent=`Formazione playoff · giornata ${W0()}`;
   renderStrip();renderPath();renderWeekChips();renderWeek();renderWaiver();
   if(!$('#fp-how').innerHTML)renderHow();
-  runWaiver();
+  WSTATE=ENG.waiver();ENG.runWaiver();
 }
 R.lineup=render;
 if((location.hash||'').slice(1)==='lineup'&&window.DWR_VIEW)window.DWR_VIEW('lineup');
