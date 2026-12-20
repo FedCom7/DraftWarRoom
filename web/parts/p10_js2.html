@@ -248,23 +248,38 @@ function boot(prefill){
   log('sync','WORKER_BOOT','worker: lease Redis acquisito su draft drf_demo_2026 → primo poll ESPN (view=mDraftDetail)','ok');
   poll().then(()=>{Net.connected=true;Client.connected=true;Client.loadSnapshot('bootstrap SSR');log('client','SSE_OPEN','EventSource aperto · Last-Event-ID: '+Client.lastSeq,'ok');UI.dirty('all')})}
 
-/* ================= page chrome ================= */
-const SHARED=[['profiles','Profili'],['compare','Confronto'],['schedule','Calendario'],['depth','Reparti NFL']];
+/* ================= page chrome =================
+   Tre blocchi (Draft, Stagione, Archivio). Ogni blocco ha le sue pagine; una pagina può avere
+   più schede (le viste di prima, con lo stesso #indirizzo). "anche qui": viste condivise. */
+const SHARED_ALL=[['profiles','Profili'],['compare','Confronto']];
 const BLOCKS={
-  draft:{label:'Draft',def:'console',own:[['console','Draft room'],['value','Value board'],['scarcity','Scarsità & VORP'],['rivals','Avversari']]},
-  season:{label:'Stagione',def:'week',own:[['week','Questa settimana'],['lineup','Formazione playoff'],['myteam','La mia rosa'],['teams','Le squadre'],['campionato','La stagione'],['nfl','Partite NFL'],['nflleague','Lega NFL'],['matchup','Matchup'],['waiver','Waiver'],['trades','Scambi'],['history','Storico'],['review','Analisi squadre'],['memo','Da ricordare']]}};
-const VIEWS=['plan',...new Set([...BLOCKS.draft.own,...BLOCKS.season.own,...SHARED].map(v=>v[0]))];
-const blockOf=v=>BLOCKS.draft.own.some(o=>o[0]===v)?'draft':BLOCKS.season.own.some(o=>o[0]===v)?'season':null;
+  draft:{label:'Draft',def:'console',own:[['console','Draft room',['console']],['value','Value board',['value']],['scarcity','Scarsità & VORP',['scarcity']],['rivals','Avversari',['rivals']]],
+    shared:[...SHARED_ALL,['schedule','Calendario'],['depth','Reparti NFL']]},
+  season:{label:'Stagione',def:'week',own:[['week','Plancia',['week']],['lineup','Formazione',['lineup','matchup']],['waiver','Mercato',['waiver','trades','rivali']],
+    ['myteam','Rosa',['myteam']],['teams','Lega',['teams','campionato','review']],['nfl','NFL',['nfl','nflleague','depth','schedule']]],shared:SHARED_ALL},
+  archive:{label:'Archivio',def:'memo',own:[['memo','Da ricordare',['memo']],['history','Storico',['history']],['draftrev','Draft review',['draftrev']],
+    ['list27','Lista 2027',['list27']],['diary','Diario delle mosse',['diary']]],shared:SHARED_ALL}};
+const TABL={lineup:'Formazione e titolo',matchup:'Sfida della settimana',waiver:'Waiver',trades:'Scambi',rivali:'Rivali',
+  teams:'Classifica e live',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',depth:'Reparti NFL',schedule:'Calendario'};
+const exists=v=>v==='plan'||!!document.getElementById('view-'+v);
+/* le pagine e le schede che non esistono (ancora) non si mostrano */
+Object.values(BLOCKS).forEach(b=>{b.own=b.own.map(([g,l,vs])=>[g,l,vs.filter(exists)]).filter(x=>x[2].length);b.shared=b.shared.filter(x=>exists(x[0]))});
+const VIEWS=['plan',...new Set(Object.values(BLOCKS).flatMap(b=>[...b.own.flatMap(g=>g[2]),...b.shared.map(s=>s[0])]))];
+const blockOf=v=>Object.keys(BLOCKS).find(k=>BLOCKS[k].own.some(g=>g[2].includes(v)))||null;
+const groupOf=(b,v)=>BLOCKS[b].own.find(g=>g[2].includes(v))||null;
 let curBlock='draft';
-const lastOf={draft:'console',season:'week'};
+const lastOf={draft:'console',season:'week',archive:'memo'},lastTab={};
 
 function renderSubnav(view){
-  const b=BLOCKS[curBlock],sub=document.getElementById('subnav');
-  if(view==='plan'){sub.hidden=true;return}
+  const b=BLOCKS[curBlock],sub=document.getElementById('subnav'),tab=document.getElementById('tabnav');
+  if(view==='plan'){sub.hidden=true;tab.hidden=true;return}
   sub.hidden=false;
-  sub.innerHTML=b.own.map(([v,l])=>`<button data-view="${v}" aria-selected="${v===view}">${l}</button>`).join('')
-    +'<span class="sep"></span><span class="shared">anche qui</span>'
-    +SHARED.map(([v,l])=>`<button data-view="${v}" aria-selected="${v===view}">${l}</button>`).join('');
+  const gr=groupOf(curBlock,view);
+  sub.innerHTML=b.own.map(([g,l,vs])=>`<button data-view="${lastTab[g]&&vs.includes(lastTab[g])?lastTab[g]:vs[0]}" aria-selected="${gr&&gr[0]===g}">${l}${vs.length>1?'<small>'+vs.length+'</small>':''}</button>`).join('')
+    +(b.shared.length?'<span class="sep"></span><span class="shared">anche qui</span>'+b.shared.map(([v,l])=>`<button data-view="${v}" aria-selected="${v===view&&!gr}">${l}</button>`).join(''):'');
+  if(gr&&gr[2].length>1){tab.hidden=false;
+    tab.innerHTML=gr[2].map(v=>`<button data-view="${v}" aria-selected="${v===view}">${TABL[v]||v}</button>`).join('')}
+  else tab.hidden=true;
   document.querySelectorAll('.blocks button').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.block===curBlock)));
   const on=sub.querySelector('[aria-selected="true"]');   // su telefono la riga scorre: tieni visibile la pagina aperta
   if(on&&sub.scrollWidth>sub.clientWidth)sub.scrollLeft=on.offsetLeft-(sub.clientWidth-on.offsetWidth)/2;
@@ -276,9 +291,10 @@ function setBlock(b){
 }
 function setView(v){
   if(!VIEWS.includes(v))v=BLOCKS[curBlock].def;
-  const own=blockOf(v);
-  if(own)curBlock=own;                       // una pagina propria porta con sé il suo blocco
-  if(v!=='plan')lastOf[curBlock]=v;
+  /* una vista condivisa resta nel blocco in cui sei; una propria porta con sé il suo blocco */
+  const own=v==='plan'||BLOCKS[curBlock].shared.some(s=>s[0]===v)?null:blockOf(v);
+  if(own)curBlock=own;
+  if(v!=='plan'){lastOf[curBlock]=v;const g=groupOf(curBlock,v);if(g)lastTab[g[0]]=v}
   VIEWS.forEach(x=>{const el=document.getElementById('view-'+x);if(el)el.hidden=x!==v});
   document.body.classList.toggle('on-plan',v==='plan');
   renderSubnav(v);
@@ -335,7 +351,7 @@ const DRAFT_AT=1788984000000;          // draftSettings.date della lega (ESPN)
 const daysToDraft=(DRAFT_AT-Date.now())/864e5;
 const AUTO=(daysToDraft<=21&&daysToDraft>-0.5)?'draft':'season';   // tre settimane prima della draft si apre sul draft
 const h0=location.hash.slice(1);
-if(h0==='draft'||h0==='season')setBlock(h0);
+if(BLOCKS[h0])setBlock(h0);
 else if(h0)setView(h0);
 else{curBlock=AUTO;setView(BLOCKS[AUTO].def)}
 })();

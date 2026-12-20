@@ -45,7 +45,7 @@ function renderWeek(){
   const games=(TOP.lg||{}).games||[];
   const g=games.find(x=>x.w===W&&(x.h===MY||x.a===MY)), opp=g?(g.h===MY?g.a:g.h):null;
   const ol=outlook(MY), cur=ol.find(r=>r.w===W)||{};
-  $('#wk-title').textContent=`Questa settimana · giornata ${W}`;
+  $('#wk-title').textContent=`Plancia · giornata ${W}`;
 
   /* formazione schierata contro formazione migliore */
   const set=setLineup(MY), best=lineupOf(MY,W);
