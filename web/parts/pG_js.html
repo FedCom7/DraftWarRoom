@@ -212,7 +212,14 @@ function waiverReasons(p,w){
 /* ---------- il resto della stagione, settimana per settimana ---------- */
 const RULES=(TOP&&TOP.rules)||{}, REG=RULES.regWeeks||15, POW=(RULES.poWeeks&&RULES.poWeeks.length)?RULES.poWeeks:[16,17];
 const LASTW=Math.max(REG,...POW);
+/* con il motore della stagione caricato (pO_engine) le probabilità vengono da lì, uguali in ogni
+   pagina e live; questa resta la base per buchi, bye e panchina */
 function outlook(team){
+  const E=window.DWR_ENG;
+  if(E&&E.res())return E.outlook(team||MY,outlook0);
+  return outlook0(team);
+}
+function outlook0(team){
   team=team||MY;
   const games=(TOP.lg&&TOP.lg.games)||[], sd=Math.sqrt(2)*(((TOP.review||{}).outlook||{}).sd||24);
   const Phi=window.DWR.Phi, out=[];
@@ -275,8 +282,8 @@ function renderMyTeam(){
         ${[1,2,4].map(t=>`<td class="num" style="color:var(--k-muted)">${n0(lg[t][pos])}</td>`).join('')}
         <td style="color:${rank===1?'var(--live)':rank>=3?'var(--offline)':'var(--k-muted)'}">${rank}° su 4</td></tr>`}).join('')+'</tbody>';
 
-  const byeMap={};ros.forEach(p=>{if(p.bye)(byeMap[p.bye]=byeMap[p.bye]||[]).push(p)});
-  $('#mt-bye').innerHTML=Object.keys(byeMap).sort((a,b)=>a-b).map(w=>{
+  const byeMap={};ros.forEach(p=>{if(p.bye&&p.bye>=WEEK)(byeMap[p.bye]=byeMap[p.bye]||[]).push(p)});   // solo i bye che restano
+  $('#mt-bye').innerHTML=!Object.keys(byeMap).length?'<p class="cn" style="color:var(--live)">Nessun bye da qui alla fine della stagione.</p>':Object.keys(byeMap).sort((a,b)=>a-b).map(w=>{
     const pl=byeMap[w],st=pl.filter(p=>lineup(+w).rows.every(r=>!r.x||r.x.p.id!==p.id));
     return`<div class="mrow" style="grid-template-columns:86px 1fr auto"><span class="l">Sett. ${w}</span>
       <span style="font-size:11.5px;color:var(--k-muted)">${pl.map(p=>`<span class="pos pos-${p.pos}" style="margin-right:3px">${p.pos}</span>${esc(p.name.split(' ').slice(-1)[0])}`).join(' · ')}</span>

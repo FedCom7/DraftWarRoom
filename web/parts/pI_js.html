@@ -22,13 +22,22 @@ function renderMatchup(){
   const opp=oppOf(WEEK,MY);
   if(!opp){$('#mu-strip').innerHTML='<div class="sc"><h4>Nessuna partita</h4><div class="verd">Il calendario della lega non prevede una sfida in questa settimana.</div></div>';return}
   const me=proj(MY,WEEK),ot=proj(opp,WEEK);
-  const teamSd=((TOP.review||{}).outlook||{}).sd||24;          // scarto tipico di un punteggio settimanale in questa lega
-  const margin=me.tot-ot.tot, sd=Math.sqrt(2)*teamSd;            // la differenza fra due punteggi oscilla di √2 volte tanto
-  const p=Phi(margin/sd);
+  /* probabilità dal motore della stagione: punti già fatti, formazione che massimizza la vittoria,
+     oscillazione di ogni giocatore e correlazioni; senza motore, lo scarto tipico della lega */
+  const E=window.DWR_ENG,ER=E&&E.res(),EW=ER&&ER.weeks[WEEK];
+  let margin,sd,p;
+  if(EW&&EW.opps.length===1&&EW.opps[0].t===opp){
+    margin=EW.best.mu-EW.opps[0].mu;sd=Math.sqrt(Math.max(1,EW.best.v+EW.opps[0].v));p=EW.best.P;
+  }else{
+    const teamSd=((TOP.review||{}).outlook||{}).sd||24;          // scarto tipico di un punteggio settimanale in questa lega
+    margin=me.tot-ot.tot;sd=Math.sqrt(2)*teamSd;                  // la differenza fra due punteggi oscilla di √2 volte tanto
+    p=Phi(margin/sd);
+  }
+  const live=!!(EW&&E.anyStarted());
   const rec=t=>{const r=LG.rec[t]||{};return `${r.w??0}-${r.l??0}`};
   $('#mu-strip').innerHTML=`
     <div class="sc"><h4>Settimana ${WEEK}</h4><div class="kv"><span>sfida</span><b>${esc(TBY.get(MY).name)} · ${esc(TBY.get(opp).name)}</b></div>
-      <div class="kv"><span>record</span><b>${rec(MY)} contro ${rec(opp)}</b></div><div class="verd">${margin>=0?'Parti avanti':'Parti dietro'} di ${n1(Math.abs(margin))} punti attesi.</div></div>
+      <div class="kv"><span>record</span><b>${rec(MY)} contro ${rec(opp)}</b></div><div class="verd">${live?(margin>=0?'Sei avanti':'Sei dietro')+` di ${n1(Math.abs(margin))} punti attesi a fine giornata, contando quelli già fatti.`:(margin>=0?'Parti avanti':'Parti dietro')+` di ${n1(Math.abs(margin))} punti attesi.`}</div></div>
     <div class="sc"><h4>Tu</h4><div class="kv"><span>titolari proiettati</span><b>${n1(me.tot)}</b></div>
       <div class="kv"><span>panchina</span><b>${n1(me.L.bench.reduce((s,b)=>s+b.pts,0))}</b></div>
       <div class="verd">${me.L.rows.filter(r=>r.x&&r.x.pts===0).length?'Hai slot scoperti o giocatori in bye.':'Formazione al completo.'}</div></div>
@@ -37,7 +46,7 @@ function renderMatchup(){
       <div class="verd">${ot.L.rows.filter(r=>r.x&&r.x.pts===0).length?'Ha problemi di formazione: qualcuno è fuori o in bye.':'Anche lui schiera tutto.'}</div></div>
     <div class="sc"><h4>Probabilità</h4><div class="kv"><span>vittoria stimata</span><b>${Math.round(p*100)}%</b></div>
       <div class="kv"><span>scarto tipico</span><b>±${n0(sd)} pt</b></div>
-      <div class="verd">Con questa varianza, ${Math.abs(margin)<12?'è sostanzialmente una moneta':'il favorito ha un margine reale ma non decisivo'}.</div></div>`;
+      <div class="verd">${p>=0.9||p<=0.1?'Partita quasi decisa.':Math.abs(p-0.5)<0.1?'È sostanzialmente una moneta.':'Il favorito ha un margine reale ma non decisivo.'} Stesso calcolo della pagina Formazione.</div></div>`;
 
   /* la formazione schierata davvero su ESPN: punteggio live e problemi da sistemare prima del lock */
   const LU=(LG.lineups||{}), DAY=((TOP.nfl||{}).weekday||{})[String(WEEK)]||{}, GS=TOP.gameState||{};
@@ -92,7 +101,7 @@ function renderMatchup(){
   const ol=M.outlook(MY);
   $('#mu-sched').innerHTML=`<thead><tr><th>Sett.</th><th>Contro</th><th class="num">Tu</th><th class="num">Lui</th><th class="num">Vittoria</th></tr></thead><tbody>`+
     ol.map(r=>`<tr class="${r.w===WEEK?'mine':''}"><td>${r.w}${r.po?' <span class="tag2 acc">playoff</span>':''}</td>
-      <td>${r.opp?esc(TBY.get(r.opp).name):'da definire'}</td><td class="num">${n1(r.tot)}</td><td class="num" style="color:var(--k-muted)">${r.ot!=null?n1(r.ot):'—'}</td>
+      <td>${r.mix?r.mix.map(m=>`${esc(TBY.get(m.t).abbr)} ${Math.round(m.wt*100)}%`).join(' · '):r.opp?esc(TBY.get(r.opp).name):'da definire'}</td><td class="num">${n1(r.tot)}</td><td class="num" style="color:var(--k-muted)">${r.ot!=null?n1(r.ot):'—'}</td>
       <td class="num" style="color:${r.prob==null?'var(--k-muted)':r.prob>=0.6?'var(--live)':r.prob<=0.4?'var(--offline)':'var(--k-ink)'}">${r.prob==null?'—':Math.round(r.prob*100)+'%'}</td></tr>`).join('')+'</tbody>';
 }
 
