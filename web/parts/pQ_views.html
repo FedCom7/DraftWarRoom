@@ -1,0 +1,111 @@
+<div id="view-rivali" class="view" hidden>
+<div class="console">
+  <div class="an-head"><h2>Rivali</h2><p>Cosa manca a ogni squadra, come si muove sul mercato e quali liberi potrebbe prendere. In alto i liberi che, nelle mani di un avversario che puoi incontrare nei playoff, ti toglierebbero più probabilità di titolo: quelli da prendere prima di lui.</p></div>
+  <div class="strip" id="rl-strip"></div>
+  <div class="chartcard" style="margin-bottom:10px">
+    <h3>Da togliere agli avversari</h3>
+    <p class="cn" id="rl-block-note">Per ogni libero: quanto sale la probabilità di vittoria dell'avversario che puoi incontrare se lo mette in formazione, e quanto scende quindi il tuo titolo. Accanto, quanto ti costa prenderlo tu (dalla pagina Formazione).</p>
+    <div id="rl-block-stat" style="font-size:12px;color:var(--k-muted);margin:0 0 6px"></div>
+    <div class="tscroll"><table class="antable" id="rl-block" data-clip="10"></table></div>
+  </div>
+  <div class="an-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+    <div class="chartcard">
+      <h3>Cosa manca a ogni squadra</h3>
+      <p class="cn" id="rl-needs-note">Punti attesi dei titolari di ogni reparto nella prossima giornata, confrontati con la media della lega. Fra parentesi i giocatori sani nel reparto: con uno solo, un infortunio lo lascia scoperto.</p>
+      <div class="tscroll"><table class="antable" id="rl-needs"></table></div>
+    </div>
+    <div class="chartcard">
+      <h3>Come si muovono</h3>
+      <p class="cn">Mosse della stagione: quante, waiver o svincolati, che ruoli prendono, in che giorno. Il saldo è quanto hanno reso da titolari i giocatori presi contro quelli lasciati.</p>
+      <div class="tscroll"><table class="antable" id="rl-habits"></table></div>
+    </div>
+  </div>
+  <div class="chartcard" style="margin-top:10px">
+    <h3>Ultime mosse degli avversari</h3>
+    <p class="cn">Ultimi 21 giorni: chi è arrivato, chi è uscito.</p>
+    <div class="tscroll"><table class="antable" id="rl-moves" data-clip="12"></table></div>
+  </div>
+</div>
+</div>
+
+<div id="view-draftrev" class="view" hidden>
+<div class="console">
+  <div class="an-head"><h2>Draft review</h2><p>Come è andato il draft di quest'anno, pick per pick, e cosa dicono i draft degli anni passati sulle abitudini di ogni squadra. Serve per arrivare al prossimo draft sapendo dove si guadagna e dove si sbaglia.</p></div>
+  <div class="strip" id="dr-strip"></div>
+  <div class="an-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+    <div class="chartcard">
+      <h3>Valore per pick</h3>
+      <p class="cn">Ogni pallino è una scelta del draft: posizione della pick e punti da titolare che quel giocatore ha portato alla squadra che l'ha scelto. La curva tratteggiata è il rendimento tipico per quella posizione di pick: sopra la curva è un affare, sotto una scelta che non ha reso.</p>
+      <div class="chartwrap" id="rv-draft"></div>
+    </div>
+    <div class="chartcard">
+      <h3>Chi ha vinto il draft</h3>
+      <p class="cn">Somma, scelta per scelta, dei punti sopra o sotto la curva. Dice chi ha pescato meglio dato l'ordine delle pick.</p>
+      <div class="chartwrap" id="rv-draftteam"></div>
+      <div id="rv-draftlist" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="an-grid" style="margin-top:10px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+    <div class="chartcard">
+      <h3>Le tue scelte, giro per giro</h3>
+      <p class="cn">Punti da titolare per te, attesi per quella pick e differenza. "In rosa" dice se è ancora tuo.</p>
+      <div class="tscroll"><table class="antable" id="dr-mine"></table></div>
+    </div>
+    <div class="chartcard">
+      <h3>Dove ha reso il draft</h3>
+      <p class="cn">Punti sopra o sotto la curva, sommati per ruolo e per fascia di giri, in tutta la lega. Le caselle verdi sono le zone del draft che hanno pagato.</p>
+      <div class="tscroll"><table class="antable" id="dr-zones"></table></div>
+      <h3 style="margin-top:14px">Lezioni per il prossimo draft</h3>
+      <ul class="todo" id="dr-lessons"></ul>
+    </div>
+  </div>
+  <div class="chartcard" style="margin-top:10px">
+    <h3>Abitudini al draft, 2019-2025</h3>
+    <p class="cn">Dai draft passati di ogni squadra: quanto anticipa rispetto all'ADP (positivo = sceglie prima del consenso), il giro medio del primo giocatore di ogni ruolo e il ruolo preferito nei primi tre giri. La draft room usa gli stessi dati per prevedere le loro scelte.</p>
+    <div class="tscroll"><table class="antable" id="dr-traits"></table></div>
+  </div>
+</div>
+</div>
+
+<div id="view-list27" class="view" hidden>
+<div class="console">
+  <div class="an-head"><h2 id="l7-title">Lista per il prossimo draft</h2><p>Classifica preliminare per la stagione prossima, costruita su quest'anno, sull'anno scorso, sulla forma di fine stagione, sull'età e sulla salute. Si salva con l'archivio della stagione e la draft room la mostra accanto a ogni giocatore. Segna chi vuoi prendere o evitare: resta per il draft.</p></div>
+  <div class="strip" id="l7-strip"></div>
+  <div class="an-bar">
+    <div class="chips" id="l7-pos"></div>
+    <div class="chips" id="l7-flag"></div>
+    <label>Ora in rosa a <select id="l7-own"></select></label>
+    <label>Cerca <input id="l7-q" type="search" placeholder="nome" style="width:140px"></label>
+    <span class="sp" id="l7-info"></span>
+  </div>
+  <div class="chartcard">
+    <div class="tscroll"><table class="antable" id="l7-table" data-clip="40"></table></div>
+    <details class="mm-legend" style="margin-top:10px"><summary>Come si calcola</summary>
+      <div id="l7-how" class="cn"></div></details>
+  </div>
+</div>
+</div>
+
+<div id="view-diary" class="view" hidden>
+<div class="console">
+  <div class="an-head"><h2>Diario delle mosse</h2><p>Ogni tua mossa di mercato giudicata col senno di poi: quanto ha reso chi hai preso, quanto ha fatto dopo chi hai lasciato e se è finito a un avversario. In fondo le formazioni: punti lasciati in panchina giornata per giornata.</p></div>
+  <div class="strip" id="dy-strip"></div>
+  <div class="chartcard" style="margin-bottom:10px">
+    <h3>Le tue mosse</h3>
+    <p class="cn">Preso: punti da titolare per te dopo l'arrivo (fra parentesi le partite da titolare). Lasciato: punti fatti dopo il taglio, da chiunque; se è finito a un avversario, quanti ne ha fatti da titolare per lui.</p>
+    <div class="tscroll"><table class="antable" id="dy-moves"></table></div>
+  </div>
+  <div class="an-grid" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+    <div class="chartcard">
+      <h3>Formazioni: quanto hai lasciato in panchina</h3>
+      <p class="cn">Punti fatti, punti della formazione migliore possibile a posteriori e differenza. Esito della sfida a destra.</p>
+      <div class="tscroll"><table class="antable" id="dy-lineups"></table></div>
+    </div>
+    <div class="chartcard">
+      <h3>Il mercato di tutta la lega</h3>
+      <p class="cn">Per ogni squadra: mosse, punti da titolare portati dai giocatori presi, punti fatti altrove da quelli lasciati e saldo.</p>
+      <div class="tscroll"><table class="antable" id="dy-market"></table></div>
+    </div>
+  </div>
+</div>
+</div>

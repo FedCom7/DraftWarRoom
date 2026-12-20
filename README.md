@@ -95,7 +95,24 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Questa settimana (`#week`, `web/parts/pU_*.html`)
+## Navigazione: tre blocchi
+
+- **Draft**: draft room, value board, scarsità, avversari al draft.
+- **Stagione**, sei pagine (quelle con più schede mostrano una seconda riga):
+  Plancia · Formazione (Formazione e titolo, Sfida della settimana) · Mercato (Waiver,
+  Scambi, Rivali) · Rosa · Lega (Classifica e live, Andamento, Analisi squadre) · NFL
+  (Partite, Lega NFL, Reparti NFL, Calendario).
+- **Archivio**: Da ricordare, Storico, Draft review, Lista per il prossimo draft, Diario
+  delle mosse.
+
+Il router è in `web/parts/p10_js2.html` (`BLOCKS`): una pagina o scheda compare solo se
+esiste la sua vista `view-{id}`. Ogni pagina della Stagione passa dal **motore unico**
+(`web/parts/pO_engine.html`, `window.DWR_ENG`): stesse probabilità di vittoria, semifinale,
+finale e titolo in Plancia, Formazione, Sfida, Rosa, Classifica e Analisi squadre. Il motore
+ricalcola solo quando cambiano dati, rose o punteggi live, e in sottofondo prova i liberi
+per il titolo.
+
+## Plancia (`#week`, `web/parts/pU_*.html`)
 
 La pagina di apertura del blocco Stagione: la lista di cose da fare prima del lock, in
 ordine di urgenza (rosso: punti sicuri persi; giallo: da controllare). Titolari schierati
@@ -105,6 +122,35 @@ riserve; giocatori del giovedì; buchi nelle prossime tre giornate; liberi che v
 più di un tuo titolare; scadenza degli scambi; priorità e giorni dei waiver; sfida della
 settimana; mosse degli avversari. Sotto: formazione schierata contro migliore, orari
 delle partite in ora italiana, bollettino dei tuoi giocatori, liberi da guardare.
+In alto la scheda **Playoff** (titolo, semifinale, finale, mossa migliore) e, fra le cose
+da fare, i liberi che alzano il titolo e quelli da togliere agli avversari (pagina Rivali).
+
+## Rivali (`#rivali`, `web/parts/pQ_*.html`)
+
+Scheda del Mercato. **Da togliere agli avversari**: per ogni avversario che puoi incontrare
+nei playoff (la semifinale, e i due possibili della finale pesati per la probabilità di
+trovarli) i migliori liberi di ogni reparto entrano nella sua rosa; il motore rifà la sua
+formazione e la tua e misura quanto scende il tuo titolo. Accanto, quanto lo alza prenderlo
+tu (dai liberi della pagina Formazione) e il valore complessivo del blocco. Sotto: cosa
+manca a ogni squadra (titolari per reparto contro la media, riserve sane), come si muove
+sul mercato (waiver o svincolati, ruoli, giorno, saldo) e le mosse degli ultimi 21 giorni.
+
+## Archivio (`web/parts/pQ_*.html`, `scripts/next_list.py`)
+
+- **Draft review** (`#draftrev`): valore per pick e chi ha vinto il draft (spostati da
+  Analisi squadre), le tue scelte giro per giro, le zone del draft che hanno reso (ruolo ×
+  fascia di giri), lezioni scritte dai numeri e le abitudini al draft 2019-2025 di ogni
+  squadra (anticipo sull'ADP, giro del primo QB/RB/WR/TE, K e D/ST).
+- **Lista per il prossimo draft** (`#list27`): classifica preliminare calcolata in
+  `scripts/next_list.py` e salvata nell'archivio della stagione (chiave `next`). Punti a
+  partita di quest'anno e dell'anno prima (metà peso), tirati verso il rimpiazzo con poche
+  partite, un quinto alle ultime sei, curva dell'età per ruolo, presenze attese, valore
+  sopra il rimpiazzo di una lega a 4 squadre, gruppi dove c'è un salto. Nel sito locale si
+  segna chi prendere o evitare (`/api/notes`, campo `flag`); l'anno dopo la draft room
+  mostra posizione in lista e segno accanto al giocatore (es. `✓26 #12`).
+- **Diario delle mosse** (`#diary`): ogni tua mossa col senno di poi (punti da titolare del
+  preso, punti fatti dopo dal lasciato e da chi, saldo, giudizio), punti lasciati in
+  panchina giornata per giornata con le sfide perse evitabili, mercato di tutta la lega.
 
 ## Formazione playoff (`#lineup`, `web/parts/pP_*.html`)
 
@@ -238,7 +284,7 @@ contro la tua rosa, con la rosa viva che arriva dal live.
 
 ## Analisi di stagione (`scripts/season_review.py`)
 
-Due pagine nel blocco Stagione, calcolate sulle sole giornate concluse e sui punti dei titolari:
+Analisi squadre (Stagione → Lega) e Da ricordare (Archivio), calcolate sulle sole giornate concluse e sui punti dei titolari:
 
 - **Analisi squadre**, in quattro schede, sempre la tua squadra contro una a scelta (o la
   media delle altre). Tu in blu, la squadra scelta in arancione, le altre in grigio: quattro
@@ -249,7 +295,7 @@ Due pagine nel blocco Stagione, calcolate sulle sole giornate concluse e sui pun
     tutti) e panchina per ruolo; differenze, matrice con efficienza della formazione,
     dipendenza dalle stelle, quota di punti da touchdown.
   - *Scelte e mercato*: punti contro proiezioni ESPN e scelte di formazione, saldo del
-    mercato, draft (valore per pick e chi l'ha vinto).
+    mercato (il draft è nella Draft review dell'Archivio).
   - *Resto della stagione*: simulazione di seed e titolo (tutte e 4 vanno ai playoff),
     calendario delle difese che restano e bye da coprire.
 - **Da ricordare**: chi ha fatto la differenza in tutta la lega, con etichette

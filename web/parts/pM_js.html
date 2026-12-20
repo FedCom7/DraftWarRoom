@@ -90,7 +90,7 @@ function renderReview(){
   $('#rv-opp-name').textContent=ST.opp==='avg'?'media delle altre':TBY.get(ST.opp).name;
   $('#rv-info').textContent=`giornate ${rv.weeks[0]}–${rv.weeks[rv.weeks.length-1]} · ${rv.starts.length} titolari analizzati`;
   tabs();kpis();luckView();lineChart();formTable();stripChart();divChart();matrix();starsChart();tdChart();
-  choicesTable();marketView();draftChart();draftTeam();simChart();leftGames();sosTable();byesTable();verdict();
+  choicesTable();marketView();simChart();leftGames();sosTable();byesTable();verdict();
 }
 
 function kpis(){
@@ -621,11 +621,18 @@ window.DWR_MEMO=id=>{
   const H=TOP.reviewHist||{};const y=Object.keys(H).sort().pop();if(!y)return'';
   const s=H[y],n=(s.notes||{})[id]||{},p=(s.players||[]).find(x=>x.id===id)||(s.free||[]).find(x=>x.id===id);
   const tags=p?(p.tags||[]).map(t=>TAGS[t]?TAGS[t][0]:t):[];
-  if(!tags.length&&!n.star&&!n.note)return'';
-  const lab=(n.star?'★':'')+String(y).slice(2);
-  return` <span class="memo${n.star?'':' soft'}" title="${esc(`${y}: ${tags.join(', ')||'segnato da te'}${p&&p.avg!=null?` · ${n1(p.avg)} a partita da titolare`:''}${n.note?' · '+n.note:''}`)}">${lab}</span>`;
+  /* la lista per questo draft, fatta a fine della stagione scorsa */
+  const nx=((s.next||{}).rows||[]).find(x=>x.id===id);
+  if(!tags.length&&!n.star&&!n.note&&!n.flag&&!nx)return'';
+  const fl=n.flag==='target'?'✓':n.flag==='avoid'?'✗':'';
+  const lab=(n.star?'★':'')+fl+String(y).slice(2)+(nx?' #'+nx.rank:'');
+  const why=[tags.join(', ')||(n.star||n.note?'segnato da te':''),nx?`lista ${nx.rank}° (${nx.pos}${nx.posRank}, ${n1(nx.pg)} a partita attesi)`:'',
+    n.flag==='target'?'da prendere':n.flag==='avoid'?'da evitare':''].filter(Boolean).join(' · ');
+  return` <span class="memo${n.star||n.flag==='target'?'':' soft'}" title="${esc(`${y}: ${why}${p&&p.avg!=null?` · ${n1(p.avg)} a partita da titolare`:''}${n.note?' · '+n.note:''}`)}">${lab}</span>`;
 };
 
+/* i grafici del draft vivono nella pagina Draft review dell'Archivio */
+window.DWR_DRAFTCHARTS=()=>{const o=ST.opp;ST.opp='avg';try{draftChart();draftTeam()}finally{ST.opp=o}};
 R.review=renderReview;R.memo=renderMemo;
 const cur=(location.hash||'').slice(1);
 if(cur==='review'||cur==='memo')window.DWR_VIEW(cur);

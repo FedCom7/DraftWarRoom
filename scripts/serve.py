@@ -188,7 +188,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     except (OSError, ValueError):
                         notes = {}
                     entry = {"star": bool(body.get("star")), "note": str(body.get("note") or "")[:500]}
-                    if entry["star"] or entry["note"]:
+                    # Lista per il prossimo draft: da prendere o da evitare
+                    if body.get("flag") in ("target", "avoid"):
+                        entry["flag"] = body["flag"]
+                    if entry["star"] or entry["note"] or entry.get("flag"):
                         notes[pid] = entry
                     else:
                         notes.pop(pid, None)

@@ -12,6 +12,7 @@ from collections import defaultdict
 
 import merge_stats as MS
 import season_review as SR
+import next_list as NL
 import waiver_lab as WL
 import matchup_lab as ML
 
@@ -1322,6 +1323,9 @@ def main():
         "fpa": fpa_cur, "nfl": {p["id"]: p["nfl"] for p in pool},
         "tdPts": {"pass": items.get(4, 4.0), "rush": items.get(25, 6.0), "rec": items.get(43, 6.0)},
         "regWeeks": ss.get("matchupPeriodCount") or 15, "playoffTeams": ss.get("playoffTeamCount") or 4})
+    wlab = WL.build(y)
+    # classifica preliminare per il draft dell'anno prossimo: si archivia con la stagione
+    review["next"] = NL.build(y, pool, weekly, wlab, frailty, week_now)
     SR.save(review)
 
     bundle = {
@@ -1355,7 +1359,7 @@ def main():
         "picks": picks26,
         "drafts": drafts, "traits": traits, "lineups": lineups,
         "hist": hist, "histWeekly": hist_weekly,
-        "wlab": WL.build(y),
+        "wlab": wlab,
         "mlab": ML.build(y, weekly, pool, week_now),
     }
     out = os.path.join(BUILD, "console.json")

@@ -487,7 +487,7 @@ window.DWR_ENG={ensure,res:()=>RES,odds:()=>ODDS,outlook,lineupRows,
   PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS,LROW:()=>LROW};
 
 /* ogni cambio pagina (e ogni giro del live) passa dal motore, solo per le pagine di stagione */
-const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo']);
+const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali']);
 const prev=window.DWR_VIEW;
 if(prev)window.DWR_VIEW=v=>{if(SEASON.has(v)){try{ensure()}catch(e){console.error('motore',e)}}prev(v)};
 const h=(location.hash||'').slice(1);

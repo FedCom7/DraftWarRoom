@@ -149,6 +149,14 @@ function renderWeek(){
   // 6. liberi: ai playoff conta quanto alzano il titolo (motore), prima quanto battono un titolare
   const wgood=wrows.filter(x=>x.dT>=0.003).slice(0,3);
   if(wgood.length)add('warn',`Liberi che alzano la probabilità di titolo: ${wgood.map(x=>`<b>${esc(x.c.name)}</b> (${x.c.pos}, +${(x.dT*100).toFixed(1)} punti %, taglia ${esc(x.d?x.d.name:'—')})`).join(', ')}.`,'Ogni libero è provato in rosa sulle giornate di playoff in cui può giocare.','lineup','Formazione');
+  /* liberi da togliere a chi puoi incontrare nei playoff (pagina Rivali) */
+  if(window.DWR_BLOCK&&!window.DWR_BLOCK.hookedWeek){window.DWR_BLOCK.hookedWeek=true;
+    window.DWR_BLOCK.on(()=>{const v=document.getElementById('view-week');if(v&&!v.hidden)renderWeek()});window.DWR_BLOCK.run()}
+  const BK=window.DWR_BLOCK?window.DWR_BLOCK.state():null;
+  if(BK&&BK.rows&&BK.rows.length){const mw=new Map(wrows.map(r=>[r.c.id,r]));
+    const b=BK.rows.map(r=>{const m=mw.get(r.c.id);return Object.assign({},r,{m,val:-r.dT+(m&&m.d?m.dT:0)})}).sort((x,y)=>y.val-x.val)[0];
+    if(b&&b.val>=0.005)add('warn',`Da togliere a ${nmT(b.t)}: <b>${esc(b.c.name)}</b> (${b.c.pos}). Nella sua formazione ti toglierebbe ${(-b.dT*100).toFixed(1)} punti % di titolo${b.m&&b.m.d?`; preso da te ne aggiunge ${(b.m.dT*100).toFixed(1)} (taglia ${esc(b.m.d.name)})`:''}.`,
+      `Provato nella formazione di ${nmT(b.t)} per la giornata ${b.w}. Priorità waiver: tu ${(ST[MY]||{}).waiver||'—'}°, ${nmT(b.t)} ${(ST[b.t]||{}).waiver||'—'}°.`,'rivali','Rivali')}
   else if(WS&&WS.busy)add('info','Sto provando i liberi per i playoff…','Il risultato compare qui da solo.','lineup','Formazione');
   const top=wgood.length||(WS&&WS.rows&&WS.rows.length)?[]:free.filter(x=>x.v-weakest[x.p.pos]>=1.5).slice(0,3);
   if(top.length)add('warn',`Liberi che valgono più di un tuo titolare: ${top.map(x=>`<b>${esc(x.p.name)}</b> (${x.p.pos}, +${n1(x.v-weakest[x.p.pos])}/g)`).join(', ')}.`,'La pagina Waiver prova ogni sostituzione e dice chi tagliare.','waiver','Waiver');
@@ -332,7 +340,9 @@ function renderNfl(){
 
 R.week=renderWeek;R.nflleague=renderNfl;
 /* i liberi per il titolo arrivano dal motore qualche istante dopo: la Plancia si aggiorna da sola */
-if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{const v=document.getElementById('view-week');if(!partial&&v&&!v.hidden)renderWeek()});
+const wkOn=()=>{const v=document.getElementById('view-week');return v&&!v.hidden};
+if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{if(partial)return;if(window.DWR_BLOCK)window.DWR_BLOCK.run();if(wkOn())renderWeek()});
+
 const cur=(location.hash||'').slice(1);
 if(cur==='week'||cur==='nflleague')window.DWR_VIEW(cur);
 })();

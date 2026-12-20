@@ -584,7 +584,8 @@ def save(review):
     """Archivio della stagione: si aggiorna durante l'anno e resta per i successivi."""
     os.makedirs(HISTORY, exist_ok=True)
     path = os.path.join(HISTORY, f"season_{review['season']}.json")
-    keep = {k: review[k] for k in ("season", "weeks", "teamSum", "posRef", "draft", "draftTeam", "players", "free")}
+    keep = {k: review[k] for k in ("season", "weeks", "teamSum", "posRef", "draft", "draftTeam", "players", "free", "next")
+            if k in review}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(keep, f, ensure_ascii=False, separators=(",", ":"))
     return path
