@@ -1,0 +1,50 @@
+<div id="view-lineup" class="view" hidden>
+<div class="console fp">
+  <div class="an-head"><h2 id="fp-title">Formazione playoff</h2><p>La formazione che ti dà <b>più probabilità di vincere</b>, non quella con più punti attesi. Ogni giocatore ha una distribuzione di punti (media, deviazione standard, floor e ceiling, probabilità di giocare) costruita da proiezione ESPN, forma recente e oscillazione dei suoi tabellini; le correlazioni fra compagni e avversari della stessa partita NFL sono misurate sulla stagione. Si provano tutte le formazioni possibili contro quella attesa dell'avversario: da favorito conviene la costanza, da sfavorito il ceiling. Sotto, i liberi che alzano la probabilità di titolo.</p></div>
+  <div class="strip" id="fp-strip"></div>
+
+  <div class="chartcard" style="margin-bottom:10px">
+    <h3>Il percorso verso il titolo</h3>
+    <p class="cn" id="fp-path-cn"></p>
+    <div class="fp-path" id="fp-path"></div>
+  </div>
+
+  <div class="an-bar">
+    <span style="font-size:12px;color:var(--k-muted)">Giornata</span><div class="chips" id="fp-weeks"></div>
+    <span class="sp" id="fp-wkinfo"></span>
+  </div>
+
+  <div class="an-grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)">
+    <div class="chartcard">
+      <h3 id="fp-lu-h">Formazione consigliata</h3>
+      <p class="cn" id="fp-lu-cn"></p>
+      <div class="tscroll"><table class="antable" id="fp-lu"></table></div>
+      <div id="fp-cmp" style="margin-top:10px"></div>
+    </div>
+    <div class="chartcard">
+      <h3>Tu contro l'avversario</h3>
+      <p class="cn" id="fp-dist-cn"></p>
+      <div class="chartwrap" id="fp-dist"></div>
+      <div class="tscroll" style="margin-top:8px"><table class="antable" id="fp-opp"></table></div>
+    </div>
+  </div>
+
+  <div class="chartcard" style="margin-top:10px">
+    <h3>Tutta la rosa: quanto vale ognuno in questa giornata</h3>
+    <p class="cn">Distribuzione dei punti di ogni tuo giocatore e quanto cambia la probabilità di vittoria se entra al posto del titolare peggiore del suo reparto (o, per un titolare, se esce per il migliore della panchina). Floor e ceiling sono il 10° e il 90° percentile del modello; min, mediana e max sono le partite vere della stagione.</p>
+    <div class="tscroll"><table class="antable fp-ros" id="fp-ros"></table></div>
+  </div>
+
+  <div class="wv-sec fp-sec"><h3>Waiver: chi alza le probabilità di titolo</h3><div class="chips" id="fp-wpos"></div><span id="fp-wstat" style="color:var(--k-muted);font-size:12px"></span></div>
+  <div class="chartcard">
+    <p class="cn" id="fp-w-cn"></p>
+    <div class="tscroll"><table class="antable" id="fp-w" data-clip="15"></table></div>
+    <p class="cn" id="fp-w-idle" style="margin:8px 0 0"></p>
+  </div>
+
+  <details class="chartcard fp-how" style="margin-top:10px">
+    <summary><b>Come si calcola</b> <span style="color:var(--k-muted);font-size:12px">modello del giocatore, correlazioni misurate, ottimizzazione</span></summary>
+    <div id="fp-how"></div>
+  </details>
+</div>
+</div>

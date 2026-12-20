@@ -13,6 +13,7 @@ from collections import defaultdict
 import merge_stats as MS
 import season_review as SR
 import waiver_lab as WL
+import matchup_lab as ML
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -1355,6 +1356,7 @@ def main():
         "drafts": drafts, "traits": traits, "lineups": lineups,
         "hist": hist, "histWeekly": hist_weekly,
         "wlab": WL.build(y),
+        "mlab": ML.build(y, weekly, pool, week_now),
     }
     out = os.path.join(BUILD, "console.json")
     with open(out, "w", encoding="utf-8") as f:

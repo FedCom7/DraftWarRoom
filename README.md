@@ -106,6 +106,43 @@ più di un tuo titolare; scadenza degli scambi; priorità e giorni dei waiver; s
 settimana; mosse degli avversari. Sotto: formazione schierata contro migliore, orari
 delle partite in ora italiana, bollettino dei tuoi giocatori, liberi da guardare.
 
+## Formazione playoff (`#lineup`, `web/parts/pP_*.html`)
+
+La formazione che massimizza la **probabilità di vittoria**, non i punti attesi, per ogni
+giornata dalla corrente alla finale, e i liberi che alzano la probabilità di titolo.
+
+- **Giocatore**: media della giornata come in Waiver (proiezione ESPN 65% + ultime cinque
+  partite 35%; nella giornata in corso la proiezione viva), deviazione standard dai suoi
+  tabellini riportata al livello di oggi e ristretta verso il σ/media tipico del ruolo,
+  floor e ceiling al 10° e 90° percentile, probabilità di giocare dallo stato del bollettino.
+  Chi è in dubbio vale la miscela fra lui e la miglior riserva della panchina.
+- **Avversario** (`scripts/matchup_lab.py`, in `console.json` come `mlab`): la proiezione ESPN
+  conosce già la difesa, la forma no. Per QB/RB/WR/TE la forma si moltiplica per
+  1 + b·(difesa − 1) + c·(Vegas − 1): *difesa* = punti PPR concessi al ruolo rispetto alla
+  lega (metà stagione, metà ultime 4, da tutti i giocatori nflverse), *Vegas* = punti attesi
+  della squadra (totale e spread di `games.csv`, o la quota ESPN della giornata) sulla sua
+  media (per un D/ST quelli dell'attacco avversario). b e c si stimano sulle stagioni
+  2019-2025 (cache in `data/build/mlab_model.json`), si provano sugli ultimi due anni e poi
+  sul 2026 insieme alle proiezioni ESPN pre-partita (`espn_week_N.json`): un ruolo usa la
+  correzione solo se l'errore scende; la stessa prova decide se correggere anche la
+  proiezione ESPN (finora no: ESPN conta già l'avversario) e se Vegas cambia la σ (finora
+  no). K e D/ST: solo Vegas, stimato e provato sul 2026. La pagina mostra difesa, Vegas
+  ed effetto in punti per ogni giocatore, e la tabella di validazione in "Come si calcola".
+- **Partite iniziate**: punti già fatti certi più la media per il tempo che resta
+  (`gameState.el`); chi ha già giocato non si sposta.
+- **Correlazioni**: misurate a ogni apertura sui tabellini della stagione, per coppia di
+  ruoli, fra compagni della stessa squadra NFL e fra avversari della stessa partita
+  (scarti standardizzati, ristretti verso zero con poche coppie).
+- **Vittoria**: tutte le formazioni valide fra i migliori di ogni reparto (per media e per
+  ceiling), P = Φ(Δmedia / σ della differenza) contro la formazione attesa dell'avversario.
+  **Titolo** = semifinale × finale; in finale l'avversario è la miscela delle due squadre
+  dell'altra semifinale. Il tabellone viene dalle partite ESPN dei playoff; prima, dal seed
+  più probabile di `review.outlook.sim`.
+- **Waiver**: i migliori liberi di ogni reparto (per media e per ceiling) si aggiungono
+  davvero alla rosa, si ricalcolano le formazioni delle giornate di playoff in cui possono
+  giocare e si taglia chi costa meno (con l'alternativa accanto). Il guadagno è in punti
+  percentuali di probabilità di titolo.
+
 ## La stagione (`#campionato`, `web/parts/pV_*.html`)
 
 Tutta la lega insieme, solo sulle giornate concluse: andamento (punti fatti, subiti,

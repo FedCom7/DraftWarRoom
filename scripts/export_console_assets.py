@@ -156,6 +156,7 @@ def main():
         "defense": d.get("defense", {}),
         "frailty": d.get("frailty", {}),
         "wlab": d.get("wlab", {}),
+        "mlab": d.get("mlab", {}),
         "hist": {"seasons": {y: {LEGACY_KEY[int(t)]: v for t, v in tab.items()}
                              for y, tab in d["hist"]["seasons"].items()},
                  "h2h": [{"a": LEGACY_KEY[h["a"]], "b": LEGACY_KEY[h["b"]], "aw": h["aw"], "bw": h["bw"]}
