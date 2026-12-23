@@ -25,6 +25,31 @@ function watch(){
 }
 watch();
 window.DWR_CLIP=watch;
+/* ogni tabella ha il suo grafico: quale colonna disegnare, e come. Il resto lo fa DWRG.dual */
+const G=window.DWRG;
+if(G){const g=(id,o)=>G.dual('#'+id,o),two=(a,b)=>[[G.GREY,a],[G.ME,b]];
+  g('wv-table',{val:'Attesi/g',from:'Forma',n:18,legend:two('forma recente','attesi da qui alla fine')});
+  g('mt-lineup',{lab:1,val:'Attesi',n:17});g('mt-vs',{type:'roles'});g('us-tab',{val:'Opport.',n:16,xl:'occasioni a partita'});
+  g('mt-roster',{val:'Reale',from:'ESPN/g',n:16,legend:two('attesi da ESPN','fatti davvero, a partita')});
+  g('hi-table',{draw:(W,t)=>{const S=new Map();if(!t.tBodies[0])return"";[...t.tBodies[0].rows].forEach(r=>{const y=parseInt(r.cells[0].textContent),n=r.cells[1].textContent.replace(/^\d+°\s*/,'').replace(/[★🏆]/g,'').trim(),v=parseFloat(r.cells[5].textContent);if(!y||isNaN(v))return;(S.get(n)||S.set(n,[]).get(n)).push([y,v,r.cells[2].textContent.trim()])});
+    const col=n=>{const h=[...window.DWR.TBY].find(([,v])=>n.toLowerCase().startsWith(v.name.toLowerCase()));return h?window.DWRC.TEAMCOL[h[0]]:'#8593A2'};
+    return G.lines(W,{right:120,h:280,series:[...S].map(([n,p])=>({lab:n,c:col(n),pts:p.sort((a,b)=>a[0]-b[0])})),xl:'punti a partita per stagione'})}});
+  g('tm-stand',{team:true,val:'Titolo',fmt:v=>v+'%',xl:'probabilità di titolo, %'});g('tm-games',{val:'Punti attesi',sort:1,n:16,xl:'punti attesi dai bookmaker'});
+  g('rv-form',{type:'teams'});g('rv-matrix',{type:'teams'});g('rv-choices',{team:true,val:'Fatti',from:'Proiettati',legend:[[G.GREY,'proiettati'],['#8593A2','fatti, nel colore della squadra']]});
+  g('mm-table',{val:'Sopra ruolo',n:20,xl:'punti sopra la media del ruolo, in stagione'});
+  g('rl-block',{val:'Tuo titolo',xl:'punti di titolo che perdi se lo prende lui',sub:'Chi lo userebbe'});g('rl-needs',{type:'teams'});g('rl-habits',{team:true,val:'Mosse'});
+  g('dr-mine',{lab:2,val:'Differenza',n:15,xl:'punti in più o in meno di quanto rende di solito quella scelta'});g('dr-zones',{type:'heat',mid:0});
+  g('l7-table',{lab:3,val:'Punti/partita',from:"Quest'anno",n:24,legend:two("quest'anno",'previsti per la prossima stagione, a partita')});
+  g('dy-moves',{lab:2,val:'Effetto',n:28,xl:'punti portati meno punti persi'});g('dy-lineups',{pre:'Giornata ',val:'In panchina',n:18,xl:'punti lasciati in panchina, per giornata'});
+  g('dy-market',{team:true,val:'Portati',from:'Fatti dai',legend:[[G.GREY,'fatti altrove da chi è stato lasciato'],['#8593A2','portati da chi è stato preso']]});
+  g('ss-grid',{type:'heat',no:['Media']});g('ss-pf',{team:true,val:'Media',xl:'punti a partita'});g('ss-pos-t',{type:'teams'});g('ss-bench',{team:true,val:'Persi/g',xl:'punti persi a partita'});g('ut-tab',{team:true,val:'Opport./g',xl:'occasioni a partita dei titolari'});
+  g('ss-top',{val:'Punti',n:15,sub:'Sett.',team:1});g('ss-mvp',{lab:1,val:'Punti',team:0});
+  g('lp-tab',{val:'Punti attesi',from:'Punti/g',n:20,legend:two('fatti a partita','valgono le sue occasioni')});
+  g('si-tab',{val:'Stima',rng:'Pav.',n:20,legend:[[G.ME,'stima e forbice, 8 volte su 10']],xl:'punti'});g('si-env',{full:1,val:'Totale',n:16,sort:1,xl:'punti totali attesi nella partita'});
+  g('lt-tab',{val:(th,t)=>{const c=t.tHead?[...t.tHead.rows[0].cells].findIndex(x=>x.classList.contains('on')):1;return c>0?c:1},n:32,xl:' '});
+  g('lt-adj',{val:'Corretto',ref:[1,'media 1,00']});g('lw-tab',{lab:1,sub:'Manca',val:'Senza',from:'Con lui',n:14,legend:two('con lui in campo','quando manca')});
+  g('sd-table',{val:'Finestra',ref:[1,'media 1,00'],n:16});
+}
 /* pagine lunghe divise in schede: ogni blocco figlio della console appartiene alla scheda del
    primo selettore che contiene; al cambio la pagina si ridisegna perché i grafici misurano la card */
 function ptabs(view,after,defs){

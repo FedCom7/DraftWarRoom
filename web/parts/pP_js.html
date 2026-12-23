@@ -42,7 +42,7 @@
 /* ===== FORMAZIONE PLAYOFF (#lineup) =====
    La formazione che massimizza la probabilità di vittoria (non i punti attesi), giornata per
    giornata fino alla finale, e i liberi che alzano la probabilità di titolo.
-   - giocatore: media (proiezione ESPN 65% + forma 35%, come Waiver), deviazione standard
+   - giocatore: media (proiezione ESPN, più la forma se il laboratorio dice che aiuta), deviazione standard
      dai suoi tabellini ristretta verso quella tipica del ruolo, probabilità di giocare dallo
      stato fisico; a partita iniziata i punti già fatti sono certi e resta solo il tempo che manca
    - correlazioni fra giocatori della stessa squadra NFL e della stessa partita, misurate sui
@@ -59,6 +59,7 @@ const TOP=window.TOPINA,Phi=D.Phi;
 const $=(s,r=document)=>r.querySelector(s);
 const {stats,CV,RHO,dist,matchupOf,MLAB,injNow,roster,gameOf,kickOf,stateOf,oppTxt,anyStarted,makeCtx,evalSet,optimize,
   locks,teamLine,h2h,TEAMS,gameAt,done,winnerOf,PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS}=ENG;
+const G=window.DWRG;
 const attr=s=>esc(s).replace(/"/g,'&quot;');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
@@ -189,6 +190,9 @@ function renderWeek(){
   $('#fp-cmp').innerHTML=`<table class="antable cmp"><thead><tr><th>Formazione</th><th class="num">Media</th><th class="num">σ</th><th class="num">Vittoria</th><th class="num">Δ punti %</th></tr></thead><tbody>
     ${cmpRow('<b>Consigliata</b> (massima probabilità)',best)}${cmpRow('Più punti attesi',mean,true)}${cmpRow('Schierata ora su ESPN',espn,true)}</tbody></table>`;
   renderDist(r,main);
+  G.dual('#fp-lu',{legend:[[G.ME,'forbice, 8 volte su 10'],[G.ME,'media'],[G.Y,'da mettere su ESPN']],draw:W=>luDraw(W)});
+  G.dual('#fp-ros',{legend:[[G.ME,'titolare consigliato'],[G.GREY,'panchina']],draw:W=>rosDraw(W)});
+  G.dual('#fp-opp',{legend:null,draw:W=>oppDraw(W)});
   /* formazione attesa dell'avversario */
   const L=main.line;
   $('#fp-opp').innerHTML=`<thead><tr><th>${nmT(main.t)}${O.list.length>1?` <small style="color:var(--k-muted)">(${pct(main.wt)})</small>`:''}</th><th class="num">Media</th><th class="num">σ</th><th class="num">Ceiling</th></tr></thead><tbody>`+
@@ -197,6 +201,15 @@ function renderWeek(){
     `<tr class="tot"><td>Totale atteso</td><td class="num">${n1(L.mu)}</td><td class="num">${n1(L.sd)}</td><td></td></tr></tbody>`;
   renderRoster(r);
 }
+const rowOf=(p,d,w,o)=>Object.assign({lab:p.name,pos:p.pos,pid:p.id,sub:`${p.nfl} ${oppTxt(p,w)}${injNow(p)?' · '+injNow(p):''}`,val:n1(d.mu),
+  tip:`${p.name}|media ${n1(d.mu)}, oscillazione ${n1(d.sd)}|giornata brutta ${n1(d.floor)}, buona ${n1(d.ceil)}${d.a<1?'|gioca al '+pct(d.a):''}`},o||{});
+function luDraw(W){const r=RES.weeks[SEL],it=r.ctx.it,es=r.espn?new Set(r.espn.idx):null;
+  return G.rows(W,{lw:Math.min(200,W*.34),min:Math.min(0,...r.best.idx.map(i=>it[i].d.floor)),items:r.best.slots.map((i,k)=>{if(i<0)return{lab:'vuoto',sub:SLOTLAB[k],val:'—'};const {p,d}=it[i],c=es&&!es.has(i)?G.Y:G.ME;
+    return rowOf(p,d,SEL,{sub:`${SLOTLAB[k]} · ${p.nfl} ${oppTxt(p,SEL)}${injNow(p)?' · '+injNow(p):''}`,rng:[d.floor,d.ceil,c],dots:[{v:d.mu,c}]})}),xl:'punti'})}
+function oppDraw(W){const r=RES.weeks[SEL],m=r.opps.slice().sort((a,b)=>b.wt-a.wt)[0];
+  return G.rows(W,{lw:Math.min(170,W*.36),items:m.line.slots.map((p,k)=>{if(!p)return{lab:'vuoto',sub:SLOTLAB[k],val:'—'};const d=dist(p,SEL);return rowOf(p,d,SEL,{rng:[d.floor,d.ceil,colT(m.t)],dots:[{v:d.mu,c:colT(m.t)}]})})})}
+let ROSR=[];
+function rosDraw(W){return G.rows(W,{lw:Math.min(230,W*.3),rw:92,items:ROSR.map(x=>{const c=x.st?G.ME:G.GREY;return rowOf(x.p,x.d,SEL,{rng:[x.d.floor,x.d.ceil,c],dots:[{v:x.d.mu,c}],dim:x.d.mu<=0,val:x.dv==null?n1(x.d.mu):`${n1(x.d.mu)} · ${x.dv>=0?'+':'−'}${Math.abs(x.dv*100).toFixed(1)}`})}),xl:'punti'})+'<p class="fg-f">A destra la media e di quanto cambia la vittoria, in punti percentuali: per un titolare se esce, per un panchinaro se entra.</p>'}
 function renderDist(r,main){
   const el=$('#fp-dist'),best=r.best;
   const curves=[{lab:nmT(MY),mu:best.mu,sd:Math.max(3,best.sd),col:colT(MY),wt:1,me:true},...r.opps.map(o=>({lab:nmT(o.t),mu:o.mu,sd:Math.max(3,o.sd),col:colT(o.t),wt:o.wt}))];
@@ -237,6 +250,7 @@ function renderRoster(r){
   ctx.banned=new Set();
   const POSO={QB:0,RB:1,WR:2,TE:3,K:5,DST:4};
   rows.sort((a,b)=>(b.st-a.st)||(POSO[a.p.pos]-POSO[b.p.pos])||(b.d.mu-a.d.mu));
+  ROSR=rows;
   const spk=s=>{const v=s.pts.slice(-8),mx=Math.max(...v,1);return`<span class="spk" title="ultime ${v.length}: ${v.map(n1).join(' · ')}">${v.map(x=>`<i style="height:${Math.max(2,x/mx*18)}px"></i>`).join('')}</span>`};
   $('#fp-ros').innerHTML=`<thead><tr><th>Giocatore</th><th>Ruolo</th><th>Avversario</th><th class="num">Media</th><th class="num">σ</th><th class="num">Floor</th><th class="num">Ceiling</th><th class="num">Gioca</th><th class="num">Gare</th><th class="num">Min</th><th class="num">Mediana</th><th class="num">Max</th><th>Ultime</th><th class="num" title="Titolare: quanto perdi senza di lui. Panchina: quanto perdi a schierarlo">Δ vittoria</th></tr></thead><tbody>`+
     rows.map(x=>{const s=x.s,d=x.d;
@@ -249,35 +263,7 @@ function renderRoster(r){
 /* ---------- waiver per il titolo: calcolati dal motore (pO_engine), qui solo la vista ---------- */
 let WSTATE=ENG.waiver();
 ENG.onWaiver((st,partial)=>{WSTATE=st;if(!document.getElementById('view-lineup')||document.getElementById('view-lineup').hidden)return;
-  if(partial){$('#fp-wstat').textContent=`calcolo ${st.prog[0]}/${st.prog[1]}…`;return}
-  renderWaiver();renderStrip()});
-function renderWaiver(){
-  const RU=TOP.rules||{},UW=WSTATE.uw||ENG.usableWeeks();
-  const days={MONDAY:'lun',TUESDAY:'mar',WEDNESDAY:'mer',THURSDAY:'gio',FRIDAY:'ven',SATURDAY:'sab',SUNDAY:'dom'};
-  const rl=RU.waiverType?`Waiver ${RU.waiverType==='WAIVERS_TRADITIONAL'?'tradizionali (priorità)':esc(RU.waiverType)}${RU.waiverDays&&RU.waiverDays.length?', elaborati '+RU.waiverDays.map(d=>days[d]||d).join(' ')+(RU.waiverHour!=null?' alle '+RU.waiverHour:''):''}; la tua priorità è ${((TOP.standings||{})[MY]||{}).waiver||'—'}ª. `:'';
-  $('#fp-w-cn').innerHTML=`${rl}Ogni libero è provato davvero: si aggiunge alla rosa, si ricalcola la formazione che massimizza la vittoria in ${UW.length?'giornata '+UW.join(' e '):'nessuna giornata'} e si taglia il giocatore che costa meno (fra quelli che non servono in formazione, contando anche il valore di riserva per chi è in dubbio). Il guadagno è in <b>punti percentuali di probabilità di titolo</b>${UW.length&&UW[0]>W0()?`; la giornata ${W0()} è già iniziata, quindi un libero preso ora conta dalla ${UW[0]}`:''}.`;
-  $('#fp-wpos').innerHTML=['ALL',...POSS].map(p=>`<button data-p="${p}" class="${WPOS===p?'on':''}" aria-pressed="${WPOS===p}">${p==='ALL'?'Tutti':p}</button>`).join('');
-  $('#fp-wpos').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;WPOS=b.dataset.p;renderWaiver()};
-  if(WSTATE.busy){$('#fp-w').innerHTML='<tbody><tr><td style="color:var(--k-muted)">Calcolo dei liberi in corso…</td></tr></tbody>';return}
-  $('#fp-wstat').textContent=WSTATE.rows?`${WSTATE.rows.length} liberi provati · titolo oggi ${pct(WSTATE.baseT)}`:'';
-  if(!RES.inSemi){$('#fp-w').innerHTML='<tbody><tr><td>Non sei nel tabellone dei playoff.</td></tr></tbody>';return}
-  if(!UW.length){$('#fp-w').innerHTML='<tbody><tr><td style="color:var(--k-muted)">Non restano giornate di playoff in cui un libero preso ora possa giocare.</td></tr></tbody>';return}
-  const all=(WSTATE.rows||[]).filter(x=>WPOS==='ALL'||x.c.pos===WPOS);
-  /* chi non entrerebbe mai in formazione non cambia nulla: si conta, non si elenca */
-  const rows=all.filter(x=>x.startsIn.length),idle=all.length-rows.length;
-  const head=`<thead><tr><th>Libero</th>${UW.map(w=>`<th class="num">G${w} media</th><th class="num">σ</th><th class="num">ceiling</th>`).join('')}<th>In formazione</th>${UW.map(w=>`<th class="num">Δ G${w}</th>`).join('')}<th class="num">Δ titolo</th><th>Taglia</th></tr></thead>`;
-  $('#fp-w').innerHTML=head+'<tbody>'+(rows.length?rows.map(x=>{const c=x.c;
-    const wc=UW.map(w=>{const d=dist(c,w);return`<td class="num">${n1(d.mu)}</td><td class="num">${n1(d.sd)}</td><td class="num">${n1(d.ceil)}</td>`}).join('');
-    const own=c.pct!=null?` · ${n0(c.pct)}% ESPN`:'';
-    return`<tr class="${x.dT>0.002?'':'bench'}"><td>${posTag(c.pos)} <span data-pid="${c.id}"><b>${esc(c.name)}</b></span> <small style="color:var(--k-muted)">${c.nfl}${own}${injNow(c)?' · '+esc(injNow(c)):''}</small></td>${wc}
-      <td>${x.startsIn.length?x.startsIn.map(w=>'G'+w).join(', '):'<span style="color:var(--k-muted)">mai</span>'}</td>
-      ${UW.map(w=>`<td class="num">${x.dw[w]!=null?dpp(x.dw[w]):'—'}</td>`).join('')}
-      <td class="num"><b>${dpp(x.dT)}</b></td><td>${x.d?`${posTag(x.d.pos)} <span data-pid="${x.d.id}">${esc(x.d.name)}</span>${x.alt?`<span class="why">oppure ${esc(x.alt.d.name)}: ${dpp(x.alt.dT)}</span>`:''}`:`<span style="color:var(--k-muted)">${esc(x.why||'—')}</span>`}</td></tr>`}).join('')
-    :`<tr><td colspan="${3+UW.length*4}" style="color:var(--k-muted)">Nessun libero di questo reparto entrerebbe nella tua formazione.</td></tr>`)+'</tbody>';
-  $('#fp-w-idle').textContent=idle?`Altri ${idle} liberi provati${WPOS==='ALL'?'':' in questo reparto'} non entrerebbero mai in formazione: con loro la probabilità non cambia.`:'';
-  if(window.DWR_CLIP)window.DWR_CLIP($('#fp-w'));
-}
-
+  if(partial)return;renderStrip()});
 /* ---------- metodo ---------- */
 function howMatch(){
   const V=MLAB.valid||{},co=MLAB.coef||{};
@@ -300,7 +286,7 @@ function renderHow(){
   const rows=Object.entries(RHO).filter(([,o])=>o.n>=40).map(([k,o])=>{const [t,pair]=k.split('|');return{t,pair:pair.split('-').map(x=>L[x]).join('–'),r:o.r,n:o.n}})
     .sort((a,b)=>Math.abs(b.r)-Math.abs(a.r)).slice(0,14);
   $('#fp-how').innerHTML=`<ol>
-    <li><b>Media della giornata</b>: proiezione ESPN di quella settimana (65%) più la media delle ultime cinque partite giocate (35%), come nella pagina Waiver. Proiezione a zero = fuori o in bye. Nella giornata in corso si usa la proiezione viva di ESPN.</li>
+    <li><b>Media della giornata</b>: ${MLAB.fw>0?`proiezione ESPN di quella settimana (${Math.round((1-MLAB.fw)*100)}%) più la media delle ultime cinque partite giocate (${Math.round(MLAB.fw*100)}%)`:'proiezione ESPN di quella settimana. La media delle ultime partite non si aggiunge: provata sul 2026, peggiora la previsione in tutti i ruoli, perché ESPN la conta già'}. Proiezione a zero = fuori o in bye. Nella giornata in corso si usa la proiezione viva di ESPN.</li>
     <li><b>Avversario</b>: ${howMatch()}</li>
     <li><b>Oscillazione (σ)</b>: deviazione standard dei suoi punti nella stagione, riportata al livello di oggi e ristretta verso quella tipica del ruolo (σ/media: ${POSS.map(p=>`${L[p]} ${n1(CV[p]*100)}%`).join(', ')}) quando le partite sono poche. <b>Floor</b> e <b>ceiling</b> sono il 10° e il 90° percentile.</li>
     <li><b>Probabilità di giocare</b>: questa settimana Q 85%, D 30%, fuori 0; più avanti Q 93%, D 75%, fuori ma con proiezione ESPN positiva 55%. Chi è in dubbio vale la miscela fra lui e la miglior riserva libera della panchina (se non gioca lo sai prima del suo orario): per questo una buona riserva alza la probabilità.</li>
@@ -316,7 +302,7 @@ function render(){
   if(W0()>LASTW){$('#fp-strip').innerHTML='';$('#fp-path').innerHTML='<p class="cn">La stagione è finita.</p>';return}
   RES=ENG.ensure();
   $('#fp-title').textContent=`Formazione playoff · giornata ${W0()}`;
-  renderStrip();renderPath();renderWeekChips();renderWeek();renderWaiver();
+  renderStrip();renderPath();renderWeekChips();renderWeek();
   if(!$('#fp-how').innerHTML)renderHow();
   WSTATE=ENG.waiver();ENG.runWaiver();
 }

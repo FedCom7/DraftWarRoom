@@ -1,0 +1,86 @@
+<style>
+.console .hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.console .hero>div{background:var(--k-p);border:1px solid var(--k-line);border-radius:10px;padding:12px 14px;min-width:0}
+.console .hero small{display:block;font-size:11.5px;color:var(--k-muted);line-height:1.35}
+.console .hero b{display:block;font:700 34px/1.05 var(--display);font-variant-numeric:tabular-nums;margin:2px 0;color:var(--k-ink)}
+.console .hero b.y{color:var(--k-y)}
+.console .hero b.t{font-size:22px;line-height:1.2}
+@media (max-width:820px){.console .hero{grid-template-columns:repeat(2,minmax(0,1fr))}.console .hero b{font-size:26px}}
+.console .tl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:0;overflow-x:auto;padding-bottom:4px}
+.console .tl>div{display:grid;grid-template-rows:1fr auto 1fr;border-left:1px solid var(--k-line);min-width:0}
+.console .tl>div:first-child{border-left:0}
+.console .tl .up,.console .tl .dw{display:flex;flex-direction:column;gap:4px;padding:6px 6px;min-width:0}
+.console .tl .up{justify-content:flex-end}
+.console .tl .hr{padding:5px 6px;background:var(--k-p2);font:600 11px var(--mono);color:var(--k-ink);white-space:nowrap}
+.console .tl .hr small{color:var(--k-muted);font-weight:500}
+.console .tl .pl{display:flex;justify-content:space-between;gap:6px;border-left:3px solid var(--tc);background:var(--k-bg);border-radius:4px;padding:3px 6px;font-size:12px;cursor:pointer;min-width:0}
+.console .tl .pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.console .tl .pl em{font-style:normal;color:var(--k-muted);font-variant-numeric:tabular-nums}
+.console .tl .pl.q{outline:1px solid var(--delayed)}.console .tl .pl.o{outline:1px solid var(--offline)}
+.console .tl .pl.b{opacity:.6;border-left-style:dashed}
+.console .tl .dl{border:1px solid var(--delayed);border-radius:5px;padding:4px 6px;font-size:11.5px;line-height:1.35;color:var(--k-ink);background:color-mix(in srgb,var(--delayed) 12%,transparent)}
+.console .notes3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-bottom:10px}
+</style>
+<div id="view-week" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2 id="wk-title">Oggi</h2><p id="wk-sub"></p></div>
+  <div class="hero" id="wk-hero"></div>
+  <div class="gg21"><div id="wk-curve"></div><div id="wk-lev"></div></div>
+  <div class="mb" id="wk-line"></div>
+  <div class="gg21"><div id="wk-slots"></div><div id="wk-health"></div></div>
+</div></div>
+<div id="view-market" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Mercato</h2><p>Ogni libero è provato davvero nella tua rosa: si aggiunge, si taglia chi costa meno e si ricalcola la formazione. Vale in punti percentuali di titolo, compreso quello che toglieresti all'avversario.</p></div>
+  <div class="hero" id="mk-hero"></div>
+  <div class="gg2"><div id="mk-rank"></div><div id="mk-risk"></div></div>
+  <div class="gg2"><div id="mk-week"></div><div id="mk-drop"></div></div>
+</div></div>
+<div id="view-units" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Reparti</h2><p>Quanto rendono i tuoi titolari ruolo per ruolo contro gli altri tre, chi li porta avanti e quale mossa li migliora.</p></div>
+  <div class="hero" id="un-hero"></div>
+  <div class="gg2"><div id="un-dots"></div><div id="un-gap"></div></div>
+  <div class="gg2"><div id="un-mix"></div><div id="un-trend"></div></div>
+</div></div>
+<div id="view-lgstat" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Statistiche di lega</h2><p>Chi è forte e chi è stato fortunato, giornata per giornata. Le vittorie attese sono quelle che avresti giocando ogni settimana contro tutti.</p></div>
+  <div class="mb" id="lz-heat"></div>
+  <div class="gg2"><div id="lz-luck"></div><div id="lz-pwin"></div></div>
+  <div class="gg2"><div id="lz-bench"></div><div id="lz-dist"></div></div>
+</div></div>
+<div id="view-album" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Fuoriclasse</h2><p>Le figurine della stagione: chi ricordarsi al prossimo draft e perché. La tua nota ricompare accanto al nome il giorno del draft.</p></div>
+  <div class="an-bar"><div class="chips" id="al-g"></div><div class="chips" id="al-pos"></div><input type="search" id="al-q" placeholder="Cerca giocatore" aria-label="Cerca giocatore"><span class="sp" id="al-n"></span></div>
+  <div class="mb" id="al-map"></div>
+  <div class="album" id="al-cards"></div>
+  <div class="mb" id="al-rep" style="margin-top:10px"></div>
+</div></div>
+<div id="view-prep" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Prepara il draft</h2><p>Che cosa hanno insegnato sette stagioni di questa lega e sette stagioni NFL: quale strategia regge, dove si trovano i giocatori buoni, che tipo di giocatore serve.</p></div>
+  <div class="gg2"><div id="pr-strat"></div><div id="pr-hits"></div></div>
+  <div class="gg2"><div id="pr-steady"></div><div id="pr-repeat"></div></div>
+  <div class="gg2"><div id="pr-slot"></div><div id="pr-yield"></div></div>
+</div></div>
+<div id="view-wins" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Cosa fa vincere</h2><p>240 partite della lega, 2019-2025. Che cosa separa chi vince da chi perde, e che cosa invece è rumore.</p></div>
+  <div class="hero" id="wi-hero"></div>
+  <div class="gg2"><div id="wi-power"></div><div id="wi-sd"></div></div>
+  <div class="gg2"><div id="wi-share"></div><div id="wi-big"></div></div>
+</div></div>
+<div id="view-errors" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>I miei errori</h2><p>Dove si perdono punti e partite, stagione per stagione. Un'abitudine conta solo se si ripete in più anni: il resto è caso.</p></div>
+  <div class="hero" id="er-hero"></div>
+  <div class="gg2"><div id="er-bench"></div><div id="er-lost"></div></div>
+  <div class="gg2"><div id="er-draft"></div><div id="er-kind"></div></div>
+  <div class="gg2"><div id="er-picks"></div><div id="er-start"></div></div>
+</div></div>
+<div id="view-dplan" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Il mio piano</h2><p>Per ogni tua scelta, chi ci arriva con quale probabilità. Scegli il posto al draft, segna gli obiettivi e guarda a che giro conviene prenderli.</p></div>
+  <div class="an-bar"><span style="font-size:12px;color:var(--k-muted)">Posto al draft</span><div class="chips" id="dn-slot"></div><div class="chips" id="dn-pos"></div><label><input type="checkbox" id="dn-star"> Solo i miei obiettivi</label><span class="sp" id="dn-src"></span></div>
+  <div class="mb" id="dn-heat"></div>
+  <div class="gg2"><div id="dn-when"></div><div id="dn-road"></div></div>
+</div></div>
+<div id="view-dsim" class="view" hidden><div class="console">
+  <div class="an-head slim"><h2>Simulatore</h2><p>Prova il draft contro tre avversari che scelgono come hanno scelto finora, o fai giocare le strategie centinaia di volte.</p></div>
+  <div class="an-bar"><span style="font-size:12px;color:var(--k-muted)">Posto al draft</span><div class="chips" id="ds-slot"></div><button id="ds-run">Confronta le strategie</button><span class="sp" id="ds-info"></span></div>
+  <div class="gg2"><div id="ds-strat"></div><div id="ds-spread"></div></div>
+  <div class="mb" id="ds-prac"></div>
+</div></div>

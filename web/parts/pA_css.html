@@ -125,13 +125,15 @@
 @media (max-width:640px){
   body{padding-inline:10px;padding-bottom:56px;font-size:15px;overflow-x:clip}   /* la pagina non scorre mai di lato: lo fanno solo menu e tabelle */
   .topbar{margin-inline:-10px;padding:6px 10px 0}
-  .navrow{flex-wrap:nowrap;gap:8px}
+  .navrow{flex-wrap:wrap;gap:6px 8px}
+  .navrow .blocks{order:3;flex:1 1 100%;display:flex}
+  .navrow .blocks button{flex:1 1 auto;padding:7px 4px}
+  .navrow .navright{margin-left:auto}
   .brand{font-size:17px;gap:7px;padding:0;white-space:nowrap;min-width:0;overflow:hidden;flex:0 1 auto}
   .brand i{width:14px;flex:none}
   .b-full{display:none}
   .b-short{display:inline}
-  .blocks{flex:none}
-  .blocks button{padding:7px 9px;font-size:13px}
+  .blocks button{font-size:13px}
   .navright{flex:none;gap:6px}
   .planlink{padding:6px 8px;font-size:12px}
   .gear{width:32px}

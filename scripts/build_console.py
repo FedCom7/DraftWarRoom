@@ -15,6 +15,7 @@ import season_review as SR
 import next_list as NL
 import waiver_lab as WL
 import matchup_lab as ML
+import analysis_lab as AN
 import nfl_lab as LB               # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1365,6 +1366,7 @@ def main():
         "wlab": wlab,
         "mlab": ML.build(y, weekly, pool, week_now),
         "lab": lab,
+        "an": AN.build(),
     }
     out = os.path.join(BUILD, "console.json")
     with open(out, "w", encoding="utf-8") as f:

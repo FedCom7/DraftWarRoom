@@ -182,6 +182,7 @@ def main():
 
     files = {
         "nfllab.json": d.get("lab", {}),
+        "analysis.json": d.get("an", {}),
         "seed_pool.json": rows_full,
         "seed_draft.json": rows_draft,
         "bundle.json": bundle,

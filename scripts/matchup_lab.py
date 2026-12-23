@@ -2,7 +2,9 @@
 """Laboratorio dell'avversario: quanto conta chi affronti, misurato sulla stagione in corso.
 
 La pagina Formazione playoff stima i punti di una giornata come
-    media = 0,65 · proiezione ESPN + 0,35 · forma (ultime 5 partite giocate).
+    media = (1 − f) · proiezione ESPN + f · forma (ultime 5 partite giocate).
+Il peso f si sceglie sulla prima parte della stagione e si prova sulle ultime quattro giornate
+(vedi form_weight): a dicembre 2026 il 35% usato prima era peggio in tutti i ruoli.
 La proiezione ESPN conosce già l'avversario, la forma no. Qui si verifica sulle giornate
 giocate se e quanto correggere, con due misure dell'avversario:
 
@@ -304,6 +306,23 @@ def current_samples(S, weekly, pos_of, week_now):
     return out
 
 
+def form_weight(C, split):
+    """Peso della forma recente: il migliore, sommando i ruoli, sulle giornate fino a `split`."""
+    grid = [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.50]
+    tr, te = [s for s in C if s["w"] <= split], [s for s in C if s["w"] > split]
+
+    def err(L, f):                                  # errore di ogni ruolo diviso quello della sola ESPN
+        out = []
+        for pos in POSS:
+            v = [s for s in L if s["pos"] == pos]
+            if len(v) >= 30:
+                e = lambda k: math.sqrt(statistics.mean(((1 - k) * s["P"] + k * s["F"] - s["y"]) ** 2 for s in v))
+                out.append(e(f) / e(0.0))
+        return statistics.mean(out) if out else 1.0
+    f = min(grid, key=lambda k: err(tr, k)) if len(tr) >= 200 else 0.10
+    return f, [[k, round(err(tr, k), 4), round(err(te, k), 4)] for k in grid]
+
+
 def build(season, weekly, pool, week_now):
     games_rows = rows(os.path.join(RAW, "nflverse", "games.csv"))
     S = Season(season, games_rows)
@@ -311,14 +330,17 @@ def build(season, weekly, pool, week_now):
     C = current_samples(S, weekly, pos_of, week_now)
     Hm = history_model(season)
     coef, valid = {}, {}
-    base = lambda s: 0.65 * s["P"] + 0.35 * s["F"]
+    last = max((s["w"] for s in C), default=week_now - 1)
+    split = last - TEST_WEEKS
+    fw, fw_test = form_weight(C, split)
+    base = lambda s: (1 - fw) * s["P"] + fw * s["F"]
     # QB/RB/WR/TE: correzione della forma stimata sugli anni passati, provata su tutto il 2026
     for pos in POS4:
         co = Hm["pos"][pos]
         Cp = [s for s in C if s["pos"] == pos]
         v_base = stats_of(Cp, base)
-        v_form = stats_of(Cp, lambda s: 0.65 * s["P"] + 0.35 * s["F"] * mult(s, co))
-        v_both = stats_of(Cp, lambda s: 0.65 * s["P"] * mult(s, co) + 0.35 * s["F"] * mult(s, co))
+        v_form = stats_of(Cp, lambda s: (1 - fw) * s["P"] + fw * s["F"] * mult(s, co))
+        v_both = stats_of(Cp, lambda s: (1 - fw) * s["P"] * mult(s, co) + fw * s["F"] * mult(s, co))
         mode = "none"
         if v_base and v_form and v_form["rmse"] < v_base["rmse"] * 0.998:
             mode = "form"
@@ -328,8 +350,6 @@ def build(season, weekly, pool, week_now):
         valid[pos] = {"hist": co, "base": v_base, "form": v_form, "both": v_both, "mode": mode}
     # K e D/ST: solo Vegas, solo 2026 (nflverse non ha i loro punti): stima fino a 4 giornate
     # prima dell'ultima, prova sulle ultime 4, tenuto solo se migliora
-    last = max((s["w"] for s in C), default=week_now - 1)
-    split = last - TEST_WEEKS
     for pos in ("K", "DST"):
         Cp = [s for s in C if s["pos"] == pos]
         tr, te = [s for s in Cp if s["w"] <= split], [s for s in Cp if s["w"] > split]
@@ -355,7 +375,7 @@ def build(season, weekly, pool, week_now):
         c = coef[s["pos"]]
         if s["pos"] in POS4:
             m = mult(s, c) if c["mode"] != "none" else 1
-            return 0.65 * s["P"] * (m if c["mode"] == "both" else 1) + 0.35 * s["F"] * m
+            return (1 - fw) * s["P"] * (m if c["mode"] == "both" else 1) + fw * s["F"] * m
         return max(0.0, base(s) + c.get("a", 0) * s["P"] * (s["vr"] - 1) + c.get("c", 0) * s["F"] * (s["vr"] - 1))
     _, R = fit_sigma(C, pred_now)
     ll0, ll1 = loglik(R, 0, R), loglik(R, g, R)
@@ -369,7 +389,7 @@ def build(season, weekly, pool, week_now):
     for (w, t), v in S.V.items():
         if w >= week_now and v["imp"] is not None:
             imp[str(w)][t] = round(v["imp"], 2)
-    return {"coef": coef, "valid": valid, "sig": sig, "years": Hm["years"], "testYears": Hm["testYears"],
+    return {"fw": fw, "fwTest": fw_test, "coef": coef, "valid": valid, "sig": sig, "years": Hm["years"], "testYears": Hm["testYears"],
             "split": split, "last": last, "n2026": len(C),
             "fd": fd_now, "teamAvg": avg_now, "imp": imp, "league": round(S.league, 2)}
 
@@ -377,5 +397,5 @@ def build(season, weekly, pool, week_now):
 if __name__ == "__main__":
     b = json.load(open(os.path.join(ROOT, "data", "build", "console.json"), encoding="utf-8"))
     r = build(b["season"], b["weekly"], b["pool"], b["league"]["week"])
-    print(json.dumps({k: r[k] for k in ("coef", "valid", "sig", "split", "last", "n2026", "years")}, indent=1))
+    print(json.dumps({k: r[k] for k in ("fw", "fwTest", "coef", "valid", "sig", "split", "last", "n2026", "years")}, indent=1))
     print("imp", {w: len(v) for w, v in r["imp"].items()})

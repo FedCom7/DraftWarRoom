@@ -70,6 +70,7 @@ const PJ=(p,w)=>{const r=(TOP.projWeeks||{})[String(p.id)];const v=r?r[String(w)
    squadra rispetto alla sua media; per un D/ST quelli dell'attacco avversario). Coefficienti e
    scelta di usarli vengono da scripts/matchup_lab.py, validati sulle stagioni passate e sul 2026 */
 const MLAB=TOP.mlab||{};
+const FW=MLAB.fw!=null?MLAB.fw:0.1;   // peso della forma recente, scelto da matchup_lab.form_weight
 const POS4=['QB','RB','WR','TE'];
 const MC=new Map();
 function matchupOf(p,w){
@@ -92,13 +93,13 @@ function muParts(p,w){
   if(w===W0()&&lr&&lr.proj!=null)pw=lr.proj;            // la proiezione viva di ESPN della giornata
   if(pw!=null){
     if(pw<=0)return{mu:0,raw:0};
-    const F=st.form!=null?st.form:pw,raw=st.form!=null?0.65*pw+0.35*F:pw;
+    const F=st.form!=null?st.form:pw,raw=st.form!=null?(1-FW)*pw+FW*F:pw;
     const co=(MLAB.coef||{})[p.pos],m=matchupOf(p,w);
     if(!co||co.mode==='none'||!m)return{mu:raw,raw};
     const fd=m.fd!=null?m.fd:1,vr=m.vr!=null?m.vr:1;
     if(POS4.includes(p.pos)){
       const k=clamp(1+(co.b||0)*(fd-1)+(co.c||0)*(vr-1),0.6,1.5);
-      const mu=st.form!=null?0.65*pw*(co.mode==='both'?k:1)+0.35*F*k:pw*(co.mode==='both'?k:1);
+      const mu=st.form!=null?(1-FW)*pw*(co.mode==='both'?k:1)+FW*F*k:pw*(co.mode==='both'?k:1);
       return{mu,raw,k};
     }
     return{mu:Math.max(0,raw+(co.a||0)*pw*(vr-1)+(co.c||0)*F*(vr-1)),raw};
@@ -354,9 +355,17 @@ function pWeek(players,w){
   const ctx=makeCtx(players,w,r.opps),lk=locks(MY,w);
   const extra=new Set(players.filter(p=>!p.own).map(p=>p.id));
   const b=optimize(ctx,{forced:lk.forced,banned:lk.banned,lim:WLIM,extra});
-  return b?{P:b.P,ids:new Set(b.idx.map(i=>ctx.it[i].p.id))}:null;
+  return b?{P:b.P,mu:b.mu,sd:b.sd,ids:new Set(b.idx.map(i=>ctx.it[i].p.id))}:null;
 }
 function titleWith(Pw){return POW.reduce((s,w)=>s*(Pw[w]!=null?Pw[w]:(RES.pr[w]==null?0:RES.pr[w])),1)}
+/* la rosa con qualche giocatore in più o in meno: vittoria della giornata, titolo e titolari.
+   Il confronto si fa con whatIf() senza cambi, che usa gli stessi limiti di ricerca */
+function whatIf(add,drop){
+  const no=new Set((drop||[]).map(p=>p.id)),ros=roster(MY).filter(p=>!no.has(p.id)),W=RES.W.filter(w=>RES.weeks[w]&&(!POW.includes(w)||RES.inSemi));
+  const out={weeks:{},P:{}};
+  W.forEach(w=>{const ok=w>W0()||!anyStarted();const x=pWeek(ok?ros.concat(add||[]):roster(MY),w);if(x){out.weeks[w]=x;out.P[w]=x.P}});
+  out.title=RES.inSemi?titleWith(out.P):0;return out;
+}
 let WSTATE={sig:'',rows:null,busy:false,tok:0},WCB=new Set();
 const wDone=()=>WCB.forEach(f=>{try{f(WSTATE)}catch(e){console.error(e)}});
 async function runWaiver(){
@@ -482,14 +491,14 @@ function ensure(force){
   return RES;
 }
 
-window.DWR_ENG={ensure,res:()=>RES,odds:()=>ODDS,outlook,lineupRows,
+window.DWR_ENG={whatIf,titleWith,ensure,res:()=>RES,odds:()=>ODDS,outlook,lineupRows,
   waiver:()=>WSTATE,runWaiver,onWaiver:f=>WCB.add(f),usableWeeks,
   inTime,stats,CV,RHO,rho,dist,matchupOf,MLAB,muParts,injNow,roster,gameOf,kickOf,stateOf,oppTxt,anyStarted,
   makeCtx,evalSet,optimize,locks,teamLine,h2h,TEAMS,seeding,bracket,gameAt,done,winnerOf,semiWin,oppsForTeam,
   PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS,LROW:()=>LROW};
 
 /* ogni cambio pagina (e ogni giro del live) passa dal motore, solo per le pagine di stagione */
-const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali','startsit','players','profiles','compare','without','nflteams']);
+const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali','startsit','players','profiles','compare','without','nflteams','market','units','lgstat','album','diary','wins','errors','draftrev','prep','list27']);
 const prev=window.DWR_VIEW;
 if(prev)window.DWR_VIEW=v=>{if(SEASON.has(v)){try{ensure()}catch(e){console.error('motore',e)}}prev(v)};
 const h=(location.hash||'').slice(1);

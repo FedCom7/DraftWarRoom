@@ -116,12 +116,12 @@ function series(p,f){
 
 /* ---------- valore atteso di una giornata ---------- */
 const PW=(p,w)=>{const r=(TOP.projWeeks||{})[String(p.id)];const v=r?r[String(w)]:null;return v==null?null:v};
-const EVC=new Map();
+const EVC=new Map(),FW=(TOP.mlab||{}).fw!=null?TOP.mlab.fw:0.1;
 function EV(p,w){
   const k=p.id+'|'+w;if(EVC.has(k))return EVC.get(k);
   let v;const f=summary(p,5),form=f.g>=2?f.ppg:null,pw=PW(p,w);
   if(p.bye===w)v=0;
-  else if(pw!=null)v=pw<=0?0:(form!=null?0.65*pw+0.35*form:pw);
+  else if(pw!=null)v=pw<=0?0:(form!=null?(1-FW)*pw+FW*form:pw);
   else if(OUT.includes(p.inj))v=0;
   else{const b=weekPts(p,w);v=form!=null?0.6*b+0.4*form:b}
   EVC.set(k,v);return v;

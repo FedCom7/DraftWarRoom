@@ -181,8 +181,8 @@ sul mercato (waiver o svincolati, ruoli, giorno, saldo) e le mosse degli ultimi 
 La formazione che massimizza la **probabilità di vittoria**, non i punti attesi, per ogni
 giornata dalla corrente alla finale, e i liberi che alzano la probabilità di titolo.
 
-- **Giocatore**: media della giornata come in Waiver (proiezione ESPN 65% + ultime cinque
-  partite 35%; nella giornata in corso la proiezione viva), deviazione standard dai suoi
+- **Giocatore**: media della giornata come in Waiver (proiezione ESPN più la forma recente col peso scelto
+  da `matchup_lab.form_weight`, oggi zero; nella giornata in corso la proiezione viva), deviazione standard dai suoi
   tabellini riportata al livello di oggi e ristretta verso il σ/media tipico del ruolo,
   floor e ceiling al 10° e 90° percentile, probabilità di giocare dallo stato del bollettino.
   Chi è in dubbio vale la miscela fra lui e la miglior riserva della panchina che gioca
@@ -284,8 +284,8 @@ definitivo e si riprova al giro dopo. Con le frecce si rivedono le giornate pass
 Tutti i giocatori liberi della lega (il pool ESPN completo, non solo quelli della draft)
 contro la tua rosa, con la rosa viva che arriva dal live.
 
-- **Valore atteso di una giornata**: proiezione ESPN di quella settimana (65%) più la
-  media delle ultime cinque partite giocate (35%). Proiezione a zero = fuori o in bye.
+- **Valore atteso di una giornata**: proiezione ESPN di quella settimana, più la
+  forma recente solo se il laboratorio trova che aiuta (`mlab.fw`, oggi 0). Proiezione a zero = fuori o in bye.
   Le partite saltate (riga a zero senza snap) non entrano nelle medie.
 - **Mosse**: per ogni libero si prova a togliere ognuno dei tuoi e si ricalcola la
   formazione migliore (prima i posti fissi, poi il flex RB/WR) su 1, 2 o 4 giornate. Il

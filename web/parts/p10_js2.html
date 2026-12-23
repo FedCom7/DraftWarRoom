@@ -249,18 +249,20 @@ function boot(prefill){
   poll().then(()=>{Net.connected=true;Client.connected=true;Client.loadSnapshot('bootstrap SSR');log('client','SSE_OPEN','EventSource aperto · Last-Event-ID: '+Client.lastSeq,'ok');UI.dirty('all')})}
 
 /* ================= page chrome =================
-   Tre blocchi (Draft, Stagione, Archivio). Ogni blocco ha le sue pagine; una pagina può avere
-   più schede (le viste di prima, con lo stesso #indirizzo). "anche qui": viste condivise. */
-const SHARED_ALL=[['profiles','Profili'],['compare','Confronto']];
+   Quattro blocchi: Draft (il giorno del draft), Stagione (ogni settimana), Archivio (chi ricordare),
+   Analisi (cosa imparare). Ogni blocco ha le sue pagine; una pagina può avere più schede, ognuna
+   con il suo #indirizzo, che resta valido anche se cambia blocco. */
 const BLOCKS={
-  draft:{label:'Draft',def:'console',own:[['console','Draft room',['console']],['value','Value board',['value']],['scarcity','Scarsità & VORP',['scarcity']],['rivals','Avversari',['rivals']]],
-    shared:[...SHARED_ALL,['schedule','Calendario'],['depth','Reparti NFL']]},
-  season:{label:'Stagione',def:'week',own:[['week','Plancia',['week']],['lineup','Formazione',['lineup','startsit','matchup']],['waiver','Mercato',['waiver','trades','rivali']],
-    ['myteam','Rosa',['myteam']],['players','Giocatori',['players','profiles','compare','without','signals']],['teams','Lega',['teams','campionato','review']],['nfl','NFL',['nfl','nflteams','nflleague','schedule']]],shared:[]},
-  archive:{label:'Archivio',def:'memo',own:[['memo','Da ricordare',['memo']],['history','Storico',['history']],['draftrev','Draft review',['draftrev']],
-    ['list27','Lista 2027',['list27']],['diary','Diario delle mosse',['diary']]],shared:SHARED_ALL}};
-const TABL={lineup:'Formazione e titolo',matchup:'Sfida della settimana',waiver:'Waiver',trades:'Scambi',rivali:'Rivali',
-  teams:'Classifica e live',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',depth:'Reparti NFL',schedule:'Calendario',startsit:'Chi schiero',players:'Metriche',profiles:'Dossier',compare:'Confronto',without:'Con e senza',signals:'Cosa conta',nflteams:'Squadre NFL'};
+  draft:{label:'Draft',def:'console',own:[['console','Sala live',['console']],['dplan','Il mio piano',['dplan','value','scarcity']],['dsim','Simulatore',['dsim']]],shared:[]},
+  season:{label:'Stagione',def:'week',own:[['week','Oggi',['week']],['lineup','Schiero',['lineup','startsit','matchup']],['waiver','Mercato',['market','waiver','trades','rivali']],
+    ['myteam','Rosa',['units','myteam']],['teams','Lega',['teams','lgstat','campionato','review']],['nfl','NFL',['nfl','nflteams','nflleague','schedule']]],shared:[]},
+  archive:{label:'Archivio',def:'album',own:[['album','Fuoriclasse',['album','memo']],['history','Stagioni passate',['history']],['diary','Diario delle mosse',['diary']]],shared:[]},
+  analysis:{label:'Analisi',def:'prep',own:[['prep','Prepara il draft',['prep','list27','depth']],['wins','Cosa fa vincere',['wins']],['errors','I miei errori',['errors','draftrev']],
+    ['rivals','Avversari',['rivals']],['players','Giocatori e metriche',['players','profiles','compare','without','signals']]],shared:[]}};
+const TABL={console:'Sala live',dplan:'Piano per scelta',value:'Tier e valore',scarcity:'Scarsità per ruolo',lineup:'Formazione',matchup:'Sfida',market:'Mosse migliori',waiver:'Tutti i liberi',trades:'Scambi',rivali:'Rivali',
+  units:'Reparti',myteam:'Settimana per settimana',teams:'Classifica e live',lgstat:'Statistiche di lega',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',nflteams:'Squadre NFL',schedule:'Calendario',
+  album:'Album',memo:'Schede e note',prep:'Strategia',list27:'Lista 2027',depth:'Reparti NFL',errors:'Dove perdo punti',draftrev:'Draft riletto',
+  startsit:'Confronta giocatori',players:'Metriche',profiles:'Dossier',compare:'Confronto',without:'Con e senza',signals:'Cosa conta'};
 window.DWR_CURBLOCK=()=>curBlock;
 window.DWR_PAGES=()=>Object.values(BLOCKS).flatMap(b=>b.own.flatMap(([,l,vs])=>vs.map(v=>[v,vs.length>1?(TABL[v]||l)+' · '+l:l])));
 const exists=v=>v==='plan'||!!document.getElementById('view-'+v);
@@ -270,7 +272,7 @@ const VIEWS=['plan',...new Set(Object.values(BLOCKS).flatMap(b=>[...b.own.flatMa
 const blockOf=v=>Object.keys(BLOCKS).find(k=>BLOCKS[k].own.some(g=>g[2].includes(v)))||null;
 const groupOf=(b,v)=>BLOCKS[b].own.find(g=>g[2].includes(v))||null;
 let curBlock='draft';
-const lastOf={draft:'console',season:'week',archive:'memo'},lastTab={};
+const lastOf={draft:'console',season:'week',archive:'album',analysis:'prep'},lastTab={};
 
 function renderSubnav(view){
   const b=BLOCKS[curBlock],sub=document.getElementById('subnav'),tab=document.getElementById('tabnav');
@@ -334,11 +336,12 @@ function initDoc(){
 /* impostazioni (⚙): per ora la scelta dell'icona; c'è solo nel sito, dove le icone sono file */
 function initSettings(){
   const g=$('#gear'),p=$('#settings');
-  if(!window.DWR_SETICON||!g)return;
+  if(!g)return;
   g.hidden=false;
+  if(!window.DWR_SETICON)p.querySelectorAll('fieldset,p').forEach(x=>x.hidden=true);
   let cur='playbook';try{cur=localStorage.getItem('dwr-icon')||cur}catch(e){}
   p.querySelectorAll('input[name="dwr-icon"]').forEach(r=>{r.checked=r.value===cur;
-    r.addEventListener('change',()=>{const n=window.DWR_SETICON(r.value);try{localStorage.setItem('dwr-icon',n)}catch(e){}})});
+    r.addEventListener('change',()=>{const n=window.DWR_SETICON?window.DWR_SETICON(r.value):r.value;try{localStorage.setItem('dwr-icon',n)}catch(e){}})});
   const open=v=>{p.hidden=!v;g.setAttribute('aria-expanded',String(v))};
   g.addEventListener('click',e=>{e.stopPropagation();open(p.hidden)});
   document.addEventListener('click',e=>{if(!p.hidden&&!p.contains(e.target))open(false)});
