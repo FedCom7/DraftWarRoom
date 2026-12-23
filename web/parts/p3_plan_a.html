@@ -1,12 +1,13 @@
 <header class="topbar">
   <div class="navrow">
     <button class="brand" data-home="1" aria-label="Draft War Room"><i></i><span class="b-full">Draft War Room</span><span class="b-short" aria-hidden="true">DWR</span></button>
-    <div class="blocks" role="tablist" aria-label="Aree">
-      <button role="tab" data-block="draft" aria-selected="true">Draft</button>
-      <button role="tab" data-block="season" aria-selected="false">Stagione</button>
-      <button role="tab" data-block="archive" aria-selected="false">Archivio</button>
-      <button role="tab" data-block="analysis" aria-selected="false">Analisi</button>
-    </div>
+    <nav class="blocks" id="mainnav" aria-label="Pagine">
+      <button data-page="schiero">Schiero</button>
+      <button data-page="waiver">Waiver</button>
+      <button data-page="nfl">NFL</button>
+      <button data-page="draft">Draft</button>
+      <button data-page="archivio">Archivio</button>
+    </nav>
     <div class="navright">
       <div class="gs"><input type="search" id="gs-q" placeholder="Cerca giocatore o squadra" aria-label="Cerca giocatore, squadra NFL o pagina" autocomplete="off"><div class="res" id="gs-r" hidden></div></div>
       <div class="legend"><span class="tag v">VERIFIED</span><span class="tag l">LIKELY</span><span class="tag u">UNVERIFIED</span><span class="tag a">ASSUMPTION</span></div>
@@ -24,8 +25,6 @@
       </div>
     </div>
   </div>
-  <nav class="subnav" id="subnav" aria-label="Pagine"></nav>
-  <nav class="tabnav" id="tabnav" aria-label="Schede" hidden></nav>
 </header>
 
 <div id="view-plan" class="plan">
@@ -44,7 +43,7 @@
     <div><h4>Latenza realistica</h4><span class="big">≈ 1–3 s</span><p>Il tempo si misura da quando ESPN espone la pick nell'API. Quel ritardo di propagazione è <span class="tag u">UNVERIFIED</span> e va misurato durante una draft vera (Spike 0).</p></div>
     <div><h4>Rischio principale</h4><span class="big">API non ufficiale</span><p>Può cambiare senza preavviso (l'host è già cambiato: il vecchio <code>fantasy.espn.com/apis/v3</code> ora risponde con un redirect). Per un prodotto commerciale serve anche una verifica legale dei ToS.</p></div>
   </div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="cta" data-goto="console">Apri la draft room demo →</button><button class="cta" data-goto="value" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)">Value board e tier →</button><button class="cta" data-goto="scarcity" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)">Scarsità e VORP →</button></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="cta" data-goto="console">Apri la draft room demo →</button><button class="cta" data-goto="value" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)">Value board e tier →</button><button class="cta" data-goto="value" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)">Scarsità e VORP →</button></div>
   <div class="callout" style="margin-top:18px"><p><b>Contesto confermato.</b> La lega di riferimento è <b>Topina</b> (<code>leagueId 1948241900</code>, 4 team, pubblica, snake, PPR, 120 s per pick). La draft 2026 si è conclusa il 9 settembre, quindi la prossima è attesa verso settembre 2027: c'è quasi un anno di margine. Uso personale, non SaaS. I dettagli verificati e cosa si semplifica sono nella sezione <a href="#topina" data-sec="topina">La tua lega: Topina</a>.</p></div>
   <div class="callout warn"><p><b>Cosa resta da misurare.</b> Il comportamento dell'API <em>durante</em> una draft live non è osservabile ora che tutte le draft sono finite. Serve uno Spike 0 su una lega di test, più un Mock Provider fedele al formato ESPN verificato: così lo sviluppo non dipende dal calendario e a settembre 2027 il sistema è già collaudato.</p></div>
 </section>

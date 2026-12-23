@@ -216,70 +216,79 @@ function boot(prefill){
 window.DWR_DRAFT={practice,goLive,setOrder,order:()=>PICK_ORDER.slice(),unmark:()=>ESPN.unmark(),modeUI};
 
 /* ================= page chrome =================
-   Quattro blocchi: Draft (il giorno del draft), Stagione (ogni settimana), Archivio (chi ricordare),
-   Analisi (cosa imparare). Ogni blocco ha le sue pagine; una pagina può avere più schede, ognuna
-   con il suo #indirizzo, che resta valido anche se cambia blocco. */
-const BLOCKS={
-  draft:{label:'Draft',def:'console',own:[['console','Sala live',['console']],['dplan','Il mio piano',['dplan','value','scarcity']],['dsim','Simulatore',['dsim']]],shared:[]},
-  season:{label:'Stagione',def:'week',own:[['week','Oggi',['week']],['lineup','Schiero',['lineup','startsit','matchup']],['waiver','Mercato',['market','waiver','trades','rivali']],
-    ['myteam','Rosa',['units','myteam']],['teams','Lega',['teams','lgstat','campionato','review']],['nfl','NFL',['nfl','nflteams','nflleague','schedule']]],shared:[]},
-  archive:{label:'Archivio',def:'album',own:[['album','Fuoriclasse',['album','memo']],['history','Stagioni passate',['history']],['diary','Diario delle mosse',['diary']]],shared:[]},
-  analysis:{label:'Analisi',def:'prep',own:[['prep','Prepara il draft',['prep','list27','depth']],['wins','Cosa fa vincere',['wins']],['errors','I miei errori',['errors','draftrev']],
-    ['rivals','Avversari',['rivals']],['players','Giocatori e metriche',['players','profiles','compare','without','signals']]],shared:[]}};
-const TABL={console:'Sala live',dplan:'Piano per scelta',value:'Tier e valore',scarcity:'Scarsità per ruolo',lineup:'Formazione',matchup:'Sfida',market:'Mosse migliori',waiver:'Tutti i liberi',trades:'Scambi',rivali:'Rivali',
-  units:'Reparti',myteam:'Settimana per settimana',teams:'Classifica e live',lgstat:'Statistiche di lega',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',nflteams:'Squadre NFL',schedule:'Calendario',
-  album:'Album',memo:'Schede e note',prep:'Strategia',list27:'Lista 2027',depth:'Reparti NFL',errors:'Dove perdo punti',draftrev:'Draft riletto',
-  startsit:'Confronta giocatori',players:'Metriche',profiles:'Dossier',compare:'Confronto',without:'Con e senza',signals:'Cosa conta'};
-window.DWR_CURBLOCK=()=>curBlock;
-window.DWR_PAGES=()=>Object.values(BLOCKS).flatMap(b=>b.own.flatMap(([,l,vs])=>vs.map(v=>[v,vs.length>1?(TABL[v]||l)+' · '+l:l])));
-const exists=v=>v==='plan'||!!document.getElementById('view-'+v);
-/* le pagine e le schede che non esistono (ancora) non si mostrano */
-Object.values(BLOCKS).forEach(b=>{b.own=b.own.map(([g,l,vs])=>[g,l,vs.filter(exists)]).filter(x=>x[2].length);b.shared=b.shared.filter(x=>exists(x[0]))});
-const VIEWS=['plan',...new Set(Object.values(BLOCKS).flatMap(b=>[...b.own.flatMap(g=>g[2]),...b.shared.map(s=>s[0])]))];
-const blockOf=v=>Object.keys(BLOCKS).find(k=>BLOCKS[k].own.some(g=>g[2].includes(v)))||null;
-const groupOf=(b,v)=>BLOCKS[b].own.find(g=>g[2].includes(v))||null;
-let curBlock='draft';
-const lastOf={draft:'console',season:'week',archive:'album',analysis:'prep'},lastTab={};
-
-function renderSubnav(view){
-  const b=BLOCKS[curBlock],sub=document.getElementById('subnav'),tab=document.getElementById('tabnav');
-  if(view==='plan'){sub.hidden=true;tab.hidden=true;return}
-  sub.hidden=false;
-  const gr=groupOf(curBlock,view);
-  sub.innerHTML=b.own.map(([g,l,vs])=>`<button data-view="${lastTab[g]&&vs.includes(lastTab[g])?lastTab[g]:vs[0]}" aria-selected="${gr&&gr[0]===g}">${l}${vs.length>1?'<small>'+vs.length+'</small>':''}</button>`).join('')
-    +(b.shared.length?'<span class="sep"></span><span class="shared">anche qui</span>'+b.shared.map(([v,l])=>`<button data-view="${v}" aria-selected="${v===view&&!gr}">${l}</button>`).join(''):'');
-  if(gr&&gr[2].length>1){tab.hidden=false;
-    tab.innerHTML=gr[2].map(v=>`<button data-view="${v}" aria-selected="${v===view}">${TABL[v]||v}</button>`).join('')}
-  else tab.hidden=true;
-  document.querySelectorAll('.blocks button').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.block===curBlock)));
-  const on=sub.querySelector('[aria-selected="true"]');   // su telefono la riga scorre: tieni visibile la pagina aperta
-  if(on&&sub.scrollWidth>sub.clientWidth)sub.scrollLeft=on.offsetLeft-(sub.clientWidth-on.offsetWidth)/2;
-  document.querySelector('.planlink').setAttribute('aria-selected','false');
+   Cinque pagine, senza sottopagine: ognuna risponde a una domanda e scorre. Una pagina è una lista di
+   sezioni (i div #view-…), messe in fila qui; le sezioni e le schede in "more" stanno in fondo,
+   dentro un blocco chiuso. Gli indirizzi delle sezioni (#lineup, #waiver…) restano validi: aprono la
+   pagina e scorrono fin lì. Una sezione è "visibile" quando non è hidden: chi disegna guarda quello. */
+const PAGES={
+  schiero:{label:'Schiero',secs:['week','lineup','startsit','matchup'],more:[],cards:['#fp-strip','#fp-path','#fp-dist','#fp-ros','#mu-keys','#mu-strip','#mu-chart','#mu-sched','#mu-dist','#si-tab','#si-env','.fp-how']},
+  waiver:{label:'Waiver',secs:['market','waiver','rivali','frees'],more:[],cards:['#rl-strip','#rl-block','#rl-moves','.wv-dup','#wv-moves','#wv-gap','#wx-newc','#wx-hist']},
+  nfl:{label:'NFL',secs:['nfl','nflmap'],more:[],cards:[]},
+  draft:{label:'Draft',secs:['dplan','value','prep','dsim','rivals'],more:['depth'],cards:[]},
+  archivio:{label:'Archivio',secs:['album','diary','errors','draftrev','teams'],more:['profiles'],cards:[]}};
+const NAMES={week:'Questa settimana',lineup:'Formazione',startsit:'Dubbi a confronto',matchup:'Avversario',market:'Mosse migliori',waiver:'Radar, kicker e difese, panchina',frees:'Tutti i liberi',prep:'Cosa insegnano gli anni passati',rivali:'Rivali sul mercato',nfl:'Partite NFL',nflmap:'Difese, squadre e calendario NFL',
+  dplan:'Piano per scelta',value:'Classifica e tier',dsim:'Simulatore',rivals:'Avversari al draft',depth:'Reparti NFL',console:'Sala live',album:'Fuoriclasse',diary:'Diario delle mosse',errors:'I miei errori',draftrev:'Draft riletto',teams:'Classifica e squadre',profiles:'Dossier giocatori'};
+const vw=v=>document.getElementById('view-'+v);
+const pageOf=v=>Object.keys(PAGES).find(k=>PAGES[k].secs.includes(v)||PAGES[k].more.includes(v))||(v==='console'?'draft':null);
+let curPage='schiero',curView='';
+Object.entries(PAGES).forEach(([k,p])=>{
+  p.secs=p.secs.filter(vw);p.more=p.more.filter(vw);
+  const el=document.createElement('div');el.id='page-'+k;el.className='page console';el.hidden=true;
+  vw(p.secs[0]).before(el);
+  p.secs.forEach(v=>el.append(vw(v)));
+  const cards=p.cards.flatMap(c=>[...el.querySelectorAll(c)]).map(x=>x.classList.contains('strip')||x.classList.contains('wv-dup')?x:x.closest('.chartcard')||x);
+  if(p.more.length||cards.length){
+    const d=document.createElement('details');d.className='moreb';d.innerHTML='<summary>Altri numeri</summary><div class="morec wv lx fp"></div>';
+    d.lastChild.append(...new Set(cards));p.more.forEach(v=>d.lastChild.append(vw(v)));
+    d.addEventListener('toggle',()=>{if(curPage===k){sync();render()}});
+    el.append(d);p.box=d}
+});
+document.getElementById('page-draft').insertAdjacentHTML('afterbegin','<div class="golive"><button data-view="console">Sala live</button><p>Il giorno del draft: si collega a ESPN da sola, segue le scelte e a ogni tuo turno propone tre nomi con il motivo. Fino ad allora è una sala di prova.</p></div>');
+document.getElementById('page-nfl').insertAdjacentHTML('afterbegin','<div class="nfjump"><button data-view="nflmap">Difese, squadre e calendario ↓</button></div>');
+/* quali sezioni sono visibili adesso */
+function sync(){
+  Object.entries(PAGES).forEach(([k,p])=>{const on=curView==='page'&&k===curPage;
+    document.getElementById('page-'+k).hidden=!on;
+    p.secs.forEach(v=>vw(v).hidden=!on);p.more.forEach(v=>vw(v).hidden=!(on&&p.box.open))});
+  vw('console').hidden=curView!=='console';vw('plan').hidden=curView!=='plan';
 }
-function setBlock(b){
-  if(!BLOCKS[b])return;
-  curBlock=b;setView(lastOf[b]||BLOCKS[b].def);
+/* ridisegna tutte le sezioni aperte: cambio pagina, dati live, finestra ridimensionata */
+function render(){
+  if(!window.DWR_VIEW)return;
+  if(curView!=='page'){window.DWR_VIEW(curView);return}
+  const p=PAGES[curPage];p.secs.concat(p.box&&p.box.open?p.more:[]).forEach(v=>{try{window.DWR_VIEW(v)}catch(e){console.error(v,e)}});
 }
-function setView(v){
-  if(!VIEWS.includes(v))v=BLOCKS[curBlock].def;
-  /* una vista condivisa resta nel blocco in cui sei; una propria porta con sé il suo blocco */
-  const own=v==='plan'||BLOCKS[curBlock].shared.some(s=>s[0]===v)?null:blockOf(v);
-  if(own)curBlock=own;
-  if(v!=='plan'){lastOf[curBlock]=v;const g=groupOf(curBlock,v);if(g)lastTab[g[0]]=v}
-  VIEWS.forEach(x=>{const el=document.getElementById('view-'+x);if(el)el.hidden=x!==v});
+window.DWR_RENDER=render;
+window.DWR_CURBLOCK=()=>curPage;
+window.DWR_PAGES=()=>[...Object.entries(PAGES).map(([k,p])=>[k,p.label]),['console','Sala live'],...Object.entries(PAGES).flatMap(([k,p])=>p.secs.concat(p.more).filter(v=>!PAGES[v]).map(v=>[v,NAMES[v]+' · '+p.label]))];
+/* indirizzi delle pagine tolte: portano a chi risponde alla stessa domanda */
+const OLD={oggi:'schiero',units:'matchup',myteam:'matchup',compare:'startsit',players:'profiles',signals:'profiles',without:'nflmap',nflteams:'nflmap',nflleague:'nflmap',schedule:'nflmap',
+  trades:'market',lgstat:'teams',campionato:'teams',review:'teams',history:'archivio',memo:'album',list27:'value',scarcity:'value',wins:'prep'};
+function setView(v,keep){
+  v=OLD[v]||v;
+  const isPage=!!PAGES[v],pg=isPage?v:pageOf(v);
+  if(v!=='plan'&&v!=='console'&&!pg){v='schiero';return setView(v,keep)}
+  const same=curView==='page'&&pg===curPage&&v!=='console';
+  curView=v==='plan'||v==='console'?v:'page';if(pg)curPage=pg;
+  const p=PAGES[curPage];
+  if(curView==='page'&&p.more.includes(v)&&!p.box.open)p.box.open=true;
+  sync();
   document.body.classList.toggle('on-plan',v==='plan');
-  renderSubnav(v);
-  if(v==='plan')document.querySelector('.planlink').setAttribute('aria-selected','true');
+  document.querySelectorAll('#mainnav button').forEach(b=>v!=='plan'&&b.dataset.page===curPage?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelector('.planlink').setAttribute('aria-selected',String(v==='plan'));
   const c=v==='console';UI.visible=c;
   if(c){if(ESPN.autoPaused)ESPN.setPaused(false);UI.dirty('all');setTimeout(()=>scrollToCurrent(true),50)}
   else if(!ESPN.paused)ESPN.setPaused(true,true);
-  if(window.DWR_VIEW)window.DWR_VIEW(v);
+  if(!same)render();
   try{history.replaceState(null,'',v==='plan'?location.pathname+location.search:'#'+v)}catch(e){}
-  window.scrollTo(0,0)}
+  if(keep)return;
+  const to=curView==='page'&&!isPage&&v!==p.secs[0]?vw(v):null,go=()=>{const h=document.querySelector('.topbar').offsetHeight;window.scrollTo(0,to.getBoundingClientRect().top+scrollY-h-6)};
+  if(to){go();setTimeout(go,120)}else window.scrollTo(0,0)}
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v&&(OLD[v]||PAGES[v]||pageOf(v)))setView(v)});
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-home]')){e.preventDefault();setView(lastOf[curBlock]||BLOCKS[curBlock].def);return}
-  const b=e.target.closest('[data-block]');
-  if(b){e.preventDefault();setBlock(b.dataset.block);return}
+  if(e.target.closest('[data-home]')){e.preventDefault();setView('schiero');return}
+  const b=e.target.closest('[data-page]');
+  if(b){e.preventDefault();setView(b.dataset.page);return}
   const g=e.target.closest('[data-goto],[data-view]');
   if(!g)return;e.preventDefault();setView(g.dataset.goto||g.dataset.view)});
 
@@ -323,10 +332,7 @@ setInterval(()=>{if(UI.visible)ESPN.tick(now());},100);
 setInterval(()=>{if(UI.visible)UI.dirty('hdr')},250);
 const DRAFT_AT=1788984000000;          // draftSettings.date della lega (ESPN)
 const daysToDraft=(DRAFT_AT-Date.now())/864e5;
-const AUTO=(daysToDraft<=21&&daysToDraft>-0.5)?'draft':'season';   // tre settimane prima della draft si apre sul draft
-const h0=location.hash.slice(1);
-if(BLOCKS[h0])setBlock(h0);
-else if(h0)setView(h0);
-else{curBlock=AUTO;setView(BLOCKS[AUTO].def)}
+const h0=location.hash.slice(1);        // tre settimane prima della draft si apre sul draft
+setView(h0||(daysToDraft<=21&&daysToDraft>-0.5?'draft':'schiero'));
 })();
 </script>

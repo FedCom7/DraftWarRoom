@@ -1,7 +1,7 @@
 # Draft War Room
 
-Console fantasy della lega ESPN **Topina** (`leagueId 1948241900`): draft room, rosa,
-waiver, scambi, avversari, calendario e storico. Progetto **isolato**: non legge nulla da
+Console fantasy della lega ESPN **Topina** (`leagueId 1948241900`): formazione, waiver,
+partite NFL, draft e archivio. Progetto **isolato**: non legge nulla da
 altri progetti a runtime, e tutte le elaborazioni sono negli script qui dentro.
 
 ## Avvio rapido
@@ -95,28 +95,34 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Navigazione: quattro blocchi
+## Navigazione: cinque pagine
 
-- **Draft**: Sala live · Il mio piano (Piano per scelta, Tier e valore, Scarsità) · Simulatore.
-- **Stagione**: Oggi · Schiero (Formazione, Confronta giocatori, Sfida) · Mercato (Mosse migliori,
-  Tutti i liberi, Scambi, Rivali) · Rosa (Reparti, Settimana per settimana) · Lega (Classifica e
-  live, Statistiche, Andamento, Analisi squadre) · NFL (Partite, Squadre, Lega NFL, Calendario).
-- **Archivio**: Fuoriclasse (Album, Schede e note) · Stagioni passate · Diario delle mosse.
-- **Analisi**: Prepara il draft (Strategia, Lista, Reparti NFL) · Cosa fa vincere · I miei errori
-  (Dove perdo punti, Draft riletto) · Avversari · Giocatori e metriche.
+Una riga sola, senza sottopagine. Ogni pagina risponde a una domanda e scorre; il dettaglio di un
+giocatore si apre in una finestra.
+
+- **Schiero**: vittoria e titolo · formazione · dubbi a confronto · avversario.
+- **Waiver**: mosse migliori · radar, kicker e difese, panchina · cosa cercano i rivali · tutti i liberi.
+- **NFL**: partite dal vivo · difese da attaccare, squadre, calendario, chi sale, bollettino.
+- **Draft**: pulsante Sala live · piano · tier e valore (con ✓/✗) · cosa insegnano gli anni passati ·
+  simulatore · avversari.
+- **Archivio**: fuoriclasse e note · diario delle mosse · errori · draft riletto · le quattro squadre.
+
+In fondo a ogni pagina il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
+
+Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`) di ogni pagina e le
+schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la
+pagina e scorrono fin lì; quelli delle pagine tolte (`OLD`) portano alla sezione che le sostituisce.
+
+**Perché di ogni libero** (`web/parts/pZ_moves.html`, `window.DWR_WHY`): chi propone un giocatore da
+prendere passa da qui, così il motivo c'è sempre ed è lo stesso ovunque.
 
 Regola dei grafici (`web/parts/pY_charts.html`, `window.DWRG`): il titolo è la risposta, sotto c'è
-il grafico e il pulsante Grafico | Tabella.
+il grafico e il pulsante Grafico | Tabella. Grafici piccoli, affiancati.
 
-Il router è in `web/parts/p10_js2.html` (`BLOCKS`): una pagina o scheda compare solo se
-esiste la sua vista `view-{id}`. Ogni pagina della Stagione passa dal **motore unico**
-(`web/parts/pO_engine.html`, `window.DWR_ENG`): stesse probabilità di vittoria, semifinale,
-finale e titolo in Oggi, Formazione, Sfida, Rosa, Classifica e Analisi squadre. Il motore
-ricalcola solo quando cambiano dati, rose o punteggi live, e in sottofondo prova i liberi
-per il titolo.
+Le probabilità di vittoria e titolo e le mosse vengono dal **motore unico** (`web/parts/pO_engine.html`,
+`window.DWR_ENG`), che ricalcola solo quando cambiano dati, rose o punteggi live.
 
-La ricerca in alto (`#gs-q`) apre giocatori, squadre NFL e pagine. Waiver, Rosa e Andamento
-sono divise in schede interne (`ptabs` in `web/parts/pS_ui.html`).
+La ricerca in alto (`#gs-q`) apre giocatori, squadre NFL e pagine.
 
 ## Laboratorio NFL (`scripts/nfl_lab.py`, `web/parts/pX_*.html`)
 
@@ -125,18 +131,14 @@ FTN, i dati avanzati PFR e i punti attesi ffopportunity (`data/raw/nflverse/`: `
 `pfr_*`, `ep_weekly_*`; se un file manca restano vuote solo le sue voci). Le definizioni sono
 nelle liste `PM` (giocatori) e `TM` (squadre). Esce come `web/data/nfllab.js`.
 
-- **Metriche**: percentili fra i giocatori del ruolo con almeno 5 punti attesi a partita.
-- **Dossier**: i Profili fuori dal blocco Draft.
-- **Chi schiero**: stima del motore più l'incrocio. La difesa è corretta per gli attacchi
+- **Dossier**: i profili dei giocatori, in Archivio → Altri numeri.
+- **Dubbi a confronto** (Schiero): stima del motore più l'incrocio. La difesa è corretta per gli attacchi
   affrontati e divisa per posto (WR1, WR2, altri WR, corse e ricezioni dei RB).
-- **Squadre NFL**: attacco e difesa, e la sfida con il prossimo avversario.
+- **NFL**: attacco di una squadra contro la prossima difesa, e chi tocca il pallone.
 - **Con e senza**: i compagni quando un giocatore manca (almeno due partite).
 - **Cosa conta**: correlazione di ogni metrica con i punti della partita dopo e con lo scarto
   dalla proiezione ESPN. Quasi nulla aggiunge qualcosa alla proiezione: per questo le metriche
   spiegano e fanno da spareggio, ma non cambiano la stima del motore.
-
-La Lista per il prossimo draft mostra punti attesi e touchdown oltre gli attesi, senza
-usarli nella classifica.
 
 ## Draft (`web/parts/pZ_values.html`, `pZ_draft.html`, `p8`, `p9`, `p10`)
 
@@ -155,7 +157,7 @@ usarli nella classifica.
 
 ## Oggi, Mercato, Rosa, Lega (`web/parts/pZ_season.html`)
 
-Oggi: probabilità di vittoria e titolo, cosa le sposta, la linea del tempo dei dubbi. Mercato: i
+Schiero: probabilità di vittoria e titolo, cosa le sposta, la linea del tempo dei dubbi. Waiver: i
 liberi ordinati per punti di titolo guadagnati, con il taglio che costa meno. Usano `DWR_ENG.whatIf`.
 
 ## Analisi e album (`scripts/analysis_lab.py`, `web/parts/pZ_analysis.html`, `pZ_archive.html`)
@@ -166,21 +168,20 @@ passano da `/api/notes` e compaiono accanto al nome nella sala.
 
 ## Rivali (`#rivali`, `web/parts/pQ_*.html`)
 
-Scheda del Mercato. **Da togliere agli avversari**: per ogni avversario che puoi incontrare
+Sezione di Waiver. **Da togliere agli avversari**: per ogni avversario che puoi incontrare
 nei playoff (la semifinale, e i due possibili della finale pesati per la probabilità di
 trovarli) i migliori liberi di ogni reparto entrano nella sua rosa; il motore rifà la sua
 formazione e la tua e misura quanto scende il tuo titolo. Accanto, quanto lo alza prenderlo
-tu (dai liberi della pagina Formazione) e il valore complessivo del blocco. Sotto: cosa
+tu (dai liberi della sezione Formazione) e il valore complessivo del blocco. Sotto: cosa
 manca a ogni squadra (titolari per reparto contro la media, riserve sane), come si muove
 sul mercato (waiver o svincolati, ruoli, giorno, saldo) e le mosse degli ultimi 21 giorni.
 
 ## Archivio (`web/parts/pQ_*.html`, `scripts/next_list.py`)
 
-- **Draft review** (`#draftrev`): valore per pick e chi ha vinto il draft (spostati da
-  Analisi squadre), le tue scelte giro per giro, le zone del draft che hanno reso (ruolo ×
+- **Draft review** (`#draftrev`): valore per pick e chi ha vinto il draft , le tue scelte giro per giro, le zone del draft che hanno reso (ruolo ×
   fascia di giri), lezioni scritte dai numeri e le abitudini al draft 2019-2025 di ogni
   squadra (anticipo sull'ADP, giro del primo QB/RB/WR/TE, K e D/ST).
-- **Lista per il prossimo draft** (`#list27`): classifica preliminare calcolata in
+- **Lista per il prossimo draft** (in Draft, Tier e valore): classifica preliminare calcolata in
   `scripts/next_list.py` e salvata nell'archivio della stagione (chiave `next`). Punti a
   partita di quest'anno e dell'anno prima (metà peso), tirati verso il rimpiazzo con poche
   partite, un quinto alle ultime sei, curva dell'età per ruolo, presenze attese, valore
@@ -277,7 +278,7 @@ arancio), tooltip con `data-tip="Titolo|riga|riga"`, griglia e assi comuni.
 
 ## Partite NFL (`#nfl`, `web/parts/pN_*.html`)
 
-Nel blocco Stagione, un riquadro per ogni partita della giornata, quelle in corso in testa:
+In cima alla pagina NFL, un riquadro per ogni partita della giornata, quelle in corso in testa:
 punteggio per quarto, cronometro, chi ha la palla, down e red zone, ultima giocata, chi ha
 segnato, i giocatori della lega in campo con i punti ESPN. Sotto, tre letture dei palloni
 per squadra:
@@ -324,20 +325,9 @@ contro la tua rosa, con la rosa viva che arriva dal live.
 
 ## Analisi di stagione (`scripts/season_review.py`)
 
-Analisi squadre (Stagione → Lega) e Da ricordare (Archivio), calcolate sulle sole giornate concluse e sui punti dei titolari:
+Calcolata sulle sole giornate concluse e sui punti dei titolari. La pagina Analisi squadre è stata tolta
+(l'analisi della lega sta in Topina); i dati servono ancora a Classifica, Archivio e draft.
 
-- **Analisi squadre**, in quattro schede, sempre la tua squadra contro una a scelta (o la
-  media delle altre). Tu in blu, la squadra scelta in arancione, le altre in grigio: quattro
-  tinte nello stesso grafico a punti non si distinguono.
-  - *Panoramica*: numeri chiave, fortuna o bravura (record "tutti contro tutti", punti
-    subiti), giornata per giornata, forma delle ultime tre, verdetto.
-  - *Reparti*: rosa completa per ruolo, titolari per posto in formazione (stessi posti per
-    tutti) e panchina per ruolo; differenze, matrice con efficienza della formazione,
-    dipendenza dalle stelle, quota di punti da touchdown.
-  - *Scelte e mercato*: punti contro proiezioni ESPN e scelte di formazione, saldo del
-    mercato (il draft è nella Draft review dell'Archivio).
-  - *Resto della stagione*: simulazione di seed e titolo (tutte e 4 vanno ai playoff),
-    calendario delle difese che restano e bye da coprire.
 - **Da ricordare**: chi ha fatto la differenza in tutta la lega, con etichette
   (fuoriclasse, esplosivo, costante, colpo dal waiver, furto al draft, delusione, tesoro in
   panchina, scartato e poi esploso, mai preso). Nel sito locale si possono aggiungere

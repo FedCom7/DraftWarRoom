@@ -4,8 +4,6 @@
 .console .l7-fl button.on.t{background:color-mix(in srgb,var(--live) 20%,transparent);color:var(--live);border-color:var(--live)}
 .console .l7-fl button.on.a{background:color-mix(in srgb,var(--offline) 20%,transparent);color:var(--offline);border-color:var(--offline)}
 .console .l7-fl button:disabled{opacity:.45;cursor:default}
-.console #l7-table th[data-k]{cursor:pointer}
-.console #l7-table th.on{color:var(--k-y)}
 .console tr.t1 td:first-child{box-shadow:inset 3px 0 0 var(--k-y)}
 .console td.good{color:var(--live)} .console td.bad{color:var(--offline)}
 .console td.cellg{background:color-mix(in srgb,var(--live) 14%,transparent)}
@@ -16,7 +14,7 @@
 .console .vd.n{background:color-mix(in srgb,var(--k-muted) 18%,transparent);color:var(--k-muted)}
 </style>
 <script>
-/* Rivali (Mercato), Draft review, Lista per il prossimo draft, Diario delle mosse (Archivio) */
+/* Rivali (Mercato), Draft riletto, Diario delle mosse (Archivio) */
 (()=>{
 'use strict';
 const D=window.DWR,A=window.DWR2,TOP=window.TOPINA;
@@ -230,70 +228,6 @@ function renderDraftrev(){
       ${['QB','RB','WR','TE'].map(p=>`<td class="num">${f[p]!=null?n1(f[p]):'—'}</td>`).join('')}<td>${fav(t)}</td><td>${kd(t)}</td></tr>`}).join('')+'</tbody>';
 }
 
-/* =================== LISTA PER IL PROSSIMO DRAFT =================== */
-const L7={pos:'ALL',flag:'ALL',own:'ALL',q:'',sort:'rank',dir:1};
-const FLAGL={giovane:'giovane','in crescita':'utilizzo in salita','finale forte':'finale forte',salto:'salto di qualità','età':'età','fragile':'fragile','sopra gli attesi':'sopra gli attesi','sotto gli attesi':'sotto gli attesi'};
-let notesTried=false;
-function loadNotes(){
-  if(notesTried||!window.DWR_SERVER)return;notesTried=true;
-  fetch('/api/notes?season='+(TOP.season||RV().season),{cache:'no-store'}).then(r=>r.json()).then(n=>{TOP.notes=Object.assign(TOP.notes||{},n||{});if(!$('#view-list27').hidden)renderList27()}).catch(()=>{});
-}
-async function saveFlag(pid,flag){
-  const N=TOP.notes||(TOP.notes={});N[pid]=Object.assign({},N[pid]||{},{flag});
-  if(!flag)delete N[pid].flag;
-  try{const r=await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({season:TOP.season||RV().season,pid},N[pid]))});if(!r.ok)throw 0}
-  catch(e){alert('Non riesco a salvare: il server locale non risponde.')}
-}
-function renderList27(){
-  loadNotes();
-  const NX=RV().next,el=$('#l7-table');
-  if(!NX||!(NX.rows||[]).length){$('#l7-strip').innerHTML='';el.innerHTML='<tbody><tr><td>La lista si costruisce con i dati della stagione: rigenera i dati.</td></tr></tbody>';return}
-  $('#l7-title').textContent=`Lista per il draft ${NX.season}`;
-  const N=TOP.notes||{},live=!!window.DWR_SERVER,rp=RPL();
-  chips($('#l7-pos'),['ALL','QB','RB','WR','TE'],L7.pos,c=>{L7.pos=c;renderList27()});
-  chips($('#l7-flag'),['ALL','target','avoid',...Object.keys(FLAGL)],L7.flag,c=>{L7.flag=c;renderList27()});
-  $('#l7-flag').querySelectorAll('button').forEach(b=>{const c=b.dataset.c;b.textContent=c==='ALL'?'Tutti':c==='target'?'Da prendere':c==='avoid'?'Da evitare':FLAGL[c]});
-  const sel=$('#l7-own');
-  if(!sel.options.length){sel.innerHTML='<option value="ALL">Tutte</option>'+TEAMS().map(t=>`<option value="${t}">${nmT(t)}</option>`).join('')+'<option value="0">Liberi</option>';
-    sel.onchange=e=>{L7.own=e.target.value;renderList27()};$('#l7-q').oninput=e=>{L7.q=e.target.value.toLowerCase();renderList27()}}
-  let rows=NX.rows.filter(r=>(L7.pos==='ALL'||r.pos===L7.pos)&&(L7.own==='ALL'||String(r.own||0)===L7.own)&&(!L7.q||r.name.toLowerCase().includes(L7.q))
-    &&(L7.flag==='ALL'||(L7.flag==='target'||L7.flag==='avoid'?(N[r.id]||{}).flag===L7.flag:(r.flags||[]).includes(L7.flag))));
-  const k=L7.sort;rows=rows.slice().sort((a,b)=>L7.dir*(((a[k]??-1e9)>(b[k]??-1e9))?1:((a[k]??-1e9)<(b[k]??-1e9))?-1:0));
-  $('#l7-info').textContent=`${rows.length} giocatori`;
-  const all=NX.rows;
-  const top=(f,n)=>all.filter(f).slice(0,n).map(r=>`<div class="kv"><span>${posTag(r.pos)} ${esc(r.name)}</span><b>${r.rank}</b></div>`).join('')||'<div class="verd">—</div>';
-  const flagged=Object.values(N).filter(x=>x&&x.flag).length;
-  $('#l7-strip').innerHTML=`<div class="sc" style="border-top-color:var(--k-y)"><h4>In cima</h4>${top(()=>true,3)}</div>
-    <div class="sc" style="border-top-color:var(--live)"><h4>Giovani in salita</h4>${top(r=>(r.flags||[]).some(f=>f==='giovane'||f==='in crescita'||f==='finale forte')&&r.age!=null&&r.age<=24,3)}</div>
-    <div class="sc" style="border-top-color:var(--offline)"><h4>Calo per età</h4>${top(r=>(r.flags||[]).includes('età'),3)}</div>
-    <div class="sc"><h4>Segnati da te</h4><div class="kv"><span>da prendere</span><b>${Object.values(N).filter(x=>x&&x.flag==='target').length}</b></div><div class="kv"><span>da evitare</span><b>${Object.values(N).filter(x=>x&&x.flag==='avoid').length}</b></div><div class="verd">${live?(flagged?'Restano per la draft room.':'Usa i bottoni nell\'ultima colonna.'):'Si segna solo nel sito locale.'}</div></div>`;
-  const th=(k,l,num)=>`<th data-k="${k}" class="${L7.sort===k?'on':''}${num?' num':''}">${l}${L7.sort===k?(L7.dir<0?' ▼':' ▲'):''}</th>`;
-  const own=r=>r.own===MY?'<span class="tag2" style="color:var(--k-me)">tuo</span>':r.own?`<span class="tag2">${abT(r.own)}</span>`:'<span class="tag2 acc">libero</span>';
-  const fl=r=>(r.flags||[]).map(f=>`<span class="tag2 ${f==='età'||f==='fragile'||f==='sopra gli attesi'?'bad':'good'}">${FLAGL[f]||f}</span>`).join(' ');
-  const memo=r=>{const p=rp.get(r.id);return p&&(p.tags||[]).length?`<span class="tag2" title="etichette di Da ricordare: ${esc((p.tags||[]).join(', '))}">★ ${esc(p.tags[0])}${p.tags.length>1?' +'+(p.tags.length-1):''}</span>`:''};
-  el.innerHTML=`<thead><tr>${th('rank','#',1)}${th('posRank','Ruolo',1)}${th('tier','Gruppo',1)}<th>Giocatore</th>${th('age','Età',1)}<th>Ora</th>${th('pg','Punti/partita',1)}${th('vorp','Valore',1)}${th('ppg26','Quest\'anno',1)}${th('last','Ultime 6',1)}${th('xfp','Attesi (xFP)',1)}${th('tdoe','TD oltre attesi',1)}${th('ppg25','Anno prima',1)}${th('af','Età ×',1)}<th>Segnali</th><th>Tu</th></tr></thead><tbody>`+
-    rows.map(r=>{const f=(N[r.id]||{}).flag;return`<tr class="${r.own===MY?'mine':''} ${r.tier===1?'t1':''}"><td class="num"><b>${r.rank}</b></td><td class="num" style="white-space:nowrap">${posTag(r.pos)}${r.posRank}</td><td class="num">${r.tier}</td>
-      <td>${pName(r.id)} <span style="color:var(--k-muted)">${esc(r.nfl||'')}</span></td><td class="num">${r.age!=null?r.age+1:'—'}</td><td>${own(r)}</td>
-      <td class="num"><b>${n1(r.pg)}</b></td><td class="num">${sgn0(r.vorp)}</td>
-      <td class="num">${r.ppg26!=null?n1(r.ppg26):'—'} <span style="color:var(--k-muted)">(${r.g26})</span></td><td class="num">${r.last!=null?n1(r.last):'—'}</td><td class="num">${r.xfp!=null?n1(r.xfp):'—'}</td><td class="num ${r.tdoe>=4?'bad':r.tdoe<=-2?'good':''}">${r.tdoe!=null?(r.tdoe>0?'+':'')+n1(r.tdoe):'—'}</td>
-      <td class="num">${r.ppg25!=null?n1(r.ppg25):'—'} <span style="color:var(--k-muted)">(${r.g25})</span></td>
-      <td class="num ${r.af>1.005?'good':r.af<0.995?'bad':''}">${r.af!=null?r.af.toFixed(2):'—'}</td>
-      <td>${fl(r)} ${memo(r)}</td>
-      <td><span class="l7-fl"><button class="t${f==='target'?' on':''}" data-fl="target" data-id="${r.id}" ${live?'':'disabled'} title="da prendere">sì</button><button class="a${f==='avoid'?' on':''}" data-fl="avoid" data-id="${r.id}" ${live?'':'disabled'} title="da evitare">no</button></span></td></tr>`}).join('')+'</tbody>';
-  $('#l7-how').innerHTML=`<p>Per ogni QB, RB, WR e TE con partite vere: i punti a partita di quest'anno (punteggio della lega) e dell'anno prima (pesati la metà), tirati verso il livello di rimpiazzo del ruolo quando le partite sono poche (${Object.entries(NX.ref||{}).map(([p,v])=>p+' '+n1(v)).join(', ')} a partita). Le ultime sei partite pesano un quinto.</p>
-    <p>Poi l'età della stagione prossima: i RB calano dai 26 anni, i WR dai 28, i TE dai 30, i QB dai 33; i giovani salgono. Chi ha saltato molte partite o ha un passato di infortuni ne gioca meno nel conto (14 su 16 invece di 15).</p>
-    <p><b>Attesi (xFP)</b>: punti a partita che un giocatore medio avrebbe fatto con le sue stesse occasioni. <b>TD oltre attesi</b>: molti TD sopra gli attesi di solito non si ripetono l'anno dopo. Sono segnali da leggere, non cambiano la classifica.</p>
-    <p><b>Valore</b>: punti stagionali attesi meno quelli del rimpiazzo, cioè il ${Object.entries(NX.repl||{}).map(([p,v])=>p+' n. '+(v+1)).join(', ')} (in una lega a 4 squadre). Un nuovo <b>gruppo</b> comincia dove c'è un salto netto di punti a partita. Mancano i rookie e i cambi di squadra dell'estate: la lista va rivista prima del draft.</p>`;
-}
-document.addEventListener('click',e=>{
-  if(!e.target.closest('#view-list27'))return;
-  const b=e.target.closest('[data-fl]');
-  if(b){const id=+b.dataset.id,f=b.classList.contains('on')?'':b.dataset.fl;saveFlag(id,f);renderList27();return}
-  const h=e.target.closest('th[data-k]');
-  if(h){const k=h.dataset.k;L7.dir=L7.sort===k?-L7.dir:(k==='rank'||k==='posRank'||k==='tier'||k==='age'?1:-1);L7.sort=k;renderList27();return}
-  const p=e.target.closest('[data-pid]');if(p&&window.openPlayer)window.openPlayer(+p.dataset.pid);
-});
-
 /* =================== DIARIO DELLE MOSSE =================== */
 function weeklyAfter(id,from,to){
   const done=new Set(RV().weeks||[]);
@@ -369,8 +303,6 @@ function renderDiary(){
 if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{if(!partial&&!$('#view-rivali').hidden)renderBlock()});
 /* la Plancia legge i blocchi senza aprire la pagina */
 window.DWR_BLOCK={state:()=>BL,run:()=>{try{const e=E();if(e&&e.res())runBlock()}catch(e){console.error(e)}},on:f=>BCB.add(f)};
-R.rivali=renderRivali;R.draftrev=renderDraftrev;R.list27=renderList27;R.diary=renderDiary;
-const cur=(location.hash||'').slice(1);
-if(['rivali','draftrev','list27','diary'].includes(cur))window.DWR_VIEW(cur);
+R.rivali=renderRivali;R.draftrev=renderDraftrev;R.diary=renderDiary;
 })();
 </script>

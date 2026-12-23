@@ -20,31 +20,30 @@
 .console .tl .pl.b{opacity:.6;border-left-style:dashed}
 .console .tl .dl{border:1px solid var(--delayed);border-radius:5px;padding:4px 6px;font-size:11.5px;line-height:1.35;color:var(--k-ink);background:color-mix(in srgb,var(--delayed) 12%,transparent)}
 .console .notes3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-bottom:10px}
+.console .whys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.console .why1{background:var(--k-p);border:1px solid var(--k-line);border-radius:10px;padding:11px 13px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.console .why1.top{border-color:var(--k-y)}
+.console .why1 .k{font-size:11.5px;color:var(--k-muted);display:flex;justify-content:space-between;gap:8px}
+.console .why1 .k b{color:var(--k-y);font-weight:700;white-space:nowrap}
+.console .why1 h4{margin:0;font:700 21px/1.1 var(--display);color:var(--k-ink);cursor:pointer;text-transform:none;letter-spacing:0}
+.console .why1 h4 small{font:500 12px var(--sans);color:var(--k-muted)}
+.console .why1 ul{margin:0;padding-left:16px;font-size:12.5px;line-height:1.42;display:grid;gap:3px}
+.console .why1 .out{font-size:12.5px;line-height:1.42;color:var(--k-muted);border-top:1px solid var(--k-line);padding-top:7px;margin-top:auto}
+.console .why1 .out b{color:var(--k-ink)}
+@media (max-width:1100px){.console .whys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.console .whys{grid-template-columns:minmax(0,1fr)}}
 </style>
 <div id="view-week" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2 id="wk-title">Oggi</h2><p id="wk-sub"></p></div>
+  <div class="an-head slim"><h2 id="wk-title">Questa settimana</h2><p id="wk-sub"></p></div>
   <div class="htil" id="wk-hero"></div>
-  <div class="gg21"><div id="wk-curve"></div><div id="wk-lev"></div></div>
-  <div class="mb" id="wk-line"></div>
-  <div class="gg21"><div id="wk-slots"></div><div id="wk-health"></div></div>
+  <div class="gg3"><div id="wk-curve"></div><div id="wk-lev"></div><div id="wk-slots"></div></div>
 </div></div>
 <div id="view-market" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Mercato</h2><p>Ogni libero è provato davvero nella tua rosa: si aggiunge, si taglia chi costa meno e si ricalcola la formazione. Vale in punti percentuali di titolo, compreso quello che toglieresti all'avversario.</p></div>
+  <div class="an-head slim"><h2>Chi prendo, chi taglio</h2><p>Ogni libero è provato davvero nella tua rosa: si aggiunge, si taglia chi costa meno e si ricalcola la formazione.</p></div>
   <div class="htil" id="mk-hero"></div>
-  <div class="gg2"><div id="mk-rank"></div><div id="mk-risk"></div></div>
-  <div class="gg2"><div id="mk-week"></div><div id="mk-drop"></div></div>
-</div></div>
-<div id="view-units" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Reparti</h2><p>Quanto rendono i tuoi titolari ruolo per ruolo contro gli altri tre, chi li porta avanti e quale mossa li migliora.</p></div>
-  <div class="htil" id="un-hero"></div>
-  <div class="gg2"><div id="un-dots"></div><div id="un-gap"></div></div>
-  <div class="gg2"><div id="un-mix"></div><div id="un-trend"></div></div>
-</div></div>
-<div id="view-lgstat" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Statistiche di lega</h2><p>Chi è forte e chi è stato fortunato, giornata per giornata. Le vittorie attese sono quelle che avresti giocando ogni settimana contro tutti.</p></div>
-  <div class="mb" id="lz-heat"></div>
-  <div class="gg2"><div id="lz-luck"></div><div id="lz-pwin"></div></div>
-  <div class="gg2"><div id="lz-bench"></div><div id="lz-dist"></div></div>
+  <div class="whys" id="mk-why"></div>
+  <div class="gg3"><div id="mk-rank"></div><div id="un-gap"></div><div id="mk-drop"></div></div>
+  <div class="gg3"><div id="mk-week"></div><div id="mk-risk"></div><div id="mk-deny"></div></div>
 </div></div>
 <div id="view-album" class="view" hidden><div class="console">
   <div class="an-head slim"><h2>Fuoriclasse</h2><p>Le figurine della stagione: chi ricordarsi al prossimo draft e perché. La tua nota ricompare accanto al nome il giorno del draft.</p></div>
@@ -54,23 +53,16 @@
   <div class="mb" id="al-rep" style="margin-top:10px"></div>
 </div></div>
 <div id="view-prep" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Prepara il draft</h2><p>Che cosa hanno insegnato sette stagioni di questa lega e sette stagioni NFL: quale strategia regge, dove si trovano i giocatori buoni, che tipo di giocatore serve.</p></div>
-  <div class="gg2"><div id="pr-strat"></div><div id="pr-hits"></div></div>
-  <div class="gg2"><div id="pr-steady"></div><div id="pr-repeat"></div></div>
-  <div class="gg2"><div id="pr-slot"></div><div id="pr-yield"></div></div>
-</div></div>
-<div id="view-wins" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Cosa fa vincere</h2><p>240 partite della lega, 2019-2025. Che cosa separa chi vince da chi perde, e che cosa invece è rumore.</p></div>
-  <div class="htil" id="wi-hero"></div>
-  <div class="gg2"><div id="wi-power"></div><div id="wi-sd"></div></div>
-  <div class="gg2"><div id="wi-share"></div><div id="wi-big"></div></div>
+  <div class="an-head slim"><h2>Cosa hanno insegnato sette stagioni</h2><p>Che cosa hanno insegnato sette stagioni di questa lega e sette stagioni NFL: quale strategia regge, dove si trovano i giocatori buoni, che tipo di giocatore serve.</p></div>
+  <div class="gg3"><div id="pr-strat"></div><div id="pr-hits"></div><div id="wi-share"></div></div>
+  <div class="gg3"><div id="wi-big"></div><div id="pr-yield"></div><div id="pr-repeat"></div></div>
+  <div class="gg3"><div id="dn-scar"></div><div id="pr-steady"></div><div id="pr-slot"></div></div>
 </div></div>
 <div id="view-errors" class="view" hidden><div class="console">
   <div class="an-head slim"><h2>I miei errori</h2><p>Dove si perdono punti e partite, stagione per stagione. Un'abitudine conta solo se si ripete in più anni: il resto è caso.</p></div>
   <div class="htil" id="er-hero"></div>
-  <div class="gg2"><div id="er-bench"></div><div id="er-lost"></div></div>
-  <div class="gg2"><div id="er-draft"></div><div id="er-kind"></div></div>
-  <div class="gg2"><div id="er-picks"></div><div id="er-start"></div></div>
+  <div class="gg3"><div id="er-bench"></div><div id="er-lost"></div><div id="er-start"></div></div>
+  <div class="gg3"><div id="er-draft"></div><div id="er-kind"></div><div id="er-picks"></div></div>
 </div></div>
 <div id="view-dplan" class="view" hidden><div class="console">
   <div class="an-head slim"><h2>Il mio piano</h2><p>Per ogni tua scelta, chi ci arriva con quale probabilità. Scegli il posto al draft, segna gli obiettivi e guarda a che giro conviene prenderli.</p></div>

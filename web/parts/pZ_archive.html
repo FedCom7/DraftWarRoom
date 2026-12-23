@@ -107,6 +107,5 @@ document.addEventListener('click',e=>{const v=e.target.closest('#view-album');if
 document.addEventListener('change',e=>{if(e.target.matches('[data-anote]'))save(+e.target.dataset.anote,{note:e.target.value.trim()})});
 $('#al-q').addEventListener('input',e=>{S.q=e.target.value.trim().toLowerCase();render()});
 R.album=render;
-if((location.hash||'').slice(1)==='album'&&window.DWR_VIEW)window.DWR_VIEW('album');
 })();
 </script>

@@ -498,11 +498,9 @@ window.DWR_ENG={whatIf,titleWith,ensure,res:()=>RES,odds:()=>ODDS,outlook,lineup
   PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS,LROW:()=>LROW};
 
 /* ogni cambio pagina (e ogni giro del live) passa dal motore, solo per le pagine di stagione */
-const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali','startsit','players','profiles','compare','without','nflteams','market','units','lgstat','album','diary','wins','errors','draftrev','prep','list27']);
+const SEASON=new Set(['week','market','lineup','startsit','matchup','units','waiver','rivali','nfl','nflmap','album','diary','errors','draftrev','teams','profiles']);
 const prev=window.DWR_VIEW;
 if(prev)window.DWR_VIEW=v=>{if(SEASON.has(v)){try{ensure()}catch(e){console.error('motore',e)}}prev(v)};
-const h=(location.hash||'').slice(1);
-if(SEASON.has(h)&&window.DWR_VIEW)window.DWR_VIEW(h);
 
 })();
 </script>

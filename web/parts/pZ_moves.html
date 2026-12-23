@@ -1,0 +1,77 @@
+<script>
+/* Il perché di ogni libero proposto. Un posto solo: chi propone un nome chiama DWR_WHY e lo mostra.
+   DWR_WHY(p,{d,deny,t,k}) -> {in:[motivi per prenderlo], no:[cosa può andare male], out:perché si taglia d} */
+(()=>{
+'use strict';
+const D=window.DWR,M=window.DWR3,G=window.DWRG,C=window.DWRC,E=window.DWR_ENG,L=window.DWR_LAB,TOP=window.TOPINA;
+if(!D||!M||!G||!E)return;
+const {TBY,MY,esc}=D,{POOL,injOf}=M,{f0,f1,pp,sg,ME,Y,GREY}=G,last=window.DWR_LAST;
+const nmT=t=>esc((TBY.get(t)||{}).name||('#'+t)),avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
+const N=p=>`<b>${esc(last(p.name))}</b>`;
+const pts=(p,n)=>((TOP.weekly||{})[String(p.id)]||[]).filter(r=>r[0]<E.W0()&&(p.pos==='DST'||r[13]!=null||(r[1]||0)!==0||(r[3]||0)+(r[7]||0)>0)).slice(-n).map(r=>r[1]||0);
+const wk=()=>{const u=E.usableWeeks();return u.length?u[0]:E.W0()};
+let AUD=null,AK='';
+const audit=p=>{const k=[E.W0(),TOP.generatedAt].join();if(k!==AK){AK=k;try{AUD=new Map((window.DWR_BENCH?window.DWR_BENCH():[]).map(r=>[r.p.id,r]))}catch(e){AUD=new Map()}}return AUD.get(p.id)};
+/* il tuo titolare più debole nello stesso ruolo, in quella giornata */
+const starter=(p,w)=>{const R=E.res(),X=R&&R.weeks[w];return X?X.best.idx.map(i=>X.ctx.it[i].p).filter(x=>x.pos===p.pos&&x.id!==p.id).sort((a,b)=>E.dist(a,w).mu-E.dist(b,w).mu)[0]:null};
+function why(p,o){
+  o=o||{};const w=wk(),d=E.dist(p,w),inn=[],no=[],add=(q,t)=>inn.push([q,t]),wl=window.DWR_WLI?window.DWR_WLI(p):null;
+  /* 1. contro chi gioca al suo posto: il titolare più debole dello stesso ruolo, o chi si taglia */
+  const st=starter(p,w),vs=st||o.d,kd=p.pos==='K'||p.pos==='DST';
+  if(d.mu>0&&vs&&vs.id!==p.id){const z=E.dist(vs,w),df=d.mu-z.mu;
+    if(df>.3)add(10,`${f1(d.mu)} punti attesi alla giornata ${w}, ${f1(df)} più di ${N(vs)}`);
+    else if(d.ceil>z.ceil+1.5)add(8,`giornata buona da ${f0(d.ceil)} punti, contro ${f0(z.ceil)} di ${N(vs)}`);
+    else add(o.d||o.deny?3:5,`${f1(d.mu)} punti attesi alla giornata ${w}, ${kd?`contro i ${f1(z.mu)} di ${N(vs)}`:`come riserva di ${N(vs)} (${f1(z.mu)})`}`)
+    /* la giornata in cui serve davvero può essere un'altra */
+    if(df<=.3){const l=E.usableWeeks().filter(q=>q>w).map(q=>{const s=starter(p,q);return s?{q,s,a:E.dist(p,q).mu,b:E.dist(s,q).mu}:null}).filter(x=>x&&x.a-x.b>.3).sort((a,b)=>(b.a-b.b)-(a.a-a.b))[0];
+      if(l)add(9.8,`alla giornata ${l.q} gioca al posto di ${N(l.s)}: ${f1(l.a)} punti attesi contro ${f1(l.b)}`)}}
+  else if(d.mu>0)add(6,`${f1(d.mu)} punti attesi alla giornata ${w}`);
+  /* 2. il ruolo: chi manca, quanto gioca, quanto valgono le sue occasioni */
+  if(wl){
+    if(wl.vac>=6){const m=POOL.filter(x=>x.nfl===p.nfl&&x.id!==p.id&&(x.pos===p.pos||(['WR','TE'].includes(p.pos)&&['WR','TE'].includes(x.pos)))&&['O','IR','D','SUS'].includes(E.injNow(x))).sort((a,b)=>b.proj-a.proj)[0];
+      add(9,`${m?`manca ${N(m)}: `:''}${f0(wl.vac)} palloni a partita da ridistribuire`)}
+    if(wl.dOpp>=3&&p.pos!=='QB')add(8,`${f0(wl.oppL)} occasioni a partita nelle ultime, ${f0(wl.dOpp)} più di prima`);
+    if(wl.dSnap>=10)add(7,`in campo ${f0(wl.snapL)}% degli snap, ${f0(wl.dSnap)} punti più di prima`);
+    if((wl.tags||[]).includes('unlucky'))add(6,`ha fatto ${f1(-wl.luck)} punti a partita meno di quanto valgano le sue occasioni`);
+    if((wl.tags||[]).includes('lucky'))no.push(`${f1(wl.luck)} punti a partita sopra le sue occasioni: può scendere`);
+    if((wl.tags||[]).includes('falling'))no.push('ruolo in calo nelle ultime partite');
+    if(o.radar)add(9.5,`${Math.round(wl.p*100)}% di diventare titolare nel resto della stagione, secondo il modello`)}
+  if(L&&L.V&&!inn.some(x=>/occasioni/.test(x[1]))){const x=L.V(p,'xfp','l');if(x!=null&&x>=8)add(5,`le sue occasioni valgono ${f1(x)} punti a partita nelle ultime quattro`)}
+  /* 3. l'incrocio */
+  if(L&&L.edges){const e=L.edges(p,w);e.filter(z=>z[1]>0).slice(0,2).forEach(z=>add(4+z[2],esc(z[0])));e.filter(z=>z[1]<0&&z[2]>=2).slice(0,1).forEach(z=>no.push(esc(z[0])))}
+  if(p.pos==='K'||p.pos==='DST'){const v=pts(p,5);if(v.length>=3)add(5,`${f1(avg(v))} punti a partita nelle ultime ${v.length} partite`)}
+  /* 4. gli altri */
+  const tr=(TOP.trending||{})[p.id];if(tr&&tr.add>=20000)add(3,`preso da ${Math.round(tr.add/1000)} mila squadre in un giorno`);
+  if(o.deny>.001&&o.t)add(o.own>.001?6.5:11,`se lo prende ${nmT(o.t)} gli alza la formazione${o.dMu?` di ${f1(o.dMu)} punti`:''} e a te costa ${pp(o.deny).slice(1)} punti di titolo`);
+  const ij=injOf(p),s=E.injNow(p);if(s&&s!=='P'&&s!=='ACTIVE')no.push(`nel bollettino: ${s==='Q'?'in dubbio':s==='D'?'quasi certo fuori':'fuori'}${ij&&ij.i?' ('+esc(ij.i)+')':''}`);
+  if(p.bye>=w&&p.bye<=E.LASTW)no.push(`ha il bye alla ${p.bye}`);
+  if(!inn.length)add(1,'copre il ruolo: nessun segnale forte, solo profondità');
+  return{in:inn.sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]),no:no.slice(0,2),out:o.d?cut(o.d,o.cost):''};
+}
+/* perché si taglia: quanto costa, quanto gioca, cosa gli resta */
+function cut(d,cost){
+  const w=wk(),z=E.dist(d,w),a=audit(d),r=[];
+  if(cost!=null)r.push(cost<.0005?'toglierlo non costa niente al titolo':`toglierlo costa ${pp(cost).slice(1)} punti di titolo, già contati`);
+  if(['O','IR','SUS'].includes(E.injNow(d)))r.push('è fuori');else if(z.mu<=0)r.push('non gioca questa settimana');else r.push(`${f1(z.mu)} punti attesi alla giornata ${w}`);
+  if(a&&a.streak>=2)r.push(`in panchina da ${a.streak} giornate${a.useful?'':', mai utile'}`);
+  return`Taglia ${`<b data-pid="${d.id}" style="cursor:pointer">${esc(d.name)}</b>`}: ${r.join(', ')}.`;
+}
+window.DWR_WHY=why;window.DWR_WHYLINE=(p,o)=>{const x=why(p,o);return x.in.slice(0,o&&o.n||2).join('; ')+(x.no.length&&!(o&&o.short)?`. Attenzione: ${x.no[0]}`:'')+'.'};
+/* la figura piccola: punti delle ultime partite e, a fianco, la forbice della prossima contro chi esce */
+function mini(p,d){
+  d=starter(p,wk())||d;
+  const W=330,H=62,v=pts(p,8),w=wk(),a=E.dist(p,w),b=d?E.dist(d,w):null,mx=Math.max(12,...v),x0=150,hi=Math.max(20,a.ceil,b?b.ceil:0),X=z=>x0+Math.max(0,z)/hi*(W-x0-34);
+  let s=v.map((q,i)=>{const h=Math.max(1.5,Math.max(0,q)/mx*36);return`<rect x="${i*15}" y="${46-h}" width="12" height="${h}" rx="2" fill="${GREY}"/><text x="${i*15+6}" y="${43-h}" fill="#8593A2" font-size="9" text-anchor="middle">${f0(q)}</text>`}).join('')+`<text x="0" y="59" fill="#8593A2" font-size="10">ultime ${v.length} partite</text>`;
+  const row=(z,c,y,n)=>`<line x1="${X(z.floor)}" x2="${X(z.ceil)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="7" stroke-linecap="round" opacity=".35"/><circle cx="${X(z.mu)}" cy="${y}" r="5" fill="${c}" stroke="#10161E" stroke-width="2"/><text x="${W}" y="${y+4}" fill="#E8EDF2" font-size="11" font-weight="600" text-anchor="end">${f1(z.mu)}</text>`;
+  s+=row(a,Y,14)+(b?row(b,ME,36):'')+`<text x="${x0}" y="59" fill="#8593A2" font-size="10">prossima${b?`: giallo lui, blu ${esc(last(d.name))}`:': forbice e media'}</text>`;
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block" role="img" aria-label="Ultime partite e prossima giornata">${s}</svg>`;
+}
+/* schede: una per ogni nome proposto */
+window.DWR_WHYCARDS=list=>list.map((x,i)=>{const r=why(x.c,x);
+  return`<div class="why1${i===0&&x.k==='own'?' top':''}"><div class="k"><span>${x.lab}</span><b>${x.val||''}</b></div>
+    <h4 data-pid="${x.c.id}">${esc(x.c.name)} <small>${x.c.pos==='DST'?'D/ST':x.c.pos} ${x.c.nfl||''} · ${esc(E.oppTxt(x.c,wk()))}</small></h4>
+    ${mini(x.c,x.d)}
+    <ul>${r.in.map(t=>`<li>${t}</li>`).join('')}</ul>
+    <div class="out">${r.out||x.how||''}${r.no.length?`${r.out||x.how?'<br>':''}Rischio: ${r.no.join('; ')}.`:''}</div></div>`}).join('');
+})();
+</script>

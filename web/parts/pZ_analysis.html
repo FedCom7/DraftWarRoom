@@ -1,5 +1,5 @@
 <script>
-/* Analisi: Prepara il draft, Cosa fa vincere, I miei errori, abitudini degli avversari.
+/* Cosa insegnano gli anni passati (Draft), I miei errori (Archivio), abitudini degli avversari.
    Numeri da scripts/analysis_lab.py (DWR_AN) e dalla stagione in corso (TOPINA.review) */
 (()=>{
 'use strict';
@@ -45,15 +45,9 @@ function renderPrep(){
     table:()=>`<thead><tr><th class="num">Giro</th><th class="num">Punti medi</th></tr></thead><tbody>${bk.map(x=>`<tr><td class="num">${x[0]}</td><td class="num">${f0(x[1])}</td></tr>`).join('')}</tbody>`});
 }
 
-/* ---------- COSA FA VINCERE ---------- */
-function renderWins(){
-  const W=AN.wins,S=W.seasons;
-  $('#wi-hero').innerHTML=tile('Scarto tipico',f0(W.median)+' punti','metà delle partite finisce con meno')+tile('Partite decise da meno di 10',pct(W.close),'una su cinque: lì contano panchina e dubbi')
-    +tile('Conta la media',W.rMu.toFixed(2),'legame con le vittorie (0 niente, 1 tutto)')+tile('Conta la costanza',Math.abs(W.rSd).toFixed(2),'legame con le vittorie: nessuno');
-  const pt=(k)=>S.map(s=>({x:s[k],y:s.w/s.g*100,c:colT(s.t),pr:s.t===MY?1:0,lab:s.t===MY?String(s.y):'',tip:`${nmT(s.t)} ${s.y}|${f1(s.avg)} a partita, oscillazione ${f1(s.sd)}|${s.w} vinte su ${s.g}`}));
-  const tb=()=>`<thead><tr><th>Anno</th><th>Squadra</th><th class="num">Media</th><th class="num">Sulla lega</th><th class="num">Oscillazione</th><th class="num">Vinte</th></tr></thead><tbody>${S.slice().sort((a,b)=>b.w/b.g-a.w/a.g).map(s=>`<tr class="${s.t===MY?'mine':''}"><td>${s.y}</td><td>${esc(nmT(s.t))}</td><td class="num">${f1(s.avg)}</td><td class="num">${sg(s.mu)}</td><td class="num">${f1(s.sd)}</td><td class="num">${s.w} su ${s.g}</td></tr>`).join('')}</tbody>`;
-  G.fig('#wi-power',{key:'wi-power',q:'Chi fa più punti vince di più: <b>il resto è calendario</b>',a:`Ogni punto è una squadra in una stagione, ${span}. In orizzontale i punti a partita sopra o sotto la media di lega.`,legend:TL,draw:w=>G.scatter(w,{h:320,rx:0,ry:50,yf:v=>v+'%',pts:pt('mu'),xl:'punti a partita rispetto alla lega',yl:'partite vinte'}),table:tb,clip:12});
-  G.fig('#wi-sd',{key:'wi-sd',q:'Essere regolari <b>non fa vincere di più</b>',a:'Le stesse squadre, ma in orizzontale quanto oscillano da una giornata all\'altra. La nuvola non ha direzione.',legend:TL,draw:w=>G.scatter(w,{h:320,ry:50,yf:v=>v+'%',pts:pt('sd'),xl:'oscillazione dei punti, da giornata a giornata',yl:'partite vinte'}),table:tb,clip:12});
+/* quanto pesa ogni reparto e quanto contano le giornate grosse: 240 partite della lega */
+function winFigs(){
+  const W=AN.wins;
   const N={WR:'WR',RB:'RB',TE:'TE',DEF:'D/ST',QB:'QB',K:'K'},sh=Object.entries(W.share).sort((a,b)=>b[1]-a[1]);
   G.fig('#wi-share',{key:'wi-share',q:`WR e RB decidono <b>${pct(W.share.WR+W.share.RB)}</b> dello scarto`,a:`Quanto ogni reparto pesa sulla differenza fra le due squadre (${W.games} partite). Il QB pesa poco: con 4 squadre tutti ne hanno uno buono.`,
     draw:w=>G.rows(w,{lw:64,items:sh.map(([k,v])=>({lab:N[k],pos:k==='DEF'?'DST':k,bar:[v*100,ME],val:pct(v)})),xl:'% dello scarto'}),
@@ -62,6 +56,11 @@ function renderWins(){
   G.fig('#wi-big',{key:'wi-big',q:`Con tre titolari da 25 punti vinci <b>${Math.round(W.big[3].p*100)} volte su 100</b>`,a:'Percentuale di vittorie per numero di titolari che arrivano a 25 punti nella stessa giornata. Le giornate grosse contano: per averne serve la media alta, non un tipo di giocatore.',
     draw:w=>G.cols(w,{h:230,min:0,max:1,fmt:v=>Math.round(v*100)+'%',refs:[[.5,'pari']],items:B.map(([k,o])=>({lab:k==='4'?'4 o più':k,sub:o.n+' casi',v:o.p,val:pct(o.p),c:ME,tip:`${k} titolari da 25+|vinte ${pct(o.p)} su ${o.n}`}))}),
     table:()=>`<thead><tr><th class="num">Titolari da 25+</th><th class="num">Vittorie</th><th class="num">Casi</th></tr></thead><tbody>${B.map(([k,o])=>`<tr><td class="num">${k}</td><td class="num">${pct(o.p)}</td><td class="num">${o.n}</td></tr>`).join('')}</tbody>`});
+  /* dove cala il valore: punti stagionali per posto nel ruolo, dai valori usati in tutta la parte Draft */
+  const V=window.DWR_DV(),n=20,ser=P4.map(p=>({lab:p,c:POSC[p],pts:V.byPos[p].slice(0,n).map((x,k)=>[k+1,x.vorp])})),dr=ser.map(q=>({p:q.lab,d:q.pts[0][1]-(q.pts[4]||q.pts[q.pts.length-1])[1]})).sort((a,b)=>b.d-a.d);
+  G.fig('#dn-scar',{key:'dn-scar',q:`Il salto più netto è fra i <b>${dr[0].p}</b>: dal primo al quinto ${f0(dr[0].d)} punti`,a:'Valore sopra chi trovi libero, per posto nel ruolo. Dove la linea scende in fretta conviene muoversi prima.',
+    draw:w=>G.lines(w,{h:230,right:34,series:ser,xl:'posto nel ruolo'}),
+    table:()=>`<thead><tr><th class="num">Posto</th>${P4.map(p=>`<th>${p}</th><th class="num"></th>`).join('')}</tr></thead><tbody>${Array.from({length:n},(_,k)=>`<tr><td class="num">${k+1}</td>${P4.map(p=>{const x=V.byPos[p][k];return x?`<td>${esc(last(x.name))}</td><td class="num">${f0(x.vorp)}</td>`:'<td></td><td></td>'}).join('')}</tr>`).join('')}</tbody>`});
 }
 
 /* ---------- I MIEI ERRORI ---------- */
@@ -122,7 +121,6 @@ function habits(){
     table:()=>`<thead><tr><th>Squadra</th><th class="num">RB</th><th class="num">WR</th><th class="num">Anni con più RB</th></tr></thead><tbody>${mix.map(x=>`<tr><td>${esc(nmT(x.t))}</td><td class="num">${pct(x.rb)}</td><td class="num">${pct(x.wr)}</td><td class="num">${x.rbY} su ${x.yrs}</td></tr>`).join('')}</tbody>`});
 }
 const old=R.rivals;R.rivals=()=>{if(old)old();habits()};
-R.prep=renderPrep;R.wins=renderWins;R.errors=renderErrors;
-const h=(location.hash||'').slice(1);if(['prep','wins','errors','rivals'].includes(h)&&window.DWR_VIEW)window.DWR_VIEW(h);
+R.prep=()=>{renderPrep();winFigs()};R.errors=renderErrors;
 })();
 </script>

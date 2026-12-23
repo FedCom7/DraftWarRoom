@@ -50,7 +50,7 @@ const wOf=(el,def,min)=>Math.max(min||300,Math.floor((el&&el.clientWidth)||def||
 let rz=null,lastW=window.innerWidth;
 window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{
   if(Math.abs(window.innerWidth-lastW)<40)return;lastW=window.innerWidth;
-  const v=(location.hash||'').slice(1);if(v&&window.DWR_VIEW)window.DWR_VIEW(v)},250)});
+  if(window.DWR_RENDER)window.DWR_RENDER()},250)});
 window.DWRC={TEAMCOL,INK,MUTED,GRID,SURF,esc,attr,svg,yGrid,niceTicks,npdf,fx,wOf};
 })();
 </script>

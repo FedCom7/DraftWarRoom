@@ -40,6 +40,12 @@ function build(){
 window.DWR_DV=()=>cache||build();
 /* note e segni scritti in archivio: valgono anche per il draft dopo */
 window.DWR_NOTE=id=>{const H=TOP.reviewHist||{},y=Object.keys(H).sort().pop();return(TOP.notes||{})[id]||(y?((H[y].notes||{})[id]):null)||{}};
+/* ✓ da prendere, ✗ da evitare: si salvano con le note della stagione, solo nel sito locale */
+window.DWR_FLAG=async(id,flag)=>{const N=TOP.notes||(TOP.notes={}),set=o=>{const e=Object.assign({},o||{});if(flag)e.flag=flag;else delete e.flag;return e};N[id]=set(N[id]);
+  /* prima si rileggono le note salvate: il segno non deve cancellare una nota scritta in Archivio */
+  try{const now=await(await fetch('/api/notes?season='+TOP.season,{cache:'no-store'})).json(),e=set((now||{})[id]);N[id]=e;
+    const r=await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({season:TOP.season,pid:id},e))});if(!r.ok)throw 0}
+  catch(e){alert('Non riesco a salvare: il server locale non risponde.')}};
 let asked=false;
 window.DWR_LOADNOTES=cb=>{if(asked||!window.DWR_SERVER||(TOP.notes&&Object.keys(TOP.notes).length))return;asked=true;
   fetch('/api/notes?season='+TOP.season,{cache:'no-store'}).then(r=>r.json()).then(n=>{if(n&&Object.keys(n).length){TOP.notes=n;cb&&cb()}}).catch(()=>{})};

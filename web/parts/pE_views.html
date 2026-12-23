@@ -1,7 +1,7 @@
 <div id="view-rivals" class="view" hidden>
 <div class="console">
   <div class="an-head"><h2>Avversari · otto stagioni di abitudini</h2><p>In una lega da 4 non serve un modello di mercato: bastano tre persone. Qui ci sono i titolari schierati da ognuno dal 2019 al 2026 (copia dell'archivio storico della lega, 610 schieramenti per stagione) e la sequenza reale delle loro pick nella draft 2026 su ESPN.</p></div>
-  <div class="an-grid" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))" id="rv-cards"></div>
+  <div class="an-grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))" id="rv-cards"></div>
   <div class="an-grid" style="margin-top:10px">
     <div class="chartcard">
       <h3>Da dove arrivano i loro punti</h3>
@@ -19,39 +19,9 @@
 </div>
 </div>
 
-<div id="view-schedule" class="view" hidden>
-<div class="console">
-  <div class="an-head"><h2>Calendario, bye e difficoltà</h2><p>Bye week e avversari arrivano dal calendario ESPN 2026; la durezza di una difesa è la media dei punti PPR che ha concesso a quel reparto (nflverse), rapportata alla media della lega: il 2026 pesa sempre di più man mano che passano le giornate, il 2025 resta come base. 1.00 è una difesa nella media: sopra concede di più, sotto è dura.</p></div>
-  <div class="an-bar">
-    <label>Reparto <select id="sd-pos"><option>RB</option><option selected>WR</option><option>QB</option><option>TE</option></select></label>
-    <label>Finestra <select id="sd-win"><option value="rest">Da qui alla fine</option><option value="po" selected>Playoff di lega</option><option value="all">Stagione intera (1-17)</option></select></label>
-    <span class="sp" id="sd-note"></span>
-  </div>
-  <div class="chartcard" style="margin-bottom:10px">
-    <h3>Il calendario dei tuoi giocatori</h3>
-    <p class="cn">Le giornate che restano per ognuno dei tuoi QB, RB, WR e TE: l'avversario e quanto concede al suo reparto (verde: difesa generosa, rosso: dura, grigio: nella media). Le colonne evidenziate sono i playoff di lega. Serve a scegliere chi tenere per i playoff e chi schierare nelle settimane in bilico.</p>
-    <div class="chartwrap" id="sd-mine"></div>
-  </div>
-  <div class="an-grid">
-    <div class="chartcard">
-      <h3>Difficoltà del calendario per squadra NFL</h3>
-      <p class="cn">Media della durezza degli avversari nella finestra scelta. Verde: calendario morbido per quel reparto.</p>
-      <div class="tscroll"><table class="antable" id="sd-table" data-clip="12"></table></div>
-    </div>
-    <div class="chartcard">
-      <h3>Mappa dei bye</h3>
-      <p class="cn">Quante squadre NFL riposano in ogni settimana, e i giocatori più forti coinvolti. Con 9 titolari e 6 panchinari, due bye sovrapposti nello stesso reparto sono un problema reale.</p>
-      <div id="sd-bye"></div>
-      <h3 style="margin-top:14px">I migliori giocatori con il calendario playoff più facile</h3>
-      <div class="tscroll"><table class="antable" id="sd-players" data-clip="10"></table></div>
-    </div>
-  </div>
-</div>
-</div>
-
 <div id="view-waiver" class="view" hidden>
 <div class="console wv">
-  <div class="an-head"><h2>Waiver · chi prendere e chi tagliare</h2><p>Tutti i giocatori liberi della lega messi contro la tua rosa. Ogni sostituzione è provata davvero: si toglie un tuo giocatore, si mette il libero e si ricalcola la formazione migliore giornata per giornata. Il guadagno è quello che cambia nei <b>titolari</b>, in punti a giornata. Il valore atteso di una giornata è la proiezione ESPN di quella settimana, più la forma recente solo se il laboratorio trova che aiuta (oggi no): una proiezione a zero vuol dire fuori o in bye. Con <b>Confronta su → Partite giocate</b> la stessa simulazione si rifà sulle giornate passate della finestra "Forma", con i punti veri: una partita saltata vale la media di stagione del giocatore, così conta il rendimento e non le assenze.</p></div>
+  <div class="an-head"><h2>Chi tenere d'occhio</h2><p>I liberi il cui ruolo sta crescendo, kicker e difese, e chi nella tua rosa occupa un posto per niente. Ogni nome ha il suo perché.</p></div>
   <div class="an-bar">
     <div class="chips" id="wv-pos"></div>
     <label>Forma su <select id="wv-win"><option value="3">ultime 3 giornate</option><option value="5" selected>ultime 5 giornate</option><option value="99">tutta la stagione</option></select></label>
@@ -59,30 +29,19 @@
     <label>Orizzonte <select id="wv-hor"><option value="1">prossima giornata</option><option value="2">prossime 2</option><option value="4" selected>prossime 4</option></select></label>
     <span class="sp" id="wv-info"></span>
   </div>
-  <div class="an-bar" id="wv-rules" style="margin-top:-4px"></div>
-  <div class="strip" id="wv-strip"></div>
-
-  <div class="wv-sec"><h3>Piano d'azione</h3><span style="color:var(--k-muted);font-size:12px">chi non toccare, chi mollare, chi tenere d'occhio</span></div>
-  <div class="wx-grid">
-    <div class="chartcard"><h3>Da non tagliare</h3>
-      <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo. Le mosse qui sotto non li toccano.</p>
-      <div id="wx-protect" style="overflow-x:auto"></div></div>
-    <div class="chartcard"><h3>Kicker e difese</h3>
+  <div class="gg21"><div class="chartcard"><h3>Radar: chi può diventare forte</h3><p class="cn">Probabilità di diventare titolare nel resto della stagione, dal modello allenato sugli anni passati; "ultima" è quanto è cambiata nell'ultima giornata. Tocca una riga per le sue partite.</p><div id="wx-radar" style="overflow-x:auto"></div></div>
+    <div class="stk"><div class="chartcard"><h3>Kicker e difese</h3>
       <p class="cn">Si cambiano solo con altri kicker e difese, contando il bye. Un K/DST fra i migliori della lega si lascia, salvo un salto molto grande.</p>
-      <div id="wx-kd"></div></div>
-    <div class="chartcard"><h3>Panchina: chi ti fa perdere tempo</h3>
+      <div id="wx-kd"></div></div><div class="chartcard"><h3>Da non tagliare</h3>
+      <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo.</p>
+      <div id="wx-protect" style="overflow-x:auto"></div></div><div class="chartcard"><h3>Titolari che stanno perdendo il ruolo</h3><div id="wx-fall" style="overflow-x:auto"></div></div></div></div>
+  <div class="chartcard" style="margin-bottom:10px"><h3>Panchina: chi ti fa perdere tempo</h3>
       <p class="cn">Un giocatore in panchina per più giornate senza mai entrare nella formazione ideale e senza segnali di ritorno è un posto sprecato: il sistema dà una scadenza prima del taglio, così non si resta per speranza.</p>
       <div id="wx-bench" style="overflow-x:auto"></div></div>
-    <div class="chartcard"><h3>Appena acceso</h3>
-      <div id="wx-new" style="overflow-x:auto"></div></div>
-    <div class="chartcard"><h3>Radar: chi può diventare forte</h3>
-      <p class="cn">Probabilità di breakout dei liberi (diventare da titolare nel resto della stagione) dal modello addestrato sugli anni passati: utilizzo, snap, target share, punti contro punti attesi dall'utilizzo, compagni assenti, forza dell'attacco. Il filtro reparto è quello in alto.</p>
-      <div id="wx-radar" style="overflow-x:auto"></div></div>
-
-  </div>
-
-  <div class="an-grid" style="grid-template-columns:minmax(0,1fr)">
-    <div class="chartcard">
+  <div class="chartcard" id="wx-newc"><h3>Appena acceso</h3><div id="wx-new" style="overflow-x:auto"></div></div>
+  <div class="strip wv-dup" id="wv-strip"></div>
+  <div class="an-bar wv-dup" id="wv-rules"></div>
+  <div class="chartcard">
       <h3>Le mosse che rafforzano la formazione</h3>
       <p class="cn" id="wv-moves-cn"></p>
       <div class="chartwrap" id="wv-moves"></div>
@@ -90,14 +49,13 @@
       <p class="cn">Le mosse applicate in sequenza: dopo ognuna la rosa cambia e la successiva tiene conto della precedente.</p>
       <div id="wv-plan"></div>
     </div>
-    <div class="chartcard">
+  <div class="chartcard">
       <h3>Dove i liberi battono i tuoi titolari</h3>
       <p class="cn" id="wv-gap-cn"></p>
       <div class="chartwrap" id="wv-gap"></div>
       <div class="legend2" id="wv-gap-lg"></div>
     </div>
-  </div>
-
+  <div class="wv-dup">
   <div class="wv-sec"><h3>Il reparto</h3><div class="chips" id="wv-rpos"></div>
     <label>Misura <select id="wv-metric"></select></label></div>
   <div class="an-grid">
@@ -145,8 +103,17 @@
     </div>
   </div>
 
+  </div>
   <div class="chartcard" style="margin-top:10px">
-    <h3>Tutti i giocatori, i tuoi compresi</h3>
+    <h3>Che cosa dicono gli anni passati</h3>
+    <div id="wx-hist" style="overflow-x:auto"></div>
+  </div>
+</div>
+</div>
+<div id="view-frees" class="view" hidden><div class="console wv">
+  <div class="an-head"><h2>Tutti i liberi</h2><p>La lista completa, con i tuoi in blu: per cercare un nome o ordinare per una misura.</p></div>
+  <div class="chartcard" style="margin-top:10px">
+    
     <p class="cn">Tocca l'intestazione di una colonna per ordinare, il nome per la scheda completa. Le righe blu sono i tuoi. La barretta mostra i punti di ogni giornata (vuota se non ha giocato). "Δ vs tuo" è il valore atteso meno quello del tuo titolare più debole che potrebbe sostituire.</p>
     <div class="an-bar" style="margin:0 0 8px;background:transparent;border:0;padding:0">
       <label><input type="checkbox" id="wv-showmine" checked> mostra i miei</label>
@@ -156,52 +123,4 @@
     </div>
     <div class="tscroll"><table class="antable wv-tab" id="wv-table" data-clip="25"></table></div>
   </div>
-
-  <div class="chartcard" style="margin-top:10px">
-    <h3>Che cosa dicono gli anni passati</h3>
-    <div id="wx-hist" style="overflow-x:auto"></div>
-  </div>
-</div>
-</div>
-
-<div id="view-compare" class="view" hidden>
-<div class="console">
-  <div class="an-head"><h2>Confronto diretto</h2><p>Due giocatori affiancati, ma sempre dentro al loro reparto: ogni barra mostra il minimo, la media e il massimo tipici del ruolo, così un numero non resta un numero. Il floor e il ceiling sono i percentili 10 e 90 fra i titolari della posizione, calcolati sulle partite vere.</p></div>
-  <div class="an-bar">
-    <label>A <input list="cmp-list" id="cmp-a" placeholder="Giocatore A" autocomplete="off"></label>
-    <button id="cmp-swap" title="Scambia A e B">⇄</button>
-    <label>B <input list="cmp-list" id="cmp-b" placeholder="Giocatore B" autocomplete="off"></label>
-    <datalist id="cmp-list"></datalist>
-    <span class="sp">Suggerimento: confronta chi ti stanno per soffiare con l'alternativa che pensi resti libera</span>
-  </div>
-  <div class="strip" id="cmp-cards"></div>
-  <div class="an-grid">
-    <div class="chartcard">
-      <h3>Profilo dentro al reparto</h3>
-      <p class="cn">La banda grigia va dal floor al ceiling del ruolo, il trattino è la media. I due pallini sono i giocatori: quanto più a destra, tanto più sopra la norma.</p>
-      <div class="chartwrap" id="cmp-bands"></div>
-      <div class="legend2" id="cmp-lg"></div>
-    </div>
-    <div class="chartcard">
-      <h3>Distribuzione dei punteggi</h3>
-      <p class="cn">Ogni pallino è una partita giocata (2025 e 2026). Le linee verticali sono floor, media e ceiling di una giornata tipo per quel ruolo: serve a vedere chi è costante e chi vive di picchi.</p>
-      <div class="chartwrap" id="cmp-strip"></div>
-      <div class="legend2" id="cmp-strip-lg"></div>
-    </div>
-  </div>
-  <div class="an-grid" style="margin-top:10px">
-    <div class="chartcard">
-      <h3>Numeri a confronto</h3>
-      <p class="cn">In verde il migliore dei due su ogni riga; fra parentesi il riferimento del ruolo.</p>
-      <div style="overflow-x:auto"><table class="antable" id="cmp-table"></table></div>
-    </div>
-    <div class="chartcard">
-      <h3>Prossime sei giornate</h3>
-      <p class="cn">Quanto concede al loro reparto la difesa che affrontano, settimana per settimana. Sopra 1 è favorevole.</p>
-      <div class="chartwrap" id="cmp-sched"></div>
-      <h3 style="margin-top:14px">Lettura</h3>
-      <div class="verdict2" style="border:0;padding:0"><ul id="cmp-read"></ul></div>
-    </div>
-  </div>
-</div>
-</div>
+</div></div>

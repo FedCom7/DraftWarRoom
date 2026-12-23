@@ -309,7 +309,5 @@ setInterval(()=>{if(isOn()&&document.visibilityState==='visible')maybeLoad()},EV
 document.addEventListener('visibilitychange',()=>{if(isOn()&&document.visibilityState==='visible')maybeLoad()});
 
 R.nfl=render;
-const cur=(location.hash||'').slice(1);
-if(cur==='nfl')window.DWR_VIEW(cur);
 })();
 </script>

@@ -258,7 +258,6 @@ function renderSim(){
 document.addEventListener('click',e=>{const v=e.target.closest('#view-dsim');if(!v)return;const b=e.target.closest('[data-qs],#ds-run,#ds-go');if(!b)return;
   if(b.dataset.qs){Q.slot=+b.dataset.qs;renderSim()}else if(b.id==='ds-run'){SC.delete(Q.slot+DV().src);renderSim()}else{if(ESPN.live&&ESPN.status!=='COMPLETED'&&!confirm('Sei collegato al draft vero: passo alla prova?'))return;DR.practice(orderFor(Q.slot));window.DWR_SETVIEW('console')}});
 R.dplan=renderPlan;R.dsim=renderSim;
-const cur=(location.hash||'').slice(1);if((cur==='dplan'||cur==='dsim')&&window.DWR_VIEW)window.DWR_VIEW(cur);
 UI.dirty('all');
 })();
 </script>

@@ -1,90 +1,14 @@
 <div id="view-matchup" class="view" hidden>
 <div class="console">
-  <div class="an-head"><h2>Matchup della settimana</h2><p>La sfida di questa giornata secondo il calendario ESPN della lega, con le formazioni migliori di entrambi: punti attesi per slot, margine, e i duelli che decidono la partita. La probabilità di vittoria tiene conto di quanto sono ballerini i punteggi in questa lega.</p></div>
+  <div class="an-head"><h2>Avversario</h2><p>Dove sei più forte e più debole degli altri, e chi ti trovi davanti.</p></div>
+  <div class="gg2">
+    <div id="un-dots"></div>
+    <div class="chartcard"><h3>La sua formazione più probabile</h3><p class="cn">Forbice e media di ognuno, 8 volte su 10.</p><div class="tscroll"><table class="antable" id="fp-opp"></table></div></div>
+  </div>
+    <div class="chartcard"><h3>Dove si decide</h3><p class="cn">I quattro posti con lo scarto più largo.</p><div id="mu-keys"></div></div>
   <div class="strip" id="mu-strip"></div>
-  <div class="an-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
-    <div class="chartcard">
-      <h3>Formazioni a confronto</h3>
-      <p class="cn">Slot per slot, con il vantaggio di chi è messo meglio. I punti attesi mescolano il ritmo 2026 con la proiezione stagionale, corretti per la difesa avversaria.</p>
-      <div class="chartwrap" id="mu-chart"></div>
-      <div class="legend2"><span><i style="background:var(--k-me)"></i>tu</span><span><i style="background:var(--offline)"></i>avversario</span><span>ogni riga è uno slot: più lungo il segmento, più largo il vantaggio</span></div>
-      <div style="overflow-x:auto;margin-top:10px"><table class="antable" id="mu-table"></table></div>
-      <h3 style="margin-top:14px">Punti attesi lungo il weekend</h3>
-      <p class="cn">I punti attesi delle due formazioni migliori, sommati man mano che le partite iniziano (ora italiana): chi parte avanti e quanto deve recuperare chi gioca dopo.</p>
-      <div class="chartwrap" id="mu-race"></div>
-      <div class="legend2" id="mu-race-lg"></div>
-    </div>
-    <div class="chartcard">
-      <h3>Dove si decide</h3>
-      <p class="cn">I duelli con lo scarto più largo e i giocatori che possono ribaltare il risultato da soli.</p>
-      <div id="mu-keys"></div>
-      <h3 style="margin-top:14px">Il resto del calendario</h3>
-      <p class="cn">Le tue formazioni migliori contro quelle degli avversari, giornata per giornata, con la probabilità di vittoria.</p>
-      <div class="tscroll"><table class="antable" id="mu-sched"></table></div>
-      <h3 style="margin-top:14px">Come può finire</h3>
-      <p class="cn">La distribuzione dello scarto finale (tuoi punti meno i suoi), centrata sul margine atteso e larga quanto oscillano davvero i punteggi in questa lega. L'area a destra dello zero è la probabilità di vincere.</p>
-      <div class="chartwrap" id="mu-dist"></div>
-    </div>
-  </div>
-  </div>
-</div>
-</div>
-
-<div id="view-trades" class="view" hidden>
-<div class="console">
-  <div class="an-head"><h2>Scambi possibili</h2><p>Per ogni avversario: dove ha troppo e dove gli manca. Poi gli scambi uno per uno, due per uno e due per due che migliorano la formazione titolare di <em>entrambi</em> da qui alla fine, playoff compresi — perché in una lega da quattro uno scambio unilaterale non lo accetta nessuno.</p></div>
-  <div class="an-bar">
-    <label>Avversario <select id="tr-team"></select></label>
-    <label>Guadagno minimo <select id="tr-min"><option value="0.5">mezzo punto a gara</option><option value="1" selected>1 pt a gara</option><option value="2">2 pt a gara</option><option value="4">4 pt a gara</option></select></label>
-    <span class="sp">Il guadagno è la differenza sulla formazione titolare di ogni giornata rimasta (playoff pesati 1,5), in punti a giornata</span>
-  </div>
-  <div class="an-bar" style="margin-top:-4px"><span id="tr-deadline"></span>
-  </div>
-  <div class="an-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)">
-    <div class="chartcard">
-      <h3>Surplus e buchi</h3>
-      <p class="cn">Titolari richiesti contro quello che ognuno ha davvero in rosa, per reparto.</p>
-      <div style="overflow-x:auto"><table class="antable" id="tr-needs"></table></div>
-      <h3 style="margin-top:14px">Valore dei reparti, squadra per squadra</h3>
-      <p class="cn">Punti a giornata attesi dai titolari di ogni reparto da qui alla fine (media delle proiezioni ESPN rimaste) e, più piccolo, dal primo panchinaro. Più a destra è meglio: un avversario molto a destra in un reparto dove tu sei a sinistra è la controparte naturale di uno scambio.</p>
-      <div class="chartwrap" id="tr-dots"></div>
-      <div class="legend2" id="tr-dots-lg"></div>
-    </div>
-    <div class="chartcard">
-      <h3>Proposte che convengono a tutti e due</h3>
-      <p class="cn">Ordinate per guadagno più piccolo fra i due, cioè per quanto è probabile che l'altro accetti.</p>
-      <div class="tscroll" id="tr-list"></div>
-    </div>
-  </div>
-</div>
-</div>
-
-<div id="view-history" class="view" hidden>
-<div class="console">
-  <div class="an-head"><h2>Storico della lega</h2><p>Le stagioni chiuse dall'archivio storico della lega (classifiche di regular season, punti, playoff, titoli) più quella in corso, letta da ESPN giornata per giornata: entra nella tabella e negli scontri diretti appena una giornata si chiude.</p></div>
-  <div class="strip" id="hi-strip"></div>
-  <div class="an-grid" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
-    <div class="chartcard">
-      <h3>Stagione per stagione</h3>
-      <p class="cn">Record di regular season, punti fatti e subiti, miglior settimana e bilancio nei playoff. La riga con il <b>1°</b> è il miglior record della stagione regolare; la coppa 🏆 è chi ha vinto davvero il titolo, e spesso non coincidono.</p>
-      <div class="tscroll"><table class="antable" id="hi-table" data-clip="16"></table></div>
-    </div>
-    <div class="chartcard">
-      <h3>Punti fatti contro vittorie</h3>
-      <p class="cn">Ogni punto è una stagione di un manager. Sopra la linea si vince più di quanto dicano i punti (calendario o fortuna), sotto il contrario.</p>
-      <div class="chartwrap" id="hi-scatter"></div>
-      <h3 style="margin-top:14px">Punti a gara, anno per anno</h3>
-      <p class="cn">La linea di ognuno nelle sette stagioni chiuse: dice chi è costante e chi va a ondate.</p>
-      <div class="chartwrap" id="hi-chart"></div>
-      <div class="legend2" id="hi-lg"></div>
-      <h3 style="margin-top:14px">Scontri diretti di sempre</h3>
-      <div style="overflow-x:auto"><table class="antable" id="hi-h2h"></table></div>
-    </div>
-  </div>
-  <div class="chartcard" style="margin-top:10px">
-    <h3>Tutti i punteggi settimanali</h3>
-    <p class="cn">Ogni pallino è una giornata di stagione regolare dal 2019: i grigi sono le stagioni passate, quelli colorati il 2026. La fascia va dal 25° al 75° percentile delle stagioni passate, la tacca è la mediana. Dice quanto è alto il pavimento di ognuno e quanto spesso fa una settimana enorme.</p>
-    <div class="chartwrap" id="hi-dist"></div>
-  </div>
+  <div class="chartcard"><h3>Formazioni a confronto</h3><p class="cn">Posto per posto, con il vantaggio di chi è messo meglio.</p><div class="chartwrap" id="mu-chart"></div><div style="overflow-x:auto;margin-top:10px"><table class="antable" id="mu-table"></table></div></div>
+  <div class="chartcard"><h3>Il resto del calendario</h3><div class="tscroll"><table class="antable" id="mu-sched"></table></div></div>
+  <div class="chartcard"><h3>Come può finire</h3><p class="cn">La distribuzione dello scarto finale: a destra dello zero vinci tu.</p><div class="chartwrap" id="mu-dist"></div></div>
 </div>
 </div>

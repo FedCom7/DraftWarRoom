@@ -12,6 +12,8 @@
 .wv .antable{color:var(--k-ink)}
 .wv .antable td{vertical-align:top;line-height:1.4}
 .wv .antable td:first-child{white-space:nowrap}
+.wv .antable td.wn{white-space:normal;min-width:190px}
+.wv .wy{font-size:12px;color:var(--k-muted);line-height:1.4;margin-top:2px}
 .wv .antable td b{color:var(--k-ink)}
 .wv .antable td.why{white-space:normal;font-size:12px;color:var(--k-muted);min-width:240px;max-width:520px}
 .wv .antable td.why b{color:var(--k-ink)}
@@ -695,13 +697,15 @@ function renderProtect(){
   const bye=mine().filter(p=>isKD(p)&&p.bye&&p.bye>=WEEK&&p.bye<WEEK+H).map(p=>`<li><b>${esc(p.name)}</b> (${p.pos}) ha il bye alla giornata ${p.bye}: ${PROT.get(p.id)?'non tagliarlo, prendi un sostituto da libero solo per quella settimana e poi rilascialo':'serve un sostituto per quella giornata'}.</li>`);
   const EW=((window.DWR_ENG&&window.DWR_ENG.waiver().rows)||[]).filter(x=>x.d&&x.dT>=0.005);
   const c={hold:['TIENI','live'],cut:['TAGLIABILE','offline'],elite:['DA NON PERDERE','live']};
-  el.innerHTML=(rows.length?`<table class="antable"><thead><tr><th>Giocatore</th><th>Verdetto</th><th>Il calcolo</th></tr></thead><tbody>`+
-    rows.map(({p,v})=>`<tr><td data-pid="${p.id}"><b>${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span></td>
-      <td><b style="color:var(--${c[v.kind][1]})">${c[v.kind][0]}</b></td><td class="why">${v.why}${(()=>{const x=v.kind==='cut'?null:EW.find(x=>x.d.id===p.id);return x?`. <b style="color:var(--k-y)">Eccezione per i playoff:</b> cambiarlo con ${esc(x.c.name)} alza il titolo di ${(x.dT*100).toFixed(1)} punti % (pagina Formazione)`:''})()}</td></tr>`).join('')+'</tbody></table>'
+  el.innerHTML=(rows.length?`<table class="antable"><thead><tr><th>Giocatore</th><th>Verdetto</th></tr></thead><tbody>`+
+    rows.map(({p,v})=>`<tr><td class="wn"><b data-pid="${p.id}">${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span><div class="wy">${v.why}${(()=>{const x=v.kind==='cut'?null:EW.find(x=>x.d.id===p.id);return x?`. <b style="color:var(--k-y)">Eccezione per i playoff:</b> cambiarlo con ${esc(x.c.name)} alza il titolo di ${(x.dT*100).toFixed(1)} punti % (pagina Formazione)`:''})()}</div></td>
+      <td><b style="color:var(--${c[v.kind][1]})">${c[v.kind][0]}</b></td></tr>`).join('')+'</tbody></table>'
     :'<p class="cn">Nessun tuo infortunato e nessun K/DST fra i migliori del ruolo.</p>')+(bye.length?`<ul class="wv-read">${bye.join('')}</ul>`:'');
 }
 
 /* K e difese: solo contro K e difese, con il bye dentro il conto */
+window.DWR_WLI=wl;window.DWR_BENCH=benchAudit;
+window.DWR_RADAR=n=>free().filter(p=>!isKD(p)&&!['IR','O','SUS'].includes(p.inj)).map(p=>({p,w:wl(p)})).filter(x=>x.w&&x.w.p!=null&&x.w.p>=(WL.alert||.12)).sort((a,b)=>b.w.p-a.w.p).slice(0,n);
 window.DWR_WVPROT=()=>{if(!$('#view-waiver').hidden)renderProtect()};
 function renderKD(){
   const el=$('#wx-kd');if(!el)return;
@@ -721,7 +725,7 @@ function renderKD(){
       <div class="kv"><span>tuo</span><b>${mp?esc(mp.name)+' · '+n1(evH(mp)):'—'}</b></div>
       <div class="kv"><span>${mp?next(mp):''}</span><b></b></div>
       <div class="kv"><span>miglior libero</span><b>${fb?esc(fb.name)+' · '+n1(evH(fb)):'—'}</b></div>
-      <div class="kv"><span>${fb?next(fb):''}</span><b></b></div><div class="verd">${txt}</div></div>`}).join('');
+      <div class="kv"><span>${fb?next(fb):''}</span><b></b></div><div class="verd">${txt}${fb&&window.DWR_WHYLINE?`<br>Perché ${esc(last(fb.name))}: ${window.DWR_WHYLINE(fb)}`:''}</div></div>`}).join('');
   el.innerHTML=`<div class="wx-kd">${out}</div>`;
 }
 
@@ -760,13 +764,12 @@ function renderBench(){
   /* titolari il cui ruolo sta calando: il caso di chi perde palloni perché rende poco */
   const fall=mine().filter(p=>{const w=wl(p);return w&&w.tags.includes('falling')&&!isKD(p)});
   el.innerHTML=(open>0?`<p class="cn">Hai <b>${open}</b> post${open===1?'o libero':'i liberi'} in rosa: una mossa non richiede tagli.</p>`:'')+
-    (list.length?`<table class="antable"><thead><tr><th>Panchina</th><th>Verdetto</th><th class="num">In panchina</th><th class="num">Utile (su 6)</th><th class="num">Forma</th><th>Perché</th></tr></thead><tbody>`+
-    list.map(r=>`<tr data-det="p:${r.p.id}" class="clk">${nameCell(r.p)}
-      <td><b style="color:var(--${col[r.v][1]})">${col[r.v][0]}</b></td><td class="num">${r.streak} g</td><td class="num">${r.useful}</td><td class="num">${n1(r.f3)}</td>
-      <td class="why">${r.why.join(' · ')}${r.v!=='keep'&&r.fb?` → <b>${esc(r.fb.name)}</b>`:''}</td></tr>`).join('')+'</tbody></table>':'<p class="cn">Nessun giocatore di panchina da giudicare.</p>')+
-    (fall.length?`<h4 style="margin:14px 0 6px">Titolari che stanno perdendo il ruolo</h4><table class="antable"><thead><tr><th>Giocatore</th><th class="num">Opportunità</th><th class="num">Snap</th><th class="num">Punti · attesi</th></tr></thead><tbody>`+
+    (list.length?`<table class="antable"><thead><tr><th>Panchina</th><th>Verdetto</th><th class="num">In panchina</th><th class="num">Utile (su 6)</th><th class="num">Forma</th></tr></thead><tbody>`+
+    list.map(r=>`<tr data-det="p:${r.p.id}" class="clk">${nameCell(r.p,r.why.join(' · ')+(r.v!=='keep'&&r.fb?`. Al suo posto <b data-pid="${r.fb.id}">${esc(r.fb.name)}</b>${window.DWR_WHYLINE?`: ${window.DWR_WHYLINE(r.fb,{n:2,short:1})}`:''}`:''))}
+      <td><b style="color:var(--${col[r.v][1]})">${col[r.v][0]}</b></td><td class="num">${r.streak} g</td><td class="num">${r.useful}</td><td class="num">${n1(r.f3)}</td></tr>`).join('')+'</tbody></table>':'<p class="cn">Nessun giocatore di panchina da giudicare.</p>');
+  const fe=$('#wx-fall');if(fe)fe.innerHTML=(fall.length?`<table class="antable"><thead><tr><th>Giocatore</th><th class="num">Opportunità</th><th class="num">Snap</th><th class="num">Punti · attesi</th></tr></thead><tbody>`+
       fall.map(p=>{const w=wl(p);return`<tr><td data-pid="${p.id}"><b>${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span></td><td class="num">${w.dOpp>=0?'+':''}${n1(w.dOpp)} a gara</td><td class="num">${w.dSnap>=0?'+':''}${n0(w.dSnap)}</td><td class="num">${n1(w.ppgL)} · ${n1(w.xfpL)}</td></tr>`}).join('')+
-      `</tbody></table><p class="cn" style="margin-top:6px">Quando un allenatore riduce i palloni per rendimento basso, i punti scendono per quello e non per sfortuna: non aspettare oltre due giornate senza un segnale di ritorno.</p>`:'');
+      `</tbody></table><p class="cn" style="margin-top:6px">Quando un allenatore riduce i palloni per rendimento basso, i punti scendono per quello e non per sfortuna: non aspettare oltre due giornate senza un segnale di ritorno.</p>`:'<p class="cn">Nessuno: i tuoi titolari tengono il loro spazio.</p>');
 }
 
 /* ---------- dettaglio di un giocatore: punti partita per partita, media e dev. std prima e dopo il breakout ---------- */
@@ -846,7 +849,7 @@ function hookDet(){
     OPEN.add(k);tr.insertAdjacentHTML('afterend',`<tr class="det"><td colspan="${tr.children.length}">${detailHTML(k)}</td></tr>`);tr.classList.add('open');
   },true);
 }
-const nameCell=p=>`<td><b>${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span> <a class="pidlink" data-pid="${p.id}" title="scheda completa">scheda</a></td>`;
+const nameCell=(p,why)=>`<td class="wn"><b>${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span> <a class="pidlink" data-pid="${p.id}" title="scheda completa">scheda</a>${why?`<div class="wy">${why}</div>`:''}</td>`;
 const spark=(ps,t0)=>{const v=ps.map(x=>x==null?0:x),W=84,Hh=22;if(v.length<2)return'';
   const X=i=>2+i/(v.length-1)*(W-4),Y=x=>Hh-2-x/Math.max(0.4,...v)*(Hh-4);
   const d=v.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1)).join('');
@@ -882,27 +885,14 @@ function renderRadar(){
   const pos=S.pos;
   let list=free().filter(p=>!isKD(p)&&!['IR','O','SUS'].includes(p.inj)&&(pos==='ALL'||p.pos===pos)).map(p=>({p,w:wl(p)})).filter(x=>x.w&&x.w.p!=null);
   const pm=Math.max(...list.map(x=>x.w.p),0.01);
-  list=list.sort((a,b)=>b.w.p-a.w.p).slice(0,16);
+  list=list.sort((a,b)=>b.w.p-a.w.p).slice(0,10);
   if(!list.length){el.innerHTML='<p class="cn">Nessun dato di utilizzo per questo reparto.</p>';return}
-  el.innerHTML=`<table class="antable"><thead><tr><th>Libero</th><th class="num">Breakout</th><th>Andamento</th><th>Tipo</th><th class="num">Opp/g</th><th class="num">Tgt%</th><th class="num">Snap</th><th class="num">Punti · attesi</th><th>Perché</th></tr></thead><tbody>`+
-  list.map(({p,w})=>{
-    const why=[],s=sigInfo(w);
-    if(w.vac>=6){const mates=POOL.filter(x=>x.nfl===p.nfl&&x.id!==p.id&&(x.pos===p.pos||(['WR','TE'].includes(p.pos)&&['WR','TE'].includes(x.pos)))&&(OUT.includes(x.inj)||x.inj==='D')).map(x=>esc(last(x.name)));
-      why.push(`liberati ${n1(w.vac)} palloni a gara dagli assenti${mates.length?' ('+mates.join(', ')+')':''}`)}
-    if(w.dOpp>=3)why.push(`opportunità ${n1(w.dOpp)} sopra le settimane prima`);
-    if(w.dSnap>=10)why.push(`snap +${n0(w.dSnap)} punti`);
-    if(w.dTsh>=5)why.push(`target share +${n1(w.dTsh)}`);
-    if(w.tags.includes('unlucky'))why.push(`${n1(-w.luck)} punti a gara sotto quanto dice l'utilizzo: rimbalzo atteso`);
-    if(w.tags.includes('lucky'))why.push(`${n1(w.luck)} punti a gara sopra l'utilizzo: la striscia può spegnersi`);
-    if(w.qb)why.push(`nuovo QB: ${esc(w.qb)}`);
-    if(w.team>=90)why.push(`attacco forte (${n0(w.team)} punti fantasy a gara dalla squadra)`);
-    const s3=sos3(p);if(s3!=null&&s3>=1.08)why.push('calendario morbido');
-    if(p.inj)why.push(`stato ${p.inj}`);
-    const tr=(TOP.trending||{})[p.id];if(tr&&tr.add>=20000)why.push(`+${Math.round(tr.add/1000)}k aggiunte in 24h`);
-    return`<tr data-det="p:${p.id}" class="clk">${nameCell(p)}
-      <td class="num"><b>${pc(w.p)}</b><div class="wx-meter"><i style="width:${(w.p/pm*100).toFixed(0)}%"></i></div></td><td>${spark(w.ps,s.t0)}${s.since?`<div style="font-size:10.5px;color:var(--k-muted)">da giornata ${s.since}</div>`:''}</td>
-      <td>${tagHtml(w.tags)}</td><td class="num">${n1(w.oppL)}</td><td class="num">${p.pos==='QB'?'—':n0(w.tshL)+'%'}</td><td class="num">${w.snapL==null?'—':n0(w.snapL)+'%'}</td>
-      <td class="num">${n1(w.ppgL)} · ${n1(w.xfpL)}</td><td class="why">${why.join(' · ')||'—'}</td></tr>`}).join('')+'</tbody></table>';
+  el.innerHTML=`<table class="antable"><thead><tr><th>Libero e perché</th><th class="num">Titolare</th><th class="num">Ultima</th><th>Andamento</th><th class="num">Palloni</th><th class="num">Snap</th><th class="num">Punti · attesi</th></tr></thead><tbody>`+
+  list.map(({p,w})=>{const s=sigInfo(w),nw=s.fresh||(s.d!=null&&s.d>=.05&&s.cur>=(WL.alert||.12));
+    return`<tr data-det="p:${p.id}" class="clk">${nameCell(p,(nw?'<span class="tag2 acc">nuovo segnale</span> ':'')+(window.DWR_WHYLINE?window.DWR_WHYLINE(p,{n:2}):''))}
+      <td class="num"><b>${pc(w.p)}</b><div class="wx-meter"><i style="width:${(w.p/pm*100).toFixed(0)}%"></i></div></td>
+      <td class="num" style="color:var(--${s.d>0?'live':s.d<0?'offline':'k-muted'})">${s.d==null?'—':(s.d>=0?'+':'')+n0(s.d*100)}</td><td>${spark(w.ps,s.t0)}</td>
+      <td class="num">${p.pos==='QB'?'—':n1(w.oppL)}</td><td class="num">${w.snapL==null?'—':n0(w.snapL)+'%'}</td><td class="num">${n1(w.ppgL)} · ${n1(w.xfpL)}</td></tr>`}).join('')+'</tbody></table>';
   restoreDet(el);
 }
 
@@ -973,6 +963,5 @@ $('#wv-showown').onchange=e=>{S.showOwn=e.target.checked;renderTable()};
 $('#wv-q').oninput=e=>{S.q=e.target.value;renderTable()};
 
 R.waiver=()=>renderAll(true);
-if((location.hash||'').slice(1)==='waiver')window.DWR_VIEW('waiver');
 })();
 </script>

@@ -87,7 +87,10 @@ function usageLine(p){
   if(p.act25&&p.proj<p.act25*0.85)o.push('<span class="dn">proj in calo</span>');
   return o.join(' · ');
 }
+/* ✓/✗ accanto al nome: gli stessi segni del piano e della sala */
+const flagBtns=id=>{const f=window.DWR_NOTE?window.DWR_NOTE(id).flag:'',ro=window.DWR_SERVER?'':'disabled';return`<span class="l7-fl"><button class="t${f==='target'?' on':''}" data-fl="target" data-id="${id}" ${ro} title="da prendere" aria-label="da prendere">✓</button><button class="a${f==='avoid'?' on':''}" data-fl="avoid" data-id="${id}" ${ro} title="da evitare" aria-label="da evitare">✗</button></span>`};
 function renderValue(){
+  if(window.DWR_LOADNOTES)window.DWR_LOADNOTES(renderValue);
   const positions=S.pos==='ALL'?ALLP:[S.pos];
   const dm=draftedSet();
   $('#vb-info').textContent=`${DV().list.length} giocatori · ${DV().label}`;
@@ -103,7 +106,7 @@ function renderValue(){
     let list=DV().byPos[pos].filter(p=>(!S.q||p.name.toLowerCase().includes(S.q))&&(!S.vbAvail||!dm.has(p.id)));
     list=list.slice(0,pos==='QB'||pos==='TE'?18:pos==='K'||pos==='DST'?10:26);
     const max=Math.max(...list.map(p=>p.proj),1);
-    let h=`<div class="tcol"><h3><span class="pos pos-${pos}">${pos}</span>${pos==='DST'?'D/ST':pos} <small>${list.length} mostrati · repl ${n0(DV().base[pos])} pt</small></h3>`;
+    let h=`<div class="tcol"><h3><span class="pos pos-${pos}">${pos}</span>${pos==='DST'?'D/ST':pos} <small>${list.length} mostrati · repl ${n0(DV().base[pos])} pt</small></h3><div class="tbody" tabindex="0">`;
     let cur=-1;
     list.forEach(p=>{
       if(p.tier!==cur){
@@ -113,14 +116,14 @@ function renderValue(){
       }
       const gone=dm.get(p.id);
       h+=`<div class="prow${gone?' gone':''}" data-id="${p.id}">
-        <span class="nm">${esc(p.name)}${window.DWR_MEMO?window.DWR_MEMO(p.id):''}<small>${p.nfl}${p.bye?' · bye '+p.bye:''}${p.inj?' · '+p.inj:''}${gone?' · '+esc(TBY.get(gone.teamId).abbr):''}</small></span>
+        <span class="nm">${esc(p.name)}${window.DWR_MEMO?window.DWR_MEMO(p.id):''}<small>${p.nfl}${p.bye?' · bye '+p.bye:''}${p.inj?' · '+p.inj:''}${gone?' · '+esc(TBY.get(gone.teamId).abbr):''}</small></span>${flagBtns(p.id)}
         <span class="vv">${n0(p.proj)}<small style="color:var(--k-muted)"> / ${sv(p.vorp)}</small></span>
         <span class="bar"><i style="width:${Math.max(3,p.proj/max*100)}%;background:${POSC[pos]}"></i></span>
         ${S.usage?`<span class="mt">${usageLine(p)}</span>`:''}</div>`;
     });
-    return h+'</div></div>';
+    return h+'</div></div></div>';
   }).join('');
-  $('#vb-cols').onclick=e=>{const r=e.target.closest('.prow');if(r&&window.openPlayer)window.openPlayer(+r.dataset.id)};
+  $('#vb-cols').onclick=e=>{const f=e.target.closest('[data-fl]');if(f){window.DWR_FLAG(+f.dataset.id,f.classList.contains('on')?'':f.dataset.fl);renderValue();return}const r=e.target.closest('.prow');if(r&&window.openPlayer)window.openPlayer(+r.dataset.id)};
 }
 
 /* ---------- grafici SVG ---------- */
@@ -134,44 +137,6 @@ function tip(wrap,html,x,y){
   t.style.left=Math.min(Math.max(4,x-t.offsetWidth/2),w-t.offsetWidth-4)+'px';
   t.style.top=Math.max(0,y-t.offsetHeight-12)+'px';
 }
-function curveChart(){
-  const W=580,H=300,L=40,R=18,T=12,B=28,maxR=24;
-  const lists={};MAIN.forEach(p=>lists[p]=dvPool(p,S.scAvail).slice(0,maxR));
-  const maxY=Math.max(...MAIN.flatMap(p=>lists[p].map(x=>x.proj)),1);
-  const x=r=>L+(r-1)/(maxR-1)*(W-L-R), y=v=>H-B-v/maxY*(H-B-T);
-  let g='';
-  for(let i=0;i<=4;i++){const v=maxY*i/4;g+=`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="#1E2833" stroke-width="1"/><text x="${L-6}" y="${y(v)+3.5}" fill="#7C8996" font-size="9" text-anchor="end">${Math.round(v)}</text>`}
-  [1,4,8,12,16,20,24].forEach(r=>{g+=`<text x="${x(r)}" y="${H-B+14}" fill="#7C8996" font-size="9" text-anchor="middle">${r}</text>`});
-  g+=`<text x="${(W-L)/2+L}" y="${H-2}" fill="#7C8996" font-size="9" text-anchor="middle">rank nella posizione</text>`;
-  const pts=[],ends=[];
-  MAIN.forEach(pos=>{
-    const l=lists[pos];if(!l.length)return;
-    const d=l.map((p,i)=>`${i?'L':'M'}${x(i+1).toFixed(1)} ${y(p.proj).toFixed(1)}`).join(' ');
-    g+=`<path d="${d}" fill="none" stroke="${POSC[pos]}" stroke-width="2" stroke-linejoin="round"${pos==='QB'?' stroke-dasharray="6 3"':''}/>`;
-    const last=l[Math.min(l.length,maxR)-1];
-    let ly=y(last.proj)+3;
-    while(ends.some(e=>Math.abs(e-ly)<11))ly+=11;
-    ends.push(ly);
-    g+=`<text x="${x(Math.min(l.length,maxR))+4}" y="${ly.toFixed(1)}" fill="${POSC[pos]}" font-size="10" font-weight="600">${pos}</text>`;
-    const rp=l.find(p=>p.posRank>=REPL[pos])||l[l.length-1];
-    if(rp&&rp.posRank<=maxR){
-      g+=`<circle cx="${x(rp.posRank)}" cy="${y(rp.proj)}" r="4.5" fill="#0A0E13" stroke="${POSC[pos]}" stroke-width="2"/>`;
-      g+=`<text x="${x(rp.posRank)}" y="${y(rp.proj)-9}" fill="#8593A2" font-size="8.5" text-anchor="middle">repl ${pos}</text>`}
-    l.forEach((p,i)=>pts.push({px:x(i+1),py:y(p.proj),p}));
-  });
-  const wrap=$('#ch-curve');wrap.innerHTML=svgEl(W,H,g);
-  $('#ch-curve-lg').innerHTML=MAIN.map(p=>`<span><i style="background:${POSC[p]}${p==='QB'?';background-image:repeating-linear-gradient(90deg,'+POSC[p]+' 0 5px,transparent 5px 8px)':''}"></i>${p}</span>`).join('')+'<span><i style="background:#0A0E13;border:2px solid #8593A2;width:9px;height:9px;border-radius:50%"></i>replacement level</span>';
-  const svg=wrap.querySelector('svg');
-  svg.addEventListener('pointermove',e=>{
-    const b=svg.getBoundingClientRect(),sx=(e.clientX-b.left)/b.width*W,sy=(e.clientY-b.top)/b.height*H;
-    let best=null,bd=1e9;
-    pts.forEach(q=>{const d=(q.px-sx)**2+(q.py-sy)**2;if(d<bd){bd=d;best=q}});
-    if(best&&bd<900){const p=best.p;
-      tip(wrap,`<b>${esc(p.name)}</b><span>${p.pos}${p.posRank} · ${p.nfl} · ADP ${p.adp||'—'}</span><span>${n0(p.proj)} pt proiettati · VORP ${sv(p.vorp)}</span>`,
-        best.px/W*b.width,best.py/H*b.height)}
-    else tip(wrap,null)});
-  svg.addEventListener('pointerleave',()=>tip(wrap,null));
-}
 function needW(pos,roster,round){
   const c=roster.filter(p=>p.pos===pos).length;
   if(pos==='K'||pos==='DST')return round>=14&&c===0?1.2:0.02;
@@ -182,68 +147,6 @@ function needW(pos,roster,round){
   return{QB:0.3,TE:0.35,RB:0.7,WR:0.7}[pos];
 }
 /* simulazione sequenziale: gli avversari pescano dalla cima del mercato, tu scegli e il giocatore esce dal pool */
-function planData(){
-  const dm=draftedSet();
-  let left=DV().list.filter(p=>!S.scAvail||!dm.has(p.id));
-  const roster=[],rows=[];let prev=0;
-  MY_PICKS.forEach((ov,idx)=>{
-    left=left.slice(Math.max(0,ov-prev-1));
-    const round=Math.ceil(ov/N);
-    const perPos={};MAIN.forEach(pos=>{const l=left.filter(p=>p.pos===pos);perPos[pos]=l.length?l.reduce((a,b)=>b.vorp>a.vorp?b:a):null});
-    const sc=p=>p.vorp*needW(p.pos,roster,round);
-    const best=left.reduce((a,b)=>!a||sc(b)>sc(a)?b:a,null);
-    const nx=MY_PICKS[idx+1];
-    rows.push({ov,round,label:pickLabel(ov),best,perPos,double:nx!=null&&nx-ov<=2,
-      names:left.filter(p=>p!==best).slice(0,3).map(p=>p.name),roster:roster.slice()});
-    if(best){roster.push(best);left=left.filter(p=>p!==best)}
-    prev=ov;
-  });
-  return rows;
-}
-function planChart(rows){
-  const W=580,H=300,L=40,R=14,T=16,B=34;
-  const maxY=Math.max(...rows.map(r=>r.best?r.best.vorp:0),10);
-  const bw=(W-L-R)/rows.length,y=v=>H-B-Math.max(0,v)/maxY*(H-B-T);
-  let g='';
-  for(let i=0;i<=4;i++){const v=maxY*i/4;g+=`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="#1E2833"/><text x="${L-6}" y="${y(v)+3.5}" fill="#7C8996" font-size="9" text-anchor="end">${Math.round(v)}</text>`}
-  rows.forEach((r,i)=>{
-    const v=r.best?r.best.vorp:0,px=L+i*bw+2,w=bw-4,py=y(v),h=H-B-py;
-    g+=`<rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,h).toFixed(1)}" rx="4" fill="${r.double?'#F2D82E':'#3CC7F5'}" opacity="${r.best?0.92:0.3}"/>`;
-    if(r.best&&(i<6||v>maxY*0.45))g+=`<text x="${(px+w/2).toFixed(1)}" y="${(py-5).toFixed(1)}" fill="${POSC[r.best.pos]}" font-size="9" font-weight="700" text-anchor="middle">${r.best.pos}</text>`;
-    g+=`<text x="${(px+w/2).toFixed(1)}" y="${H-B+13}" fill="#7C8996" font-size="8.5" text-anchor="middle">${r.label}</text>`;
-  });
-  g+=`<text x="${L}" y="${H-4}" fill="#7C8996" font-size="9">VORP del miglior giocatore atteso libero al tuo turno</text>`;
-  const wrap=$('#ch-plan');wrap.innerHTML=svgEl(W,H,g);
-  const svg=wrap.querySelector('svg');
-  svg.addEventListener('pointermove',e=>{
-    const b=svg.getBoundingClientRect(),sx=(e.clientX-b.left)/b.width*W;
-    const i=Math.floor((sx-L)/bw);const r=rows[i];
-    if(r&&r.best)tip(wrap,`<b>${r.label} · pick ${r.ov}</b><span>${esc(r.best.name)} ${r.best.pos} · VORP ${sv(r.best.vorp)}</span><span>attesi liberi: ${r.names.slice(0,3).map(esc).join(', ')}</span>`,(L+i*bw+bw/2)/W*b.width,y(r.best.vorp)/H*b.height);
-    else tip(wrap,null)});
-  svg.addEventListener('pointerleave',()=>tip(wrap,null));
-}
-function renderScarcity(){
-  const infos=ALLP.map(p=>posInfo(p,S.scAvail));
-  $('#sc-strip').innerHTML=infos.filter(i=>MAIN.includes(i.pos)).map(i=>`<div class="sc p-${i.pos}"><h4>${i.pos}</h4>
-    <div class="kv"><span>premio del migliore</span><b>+${n0(i.premium)} pt</b></div>
-    <div class="kv"><span>opzioni utili / slot</span><b>${i.above} / ${i.starters}</b></div>
-    <div class="kv"><span>prossimo drop</span><b>${i.cliffAt?`#${i.cliffAt} (−${n0(i.cliffVal)})`:'—'}</b></div>
-    <div class="verd">${verdictFor(i)}</div></div>`).join('');
-  curveChart();
-  const rows=planData();planChart(rows);
-  $('#sc-table').innerHTML=`<thead><tr><th>Pos</th><th class="num">Slot</th><th class="num">Sopra repl.</th><th class="num">Replacement</th><th>Migliore libero</th><th class="num">Premio</th><th>Drop</th><th>Lettura</th></tr></thead><tbody>`+
-    infos.map(i=>`<tr><td><span class="pos pos-${i.pos}">${i.pos}</span></td><td class="num">${i.starters}</td><td class="num">${i.above}</td><td class="num">${n0(i.base)}</td>
-      <td>${i.best?esc(i.best.name):'—'}</td><td class="num">+${n0(i.premium)}</td><td>${i.cliffAt?`dopo #${i.cliffAt} −${n0(i.cliffVal)}`:'—'}</td>
-      <td style="white-space:normal;max-width:34ch;color:var(--k-muted)">${verdictFor(i)}</td></tr>`).join('')+'</tbody>';
-  $('#sc-plan').innerHTML=`<thead><tr><th>Turno</th><th>Miglior atteso</th>${MAIN.map(p=>`<th class="num">${p}</th>`).join('')}<th>Indicazione</th></tr></thead><tbody>`+
-    rows.map(r=>{
-      const need=MAIN.filter(p=>r.roster.filter(x=>x.pos===p).length<{QB:1,RB:2,WR:2,TE:1}[p]);
-      const advice=!r.best?'—':`${r.double?'Doppio turno · ':''}${r.best.pos}${r.best.cliffGap>12?' prima del drop di tier':''}${need.length?` · mancano ancora ${need.join(', ')}`:' · titolari completi'}`;
-      return`<tr class="${r.double?'mine':''}"><td><b>${r.label}</b><small style="color:var(--k-muted)"> #${r.ov}</small></td>
-        <td${r.best?` data-pid="${r.best.id}"`:''}>${r.best?`<span class="pos pos-${r.best.pos}">${r.best.pos}</span> ${esc(r.best.name)}`:'—'}</td>
-        ${MAIN.map(p=>`<td class="num" style="color:${r.perPos[p]?POSC[p]:'#556'}">${r.perPos[p]?sv(r.perPos[p].vorp):'—'}</td>`).join('')}
-        <td style="color:var(--k-muted)">${advice}</td></tr>`}).join('')+'</tbody>';
-}
 
 /* ---------- PROFILI ---------- */
 function openProfile(id){S.sel=id;S.pfPos='ALL';S.pfQ='';$('#pf-q').value='';window.DWR_SETVIEW('profiles');renderProfiles();
@@ -381,19 +284,15 @@ reChips();
 $('#vb-q').oninput=e=>{S.q=e.target.value.trim().toLowerCase();renderValue()};
 $('#vb-avail').onchange=e=>{S.vbAvail=e.target.checked;renderValue()};
 $('#vb-usage').onchange=e=>{S.usage=e.target.checked;renderValue()};
-$('#sc-avail').onchange=e=>{S.scAvail=e.target.checked;renderScarcity()};
 $('#pf-q').oninput=e=>{S.pfQ=e.target.value.trim().toLowerCase();renderProfiles()};
 $('#dp-sort').onchange=e=>{S.dpSort=e.target.value;renderDepth()};
 $('#dp-avail').onchange=e=>{S.dpAvail=e.target.checked;renderDepth()};
 
-const R={value:renderValue,scarcity:renderScarcity,profiles:renderProfiles,depth:renderDepth};
+const R={value:renderValue,profiles:renderProfiles,depth:renderDepth};
 /* ponte per le pagine di analisi aggiuntive */
 window.DWR2={byPos,market,POSC,MAIN,ALLP,S,draftedSet,chips,tip,svgEl,n0,n1,sv,needW,MY_PICKS,R,posInfo,openProfile};
-let active=null;
-window.DWR_VIEW=v=>{active=R[v]?v:null;if(active)R[active]()};
-window.DWR_REFRESH=()=>{if(active&&(S.vbAvail||S.scAvail||S.dpAvail||active==='profiles'))R[active]()};
-renderValue();                                   // la value board è pronta anche prima di aprirla
-const cur=(location.hash||'#plan').slice(1);     // p10 ha già impostato la vista prima che questo script esistesse
-if(R[cur])window.DWR_VIEW(cur);
+const open=k=>{const e=document.getElementById('view-'+k);return e&&!e.hidden};
+window.DWR_VIEW=v=>{if(R[v])R[v]()};
+window.DWR_REFRESH=()=>{if(S.vbAvail&&open('value'))R.value();if(S.dpAvail&&open('depth'))R.depth()};
 })();
 </script>
