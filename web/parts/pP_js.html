@@ -199,7 +199,7 @@ function renderWeek(){
     L.slots.map((p,k)=>{if(!p)return`<tr><td>${SLOTLAB[k]} <span style="color:var(--offline)">vuoto</span></td><td></td><td></td><td></td></tr>`;const d=dist(p,w);
       return`<tr><td>${nameCell(p,w,d)}</td><td class="num">${n1(d.mu)}</td><td class="num">${n1(d.sd)}</td><td class="num">${n1(d.ceil)}</td></tr>`}).join('')+
     `<tr class="tot"><td>Totale atteso</td><td class="num">${n1(L.mu)}</td><td class="num">${n1(L.sd)}</td><td></td></tr></tbody>`;
-  renderRoster(r);
+  renderRoster(r);minis(r);
 }
 const rowOf=(p,d,w,o)=>Object.assign({lab:p.name,pos:p.pos,pid:p.id,sub:`${p.nfl} ${oppTxt(p,w)}${injNow(p)?' · '+injNow(p):''}`,val:n1(d.mu),
   tip:`${p.name}|media ${n1(d.mu)}, oscillazione ${n1(d.sd)}|giornata brutta ${n1(d.floor)}, buona ${n1(d.ceil)}${d.a<1?'|gioca al '+pct(d.a):''}`},o||{});
@@ -258,6 +258,35 @@ function renderRoster(r){
         <td class="num"><b>${n1(d.mu)}</b></td><td class="num">${n1(d.sd)}</td><td class="num">${n1(d.floor)}</td><td class="num">${n1(d.ceil)}</td><td class="num">${d.lock?'—':pct(d.a)}</td>
         <td class="num">${s.g}</td><td class="num">${s.g?n1(s.min):'—'}</td><td class="num">${s.g?n1(s.med):'—'}</td><td class="num">${s.g?n1(s.max):'—'}</td><td>${s.g?spk(s):''}</td>
         <td class="num">${x.dv==null?'<span class="dp z">—</span>':dpp(x.dv)}</td></tr>`}).join('')+'</tbody>';
+}
+
+/* tre letture della giornata scelta: chi cambiare, le curve, lo scarto finale */
+function minis(r){
+  const w=r.w,b=r.best,main=r.opps.slice().sort((a,z)=>z.wt-a.wt)[0];
+  const R1=ROSR.filter(x=>x.dv!=null),be=R1.filter(x=>!x.st).sort((a,z)=>z.dv-a.dv),st=R1.filter(x=>x.st).sort((a,z)=>a.dv-z.dv),L=st.slice(0,5).concat(be.slice(0,6)),n=x=>esc(window.DWR_LAST(x.p.name));
+  G.fig('#fp-sw',{key:'fp-sw',q:be[0]?(be[0].dv>-.005?`<b>${n(be[0])}</b> può entrare senza costarti quasi nulla`:`Il panchinaro più vicino è <b>${n(be[0])}</b>: ${G.pp(be[0].dv)}`):'Nessun panchinaro può entrare',
+    a:`Giornata ${w}, punti di vittoria: quanto perdi se esce un titolare (blu) o se entra un panchinaro (grigio). Sotto il nome: attesi, giornata brutta e buona.`,legend:[[G.ME,'titolare che esce','bx'],[G.GREY,'panchinaro che entra','bx']],
+    draw:W=>L.length?G.rows(W,{items:L.map(x=>({lab:x.p.name,sub:`${n1(x.d.mu)} · ${Math.round(x.d.floor)}–${Math.round(x.d.ceil)}`,pos:x.p.pos,pid:x.p.id,bar:[x.dv*100,x.st?G.ME:G.GREY],val:G.pp(x.dv),tip:`${x.p.name}|${x.st?'se esce':'se entra'} ${G.pp(x.dv)} punti di vittoria`}))}):'',
+    table:()=>$('#fp-ros').innerHTML,clip:18});
+  /* la giornata in corso ha già la sua curva in alto: qui va quella dopo, se c'è */
+  const nx=w===W0()?RES.W.find(k=>k>w&&RES.weeks[k]):null;curve(nx?RES.weeks[nx]:r,nx||w);
+  mar(r);
+}
+function curve(r,w){
+  const b=r.best,main=r.opps.slice().sort((a,z)=>z.wt-a.wt)[0];
+  G.fig('#fp-cv',{key:'fp-cv',q:r.opps.length>1?`Giornata ${w}: ${r.opps.map((o,k)=>`<b>${pct(Phi(b.z[k]))}</b> contro ${abT(o.t)}`).join(', ')}`:`Giornata ${w}: vinci <b>${pct(b.P)}</b> contro ${nmT(main.t)}`,
+    a:`I totali possibili in ${PHASE(w)}`+(r.opps.length>1?', contro ogni avversario che puoi trovare.':'.'),legend:[[colT(MY),TBY.get(MY).name],...r.opps.map(o=>[colT(o.t),TBY.get(o.t).name+(r.opps.length>1?` (${pct(o.wt)} di trovarlo)`:'')])],
+    draw:W=>G.curves(W,{h:220,xl:'punti',cs:[{lab:TBY.get(MY).name,short:'tu',mu:b.mu,sd:b.sd,c:colT(MY)},...r.opps.map(o=>({lab:TBY.get(o.t).name,short:TBY.get(o.t).abbr,mu:o.mu,sd:o.sd,c:colT(o.t),ghost:o!==main}))]}),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Arriva</th><th class="num">Media</th><th class="num">Oscillazione</th><th class="num">Brutta</th><th class="num">Buona</th><th class="num">La batti</th></tr></thead><tbody>${[{t:MY,mu:b.mu,sd:b.sd},...r.opps].map((o,k)=>`<tr class="${k?'':'mine'}"><td>${nmT(o.t)}</td><td class="num">${k?pct(o.wt):''}</td><td class="num">${n1(o.mu)}</td><td class="num">${n1(o.sd)}</td><td class="num">${n1(o.mu-1.2816*o.sd)}</td><td class="num">${n1(o.mu+1.2816*o.sd)}</td><td class="num">${k?pct(Phi(b.z[k-1])):''}</td></tr>`).join('')}</tbody>`});
+}
+function mar(r){
+  const b=r.best;
+  /* scarto finale: ricavato dalla stessa probabilità di vittoria del motore */
+  const cut=[[-1e9,-20,'perdi di oltre 20'],[-20,0,'perdi di meno di 20'],[0,20,'vinci di meno di 20'],[20,1e9,'vinci di oltre 20']],cdf=x=>r.opps.reduce((s,o,k)=>{const m=b.mu-o.mu,z=b.z[k],sd=Math.abs(z)>.05&&m/z>0?m/z:Math.sqrt(b.sd**2+o.sd**2);return s+o.wt*Phi((x-m)/sd)},0),tw=r.opps.reduce((s,o)=>s+o.wt,0)||1;
+  const B=cut.map(([a,z,l])=>({l,v:((z>1e8?tw:cdf(z))-(a<-1e8?0:cdf(a)))/tw,up:a>=0})),mm=b.mu-r.opps.reduce((s,o)=>s+o.wt*o.mu,0)/tw,big=B.slice().sort((a,z)=>z.v-a.v)[0];
+  G.fig('#fp-mar',{key:'fp-mar',q:`Esito più probabile: <b>${big.l}</b>`,a:`Giornata ${r.w}: scarto atteso ${mm>=0?'+':'−'}${n1(Math.abs(mm))} punti. Quante volte su 100 finisce in ogni fascia.`,
+    draw:W=>G.cols(W,{h:220,min:0,sub:1,fmt:v=>v+'%',items:B.map(x=>({lab:x.l.split(' ')[0],sub:x.l.split(' ').slice(1).join(' '),k:1,v:x.v*100,c:x.up?G.ME:G.DN,val:Math.round(x.v*100)+'%'}))}),
+    table:()=>`<thead><tr><th>Come finisce</th><th class="num">Probabilità</th></tr></thead><tbody>${B.map(x=>`<tr><td>${x.l}</td><td class="num">${Math.round(x.v*100)}%</td></tr>`).join('')}</tbody>`});
 }
 
 /* ---------- waiver per il titolo: calcolati dal motore (pO_engine), qui solo la vista ---------- */

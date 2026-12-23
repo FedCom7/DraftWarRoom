@@ -17,7 +17,7 @@ const OUT=['O','IR','SUS'];
 const sect=(id,html)=>{const e=$(id);e.className='chartcard';e.innerHTML=html};
 const moves=()=>{const WS=E.waiver(),BK=window.DWR_BLOCK?window.DWR_BLOCK.state():null,RES=E.res(),m=new Map();
   ((WS&&WS.rows)||[]).forEach(r=>m.set(r.c.id,{c:r.c,d:r.d,own:r.d?r.dT:0,dw:r.dw||{},r,deny:0,t:null}));
-  ((BK&&BK.rows)||[]).forEach(r=>{const x=m.get(r.c.id)||{c:r.c,d:null,own:0,dw:{},deny:0};x.deny=-r.dT;x.t=r.t;x.dMu=r.dMu;m.set(r.c.id,x)});
+  ((BK&&BK.rows)||[]).forEach(r=>{const x=m.get(r.c.id)||{c:r.c,d:null,own:0,dw:{},deny:0};x.deny=-r.dT;x.t=r.t;x.dMu=r.dMu;x.b=r;m.set(r.c.id,x)});
   const L=[...m.values()];L.forEach(x=>{x.own=Math.max(0,x.own);x.val=x.own+x.deny});
   return{L:L.sort((a,b)=>b.own-a.own||b.deny-a.deny),busy:!RES||!WS||WS.busy||!WS.rows||(BK&&(BK.busy||!BK.rows)),n:(WS&&WS.rows||[]).length}};
 const runBK=()=>{if(window.DWR_BLOCK)window.DWR_BLOCK.run()};
@@ -29,7 +29,7 @@ function renderWeek(){
   $('#wk-title').textContent=`Giornata ${W}`;
   if(!X){$('#wk-sub').innerHTML='Nessuna partita tua in questa giornata.';
     $('#wk-hero').innerHTML=tile('Stagione',W>E.LASTW?'finita':'in pausa','<a href="#album" data-view="album">Vai ai Fuoriclasse →</a>','t');
-    ['#wk-curve','#wk-lev','#wk-line','#wk-slots','#wk-health','#un-dots'].forEach(k=>{const e=$(k);e.className='';e.innerHTML=''});return}
+    ['#wk-curve','#wk-lev','#wk-line','#wk-slots','#wk-health','#un-dots','#wk-road'].forEach(k=>{const e=$(k);e.className='';e.innerHTML=''});return}
   const main=X.opps.slice().sort((a,b)=>b.wt-a.wt)[0],opp=main.t,po=RES.inSemi&&E.POW.includes(W),now=X.espn||X.best;
   const tNow=RES.inSemi?(po?E.titleWith({[W]:now.P}):RES.title):null;
   const mv=moves(),J=po?'punti di titolo':'punti di vittoria';
@@ -63,7 +63,21 @@ function renderWeek(){
       tip:`${l.lab}|a te ${pp(l.own)}${l.deny>.0005?`|se invece lo prende ${nmT(l.x.t)} perdi ${pp(l.deny).slice(1)}`:''}|tocca per provarla`}))}):'<p class="fg-f">Ricontrolla dopo i bollettini degli infortuni.</p>',
     table:()=>`<thead><tr><th>Mossa</th><th>Come</th><th class="num">A te</th><th class="num">Tolto a lui</th></tr></thead><tbody>${lev.map(l=>`<tr><td>${esc(l.lab)}</td><td>${esc(l.sub)}</td><td class="num">${pp(l.own)}</td><td class="num">${pp(l.deny)}</td></tr>`).join('')}</tbody>`,
     foot:(()=>{const x=cur?cur.x:(lev.find(l=>l.x)||{}).x,w=x&&window.DWR_WHYLINE?`<b>Perché ${esc(last(x.c.name))}</b>: ${window.DWR_WHYLINE(x.c,{d:x.d,own:x.own,deny:x.deny,t:x.t,dMu:x.dMu})} `:'';return w+(cur?'<button data-act="lev:">Torna ad adesso</button>':'<a href="#waiver" data-view="market">Tutte le mosse →</a>')})()});
-  timeline(X,opp,W);slotsFig(X,main,W);health(W);unitDots();
+  timeline(X,opp,W);slotsFig(X,main,W);health(W);unitDots();road(RES,opp);
+}
+/* le partite che restano: la tua probabilità contro ogni avversario possibile, e l'altra semifinale */
+function road(RES,opp){
+  const Phi=D.Phi,IT=[],T=[],ol=M.outlook(MY),cap=s=>s[0].toUpperCase()+s.slice(1);
+  ol.forEach(r=>{const x=RES.weeks[r.w];if(x)x.opps.forEach((o,k)=>IT.push({w:r.w,t:o.t,wt:o.wt,P:Phi(x.best.z[k]),a:x.best.mu,b:o.mu,m:x.opps.length>1}));else if(r.opp)IT.push({w:r.w,t:r.opp,wt:1,P:r.prob,a:r.tot,b:r.ot})});
+  const w1=E.POW[0],os=RES.inSemi&&E.W0()<=w1&&RES.B?RES.B.semis.find(s=>!s.includes(MY)):null,oP=os?E.h2h(os[0],os[1],w1):null,oa=os?E.teamLine(os[0],w1).mu:0,ob=os?E.teamLine(os[1],w1).mu:0;
+  const od=E.odds()||{},R0=TOP.review||{},sim=(((R0.outlook||{}).sim||{})[MY])||{},st=sim.titleSeason!=null?sim.titleSeason:sim.title;
+  const met=((TOP.lg||{}).games||[]).filter(g=>g.w<E.W0()&&(g.hp||g.ap)&&((g.h===MY&&g.a===opp)||(g.a===MY&&g.h===opp))).map(g=>`g${g.w} ${g.h===MY?f1(g.hp)+'–'+f1(g.ap):f1(g.ap)+'–'+f1(g.hp)}`);
+  const hard=IT.slice().sort((a,b)=>a.P-b.P)[0];
+  G.fig('#wk-road',{key:'wk-road',q:!IT.length?'Nessuna partita in calendario':RES.inSemi?`Titolo al <b>${pc(RES.title)}</b>: il più duro è ${esc(nmT(hard.t))}`:`La partita più dura è contro <b>${esc(nmT(hard.t))}</b>`,
+    a:'Quante volte su 100 batti ogni avversario che puoi ancora trovare'+(os?', e come può finire l\'altra semifinale.':'.'),
+    draw:w=>IT.length?G.rows(w,{min:0,max:100,rw:44,lw:Math.min(190,w*.5),refs:[[50,'']],fmt:v=>v+'%',items:IT.map(x=>({lab:nmT(x.t),sub:`${cap(E.PHASE(x.w))}, g${x.w}${x.m?` · ci arriva ${pc(x.wt)}`:''}`,bar:[x.P*100,colT(MY)],val:pc(x.P),tip:`${nmT(x.t)}, giornata ${x.w}|attesi ${f1(x.a)} – ${f1(x.b)}`})).concat(os?[{lab:`${abT(os[0])} batte ${abT(os[1])}`,sub:`altra semifinale · ${f1(oa)} – ${f1(ob)}`,bar:[oP*100,colT(os[0])],val:pc(oP)}]:[])}):'',
+    table:()=>`<thead><tr><th>Giornata</th><th>Contro</th><th class="num">Tu</th><th class="num">Lui</th><th class="num">Vittoria</th></tr></thead><tbody>${IT.map(x=>`<tr><td>${x.w} ${E.PHASE(x.w)}</td><td>${esc(nmT(x.t))}${x.m?` (${pc(x.wt)})`:''}</td><td class="num">${f1(x.a)}</td><td class="num">${f1(x.b)}</td><td class="num">${pc(x.P)}</td></tr>`).join('')}${os?`<tr><td>${w1} altra semifinale</td><td>${esc(nmT(os[0]))} contro ${esc(nmT(os[1]))}</td><td class="num">${f1(oa)}</td><td class="num">${f1(ob)}</td><td class="num">${pc(oP)}</td></tr>`:''}</tbody>`,
+    foot:[RES.inSemi?`Titolo: ${E.TEAMS().map(t=>`${esc(abT(t))} ${pc((od[t]||{}).title)}`).join(', ')}${st!=null?` (la simulazione coi soli punti attesi ti dà ${pc(st)})`:''}.`:'',met.length?`Con ${esc(nmT(opp))} quest'anno: ${met.join(', ')}.`:''].filter(Boolean).join(' ')});
 }
 function chgTxt(X){const inn=X.best.idx.filter(i=>!X.espn.idx.includes(i)).map(i=>last(X.ctx.it[i].p.name)),out=X.espn.idx.filter(i=>!X.best.idx.includes(i)).map(i=>last(X.ctx.it[i].p.name));return inn.length?`dentro ${inn.join(', ')} · fuori ${out.join(', ')||'—'}`:'stessi nomi'}
 const elig=(k)=>SL[k]==='RB/WR'?['RB','WR']:[SL[k]==='D/ST'?'DST':SL[k]];
@@ -134,7 +148,7 @@ function renderMarket(){
     a:'Punti di titolo guadagnati, già al netto di chi tagli. Il rosso conta solo se il rivale lo prenderebbe davvero. Sotto mezzo punto è quasi un pareggio.',
     legend:S.some(x=>x.deny>.0005)?[[ME,'alla tua rosa','bx'],[DN,"in più, se lo prenderebbe l'avversario",'bx']]:null,
     draw:w=>S.length?G.rows(w,{lw:Math.min(210,w*.44),items:S.map(x=>({lab:x.c.name,sub:`${x.c.pos} ${x.c.nfl||''}${x.own>0&&x.d?' · taglia '+last(x.d.name):' · solo per negarlo'}`,pos:x.c.pos,act:'mk:'+x.c.id,on:MSEL===x.c.id,seg:[...(x.own>.0005?[[0,x.own*100,ME]]:[]),...(x.deny>.0005?[[x.own*100,x.val*100,DN]]:[])],val:x.own>.0005?pp(x.own):'',tip:`${x.c.name}|a te ${pp(x.own)}${x.deny>.0005?`|se lo prende ${nmT(x.t)} perdi ${pp(x.deny).slice(1)}`:''}|${UW.map(k=>`giornata ${k}: ${f1(E.dist(x.c,k).mu)} attesi`).join('|')}`}))}):'',
-    table:()=>`<thead><tr><th>Libero</th><th>Taglia</th>${UW.map(k=>`<th class="num">Attesi g${k}</th>`).join('')}<th class="num">A te</th><th class="num">Se lo prende lui</th></tr></thead><tbody>${L.slice(0,30).map(x=>`<tr><td><span class="pos pos-${x.c.pos}">${x.c.pos}</span> <span data-pid="${x.c.id}">${esc(x.c.name)}</span></td><td>${x.own>0&&x.d?esc(x.d.name):'—'}</td>${UW.map(k=>`<td class="num">${f1(E.dist(x.c,k).mu)}</td>`).join('')}<td class="num"><b>${pp(x.own)}</b></td><td class="num">${x.deny>.0005?pp(-x.deny):'—'}</td></tr>`).join('')}</tbody>`});
+    table:()=>`<thead><tr><th>Libero</th><th>Taglia</th>${UW.map(k=>`<th class="num">Attesi g${k}</th>`).join('')}<th class="num" title="punti a partita già giocati, in stagione">Giocati, lui</th><th class="num">Giocati, chi tagli</th><th class="num">A te</th><th class="num">Se lo prende lui</th></tr></thead><tbody>${L.slice(0,30).map(x=>`<tr><td><span class="pos pos-${x.c.pos}">${x.c.pos}</span> <span data-pid="${x.c.id}">${esc(x.c.name)}</span></td><td>${x.own>0&&x.d?esc(x.d.name):'—'}</td>${UW.map(k=>`<td class="num">${f1(E.dist(x.c,k).mu)}</td>`).join('')}<td class="num">${f1(E.stats(x.c).m)}</td><td class="num">${x.own>0&&x.d?f1(E.stats(x.d).m):'—'}</td><td class="num"><b>${pp(x.own)}</b></td><td class="num">${x.deny>.0005?pp(-x.deny):'—'}</td></tr>`).join('')}</tbody>`});
   /* rischio e rendimento: media contro giornata buona, liberi contro i tuoi */
   const k=UW[0],fr=mv.L.filter(x=>x.c.pos!=='K'&&E.dist(x.c,k).mu>.5).slice(0,26).map(x=>({p:x.c,v:x.own,fr:1})),mine=E.roster(MY).filter(p=>p.pos!=='K'&&E.dist(p,k).mu>0).map(p=>({p,v:0}));
   const pts=[...fr,...mine].map(x=>{const d=E.dist(x.p,k);return{x:d.mu,y:d.ceil,c:x.fr?Y:ME,lab:last(x.p.name),pid:x.p.id,pr:x.fr?(x.v>.002?2:0):1,r:x.fr&&x.v>.002?7:5,tip:`${x.p.name} · ${x.p.pos}|media ${f1(d.mu)}, giornata buona ${f1(d.ceil)}|${x.fr?'libero':'tuo'}`}});
@@ -156,6 +170,7 @@ function renderMarket(){
   const LR=E.LROW(),mineA=E.roster(MY).filter(p=>{const r=LR.get(p.id);return!(r&&r.slot==='IR')}),b0=E.whatIf();
   const cost=mineA.map(p=>({p,c:b0.title-E.whatIf([],[p]).title,m:avg(UW.map(w=>E.dist(p,w).mu))})).sort((a,b)=>a.c-b.c||a.m-b.m);
   const fr0=cost.filter(x=>x.c<.0005);
+  if(!mv.busy){const pt=planTxt(plan(mv.L,cost,b0)),e=$('#mk-rank');if(pt&&e)e.insertAdjacentHTML('beforeend',`<p class="fg-f">${pt}</p>`)}
   G.fig('#mk-drop',{key:'mk-drop',q:fr0.length?`Puoi tagliare gratis: <b>${fr0.slice(0,3).map(x=>esc(last(x.p.name))).join(', ')}</b>`:'Ogni taglio costa qualcosa',a:'Punti di titolo che perdi se tagli un giocatore. Chi è nel posto infortunati non compare: tagliarlo non libera un posto.',
     draw:w=>G.rows(w,{items:cost.slice(0,9).map(x=>({lab:x.p.name,pos:x.p.pos,pid:x.p.id,bar:[Math.max(0,x.c*100),x.c<.0005?GREY:DN],val:x.c<.0005?'0':pp(-x.c),tip:`${x.p.name}|costo ${pp(-x.c)} di titolo, senza prendere un sostituto|media ${f1(x.m)} nelle giornate che restano`}))}),
     table:()=>`<thead><tr><th>Giocatore</th><th class="num">Costo titolo</th><th class="num">Attesi</th></tr></thead><tbody>${cost.map(x=>`<tr><td><span class="pos pos-${x.p.pos}">${x.p.pos}</span> <span data-pid="${x.p.id}">${esc(x.p.name)}</span></td><td class="num">${x.c<.0005?'0':pp(-x.c)}</td><td class="num">${f1(x.m)}</td></tr>`).join('')}</tbody>`,
@@ -196,14 +211,31 @@ function whyCards(L,mv,UW){
   const cost=d=>d?b0.title-E.whatIf([],[d]).title:null;
   L.filter(x=>x.own>.0005).slice(0,4).forEach((x,i)=>{used.add(x.c.id);o.push({...x,k:'own',cost:cost(x.d),lab:i?'Alza il titolo':'La mossa migliore',val:pp(x.own)+' punti di titolo'})});
   L.filter(x=>!used.has(x.c.id)&&x.deny>.002).sort((a,b)=>b.deny-a.deny).slice(0,o.length>3?1:2).forEach(x=>{used.add(x.c.id);o.push({...x,k:'deny',d:null,lab:`Per non lasciarlo a ${esc(nmT(x.t))}`,val:pp(-x.deny)+' se lo prende',how:'Non migliora la tua formazione: prendilo solo se hai un posto da liberare gratis.'})});
-  (window.DWR_RADAR?window.DWR_RADAR(8):[]).filter(x=>!used.has(x.p.id)).slice(0,Math.max(0,6-o.length)).forEach(x=>o.push({c:x.p,d:null,k:'radar',radar:1,lab:'Scommessa sul ruolo',val:Math.round(x.w.p*100)+'% di diventare titolare',how:'Non cambia la formazione di adesso: ha senso al posto di chi puoi tagliare gratis.'}));
+  (window.DWR_RADAR?window.DWR_RADAR(8):[]).filter(x=>!used.has(x.p.id)).slice(0,Math.max(0,6-o.length)).forEach(x=>o.push({c:x.p,d:null,k:'radar',radar:1,lab:'Scommessa sul ruolo',val:x.w.rate!=null?`${Math.round(x.w.rate)} su 100 ci riescono`:'segnale forte',how:'Non cambia la formazione di adesso: ha senso al posto di chi puoi tagliare gratis.'}));
   el.innerHTML=o.length?window.DWR_WHYCARDS(o):'<div class="why1"><h4>Resta così</h4><ul><li>Nessun libero alza il titolo, nessuno serve a un rivale e il radar non segnala ruoli in crescita.</li></ul></div>';
 }
+/* come funzionano i waiver della lega e chi passa prima */
+function rules(){
+  const R0=TOP.rules||{},ST=TOP.standings||{},d={MONDAY:'lun',TUESDAY:'mar',WEDNESDAY:'mer',THURSDAY:'gio',FRIDAY:'ven',SATURDAY:'sab',SUNDAY:'dom'},o=E.TEAMS().filter(t=>(ST[t]||{}).waiver).sort((a,b)=>ST[a].waiver-ST[b].waiver);
+  return`Ordine waiver: ${o.map(t=>`${ST[t].waiver}° ${esc(abT(t))}`).join(', ')}${R0.waiverType==='WAIVERS_TRADITIONAL'?'; chi prende scende in fondo':''}. ${(R0.waiverDays||[]).length?`Si elaborano ${R0.waiverDays.map(x=>d[x]||x).join(', ')}${R0.waiverHour!=null?` alle ${R0.waiverHour}:00, ora ESPN`:''}. `:''}${R0.waiverHours?`Chi viene tagliato resta in waiver ${R0.waiverHours} ore; `:''}uno svincolato va a chi arriva prima.`;
+}
+/* il piano: fatta la prima mossa, si riprova il resto nella rosa già cambiata */
+let PLK='',PLV=[];
+function plan(L,cost,b0){
+  const k=[TOP.generatedAt,b0.title.toFixed(4),L.slice(0,7).map(x=>x.c.id+':'+x.own.toFixed(4)).join()].join('|');if(k===PLK)return PLV;
+  const C0=L.filter(x=>x.own>.0005&&x.d).slice(0,7),add=[],drop=[],o=[];let T=b0.title;PLK=k;PLV=o;if(!C0.length)return o;
+  const dr=[...new Set([...cost.slice(0,3).map(x=>x.p),...C0.map(x=>x.d)])].slice(0,5);
+  for(let i=0;i<3;i++){let bst=null;
+    C0.forEach(x=>{if(add.includes(x.c))return;dr.forEach(d=>{if(drop.includes(d))return;const t=E.whatIf(add.concat([x.c]),drop.concat([d])).title;if(!bst||t>bst.t+1e-6)bst={c:x.c,d,t}})});
+    if(!bst||bst.t-T<.002)break;o.push({c:bst.c,d:bst.d,g:bst.t-T});add.push(bst.c);drop.push(bst.d);T=bst.t}
+  return o;
+}
+const planTxt=o=>!o.length?'':o.length===1?'Fatta questa, nessun\'altra mossa aggiunge almeno 0,2 punti di titolo.':'<b>Il piano</b>: '+o.map((x,i)=>`${i+1}) ${esc(last(x.c.name))} per ${esc(last(x.d.name))} ${pp(x.g)}`).join(', ')+'. Ogni mossa conta quelle prima.';
 function denyFig(L){
   const x=L.filter(z=>z.deny>.0005).sort((a,b)=>b.deny-a.deny).slice(0,8);
   G.fig('#mk-deny',{key:'mk-deny',q:x.length?`Quello che serve di più a un rivale: <b>${esc(x[0].c.name)}</b>`:'Nessun libero serve davvero a un rivale',a:'Punti di titolo che perdi se quel libero finisce al rivale che puoi incontrare.',legend:x.length?[...new Set(x.map(z=>z.t))].map(t=>[colT(t),nmT(t),'bx']):null,
-    draw:w=>x.length?G.rows(w,{items:x.map(z=>({lab:z.c.name,sub:`a ${nmT(z.t)}${z.dMu?`, ${sg(z.dMu)} punti`:''}`,pos:z.c.pos,pid:z.c.id,bar:[z.deny*100,colT(z.t)],val:pp(-z.deny),tip:`${z.c.name}|a ${nmT(z.t)} dà ${z.dMu?f1(z.dMu):'—'} punti attesi|a te costa ${pp(z.deny).slice(1)} di titolo`}))}):'',
-    table:()=>`<thead><tr><th>Libero</th><th>A chi serve</th><th class="num">Punti in più a lui</th><th class="num">Costa a te</th></tr></thead><tbody>${x.map(z=>`<tr><td><span data-pid="${z.c.id}">${esc(z.c.name)}</span></td><td>${esc(nmT(z.t))}</td><td class="num">${z.dMu?f1(z.dMu):'—'}</td><td class="num">${pp(-z.deny)}</td></tr>`).join('')}</tbody>`});
+    draw:w=>x.length?G.rows(w,{items:x.map(z=>({lab:z.c.name,sub:`a ${abT(z.t)}${z.dMu?`, ${sg(z.dMu)} pt`:''}`,pos:z.c.pos,pid:z.c.id,bar:[z.deny*100,colT(z.t)],val:pp(-z.deny),tip:`${z.c.name}|a ${nmT(z.t)} dà ${z.dMu?f1(z.dMu):'—'} punti attesi|a te costa ${pp(z.deny).slice(1)} di titolo`}))}):'',
+    table:()=>`<thead><tr><th>Libero</th><th>A chi serve</th><th>Quando</th><th>Al posto di</th><th class="num">Punti in più a lui</th><th class="num">Costa a te</th><th>Se lo prendi tu</th></tr></thead><tbody>${x.map(z=>`<tr><td><span data-pid="${z.c.id}">${esc(z.c.name)}</span></td><td>${esc(nmT(z.t))}${z.b&&z.b.wt<.98?` (${pc(z.b.wt)} di trovarlo)`:''}</td><td>${z.b?'g'+z.b.w:'—'}</td><td>${z.b&&z.b.out?esc(z.b.out.name):'—'}</td><td class="num">${z.dMu?f1(z.dMu):'—'}</td><td class="num">${pp(-z.deny)}</td><td>${z.own>0&&z.d?`${pp(z.own)}, taglia ${esc(z.d.name)}`:'solo per negarlo'}</td></tr>`).join('')}</tbody>`,foot:rules()});
 }
 
 R.week=renderWeek;R.market=renderMarket;

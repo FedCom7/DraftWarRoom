@@ -53,7 +53,7 @@ function rise(){
 function inj(){
   const I=TOP.inj||{},K=TOP.map||{},w=TOP.week,x=POOL.map(p=>({p,i:I[K[p.id]]})).filter(z=>z.i&&(z.i.s||/Limited|Did Not/i.test(z.i.pr||''))&&z.i.w>=w-1&&(z.p.own||z.p.proj>=40)).sort((a,b)=>((a.p.own===MY?0:a.p.own?1:2)-(b.p.own===MY?0:b.p.own?1:2))||b.p.proj-a.p.proj);
   const S={O:'fuori',IR:'lista infortunati',D:'quasi certo fuori',Q:'in dubbio'},pr=s=>/Did Not/i.test(s||'')?'assente':/Limited/i.test(s||'')?'ridotto':/Full/i.test(s||'')?'pieno':'—';
-  const el=$('#nm-inj');el.className='chartcard';el.innerHTML=`<h3>Bollettino: ${x.filter(z=>z.p.own===MY).length||'nessuno'} dei tuoi</h3><div class="tscroll"><table class="antable" id="nm-injt" data-clip="8"><thead><tr><th>Giocatore</th><th>Di chi</th><th>Stato</th><th>Allenamento</th></tr></thead><tbody>${x.map(z=>`<tr class="${z.p.own===MY?'mine':''}"><td><span data-pid="${z.p.id}">${esc(z.p.name)}</span> <small style="color:var(--k-muted)">${z.p.pos} ${z.p.nfl}</small></td><td>${z.p.own===MY?'tuo':z.p.own?esc((TBY.get(z.p.own)||{}).abbr||''):'libero'}</td><td>${S[z.i.s]||z.i.s||'—'}${z.i.i?` <small style="color:var(--k-muted)">${esc(z.i.i)}</small>`:''}</td><td>${pr(z.i.pr)}</td></tr>`).join('')}</tbody></table></div>`;
+  const el=$('#nm-inj');el.className='chartcard';el.innerHTML=`<h3>Bollettino: ${x.filter(z=>z.p.own===MY).length||'nessuno'} dei tuoi</h3><div class="tscroll"><table class="antable" id="nm-injt" data-clip="12"><thead><tr><th>Giocatore</th><th>Di chi</th><th>Stato</th><th>Allenamento</th></tr></thead><tbody>${x.map(z=>`<tr class="${z.p.own===MY?'mine':''}"><td><span data-pid="${z.p.id}">${esc(z.p.name)}</span> <small style="color:var(--k-muted)">${z.p.pos} ${z.p.nfl}</small></td><td>${z.p.own===MY?'tuo':z.p.own?esc((TBY.get(z.p.own)||{}).abbr||''):'libero'}</td><td>${S[z.i.s]||z.i.s||'—'}${z.i.i?` <small style="color:var(--k-muted)">${esc(z.i.i)}</small>`:''}</td><td>${pr(z.i.pr)}</td></tr>`).join('')}</tbody></table></div>`;
   if(window.DWR_CLIP)window.DWR_CLIP();
 }
 /* una squadra: il suo attacco contro la prossima difesa, e chi tocca il pallone */
@@ -74,7 +74,18 @@ function team(){
     table:()=>`<thead><tr><th>Giocatore</th>${RC.map(k=>`<th class="num">${esc(L.PM[L.PI[k]][1])}</th>`).join('')}</tr></thead><tbody>${ps.map(p=>`<tr class="${p.own===MY?'mine':''}"><td><span data-pid="${p.id}">${esc(p.name)}</span> ${p.pos}</td>${RC.map(k=>`<td class="num">${L.fmt(L.V(p,k,'s'),L.PM[L.PI[k]][4])}</td>`).join('')}</tr>`).join('')}</tbody>`,
     foot:(()=>{const w=L.woRows(z=>z.t===t&&Math.abs(z.d)>=3&&['O','IR','D','SUS','Q'].includes(E.injNow(z.miss)))[0];return w?`Senza ${esc(last(w.miss.name))}, ${esc(last(w.mate.name))} fa ${sg(w.d)} punti a partita (${w.nb} gare).`:''})()});
 }
-function render(){defs();map();cal();rise();inj();team()}
+/* dove ci saranno punti e giocate, e il posto a cui ogni difesa concede di più */
+function env(){
+  const w=E.W0(),seen=new Set(),gs=[],c=cnt();if(w>18){$('#nm-env').innerHTML='';return}
+  Object.keys(TOP.games||{}).forEach(t=>{const g=L.G(t,w);if(!g||!g.opp||seen.has(t))return;seen.add(t);seen.add(g.opp);const h=g.home===false?g.opp:t,a=h===t?g.opp:t;gs.push({h,a,g:L.G(h,w)||g})});
+  gs.sort((x,y)=>(y.g.total||0)-(x.g.total||0));
+  const weak=t=>{const z=['QB','TE','WR1','WR2','WR3','RBr','RBp'].map(s=>[s,L.ADJ(t,s)]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1])[0];return z?`${esc(L.SPOT[z[0]])} ${z[1].toFixed(2)}`:'—'};
+  const imp=t=>{const x=L.G(t,w);return x?x.implied:null},me=x=>(c[x.a]||0)+(c[x.h]||0),pl=(a,h)=>L.OK?L.plays(a,h):null,pr=t=>L.OK?sg(L.TV(t,'proe','o')):'—',G0=gs.filter(x=>x.g.total!=null);
+  G.fig('#nm-env',{key:'nm-env',q:G0[0]?`La partita da punti è <b>${G0[0].a} @ ${G0[0].h}</b>: ${f1(G0[0].g.total)} attesi`:'Le quote della giornata non ci sono ancora',a:`Punti totali attesi dai bookmaker, giornata ${w}; sotto il nome quanti a testa. In azzurro dove hai qualcuno. In tabella giocate, tendenza a lanciare e punto debole di ogni difesa.`,
+    draw:W=>G0.length?G.rows(W,{rh:31,free:1,min:Math.min(34,...G0.map(x=>x.g.total)),lw:Math.min(150,W*.4),items:G0.map(x=>({lab:`${x.a} @ ${x.h}`,sub:`${f1(imp(x.a))} – ${f1(imp(x.h))}${me(x)?` · ${me(x)} ${me(x)===1?'tuo':'tuoi'}`:''}`,act:'nmt:'+x.h,dots:[{v:x.g.total,c:me(x)?ME:GREY}],val:f1(x.g.total),tip:`${x.a} @ ${x.h}|giocate ${f0(pl(x.a,x.h))} – ${f0(pl(x.h,x.a))}|${x.a} concede a ${weak(x.a)}|${x.h} concede a ${weak(x.h)}`}))}):'',
+    table:()=>`<thead><tr><th>Partita</th><th class="num">Totale</th><th class="num">Punti attesi</th><th class="num">Giocate</th><th class="num">Lanci oltre il normale</th><th>Punto debole ospite</th><th>Punto debole casa</th><th class="num">Tuoi</th></tr></thead><tbody>${gs.map(x=>`<tr><td><b data-nfl="${x.a}">${x.a}</b> @ <b data-nfl="${x.h}">${x.h}</b></td><td class="num">${f1(x.g.total)}</td><td class="num">${f1(imp(x.a))} – ${f1(imp(x.h))}</td><td class="num">${f0(pl(x.a,x.h))} – ${f0(pl(x.h,x.a))}</td><td class="num">${pr(x.a)} / ${pr(x.h)}</td><td>${weak(x.a)}</td><td>${weak(x.h)}</td><td class="num">${me(x)||''}</td></tr>`).join('')}</tbody>`});
+}
+function render(){defs();map();cal();env();rise();inj();team()}
 R.nflmap=render;
 window.DWR_OPENTEAM=t=>{if(!L.OK||!L.LB.teams[t])return;TM=t;window.DWR_SETVIEW('nflmap',true);team();const e=$('#nm-team');const go=()=>window.scrollTo(0,e.getBoundingClientRect().top+scrollY-document.querySelector('.topbar').offsetHeight-8);go();setTimeout(go,150)};
 document.addEventListener('change',e=>{if(e.target.id==='nm-sel'){TM=e.target.value;team()}});

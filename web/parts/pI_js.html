@@ -269,10 +269,10 @@ function renderTeams(){
   const TX=live?TXALL:TXALL.filter(t=>t.week===wk);
   const nameOf=id=>{const p=POOL.find(x=>x.id===id);return p?p.name:'#'+id};
   $('#tm-tx').innerHTML=`<thead><tr><th>Quando</th><th>Squadra</th><th>Movimento</th></tr></thead><tbody>`+
-    (TX.length?TX.slice(0,14).map(t=>`<tr class="${t.team===MY?'mine':''}">
+    (TX.length?TX.slice(0,40).map(t=>`<tr class="${t.team===MY?'mine':''}">
       <td style="white-space:nowrap">${t.date?esc(new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})):'—'} <small style="color:var(--k-muted)">s${t.week||''}</small></td>
       <td>${esc((TBY.get(t.team)||{}).name||'—')}</td>
-      <td style="white-space:normal">${t.add.map(i=>`<span style="color:var(--live)">+ ${esc(nameOf(i))}</span>`).join(' ')}${t.add.length&&t.drop.length?' · ':''}${t.drop.map(i=>`<span style="color:var(--offline)">− ${esc(nameOf(i))}</span>`).join(' ')}</td></tr>`).join('')
+      <td style="white-space:normal"><small style="color:var(--k-muted)">${t.type==='WAIVER'?'waiver':t.type==='FREEAGENT'?'svincolato':''}</small> ${t.add.map(i=>`<span style="color:var(--live)">+ ${esc(nameOf(i))}</span>`).join(' ')}${t.add.length&&t.drop.length?' · ':''}${t.drop.map(i=>`<span style="color:var(--offline)">− ${esc(nameOf(i))}</span>`).join(' ')}</td></tr>`).join('')
       :`<tr><td colspan="3" style="color:var(--k-muted)">Nessun movimento ${live?'registrato in questa stagione':'nella giornata '+wk}.</td></tr>`)+'</tbody>';
 
   const order=S2.tmSort==='league'?ids:ids.slice().sort((x,y)=>S2.tmSort==='proj'?tot[y].proj-tot[x].proj:tot[y].act-tot[x].act);

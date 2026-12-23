@@ -275,6 +275,24 @@ function renderDepth(){
       <div class="tags">${tags.join('')}</div></div>`}).join('');
 }
 
+/* i reparti NFL in una figura: chi si divide il lavoro e chi è solo */
+let NS='tot';
+function renderNfl(){
+  const G=window.DWRG;if(!G||!$('#vb-nfl'))return;const dm=draftedSet(),T={};
+  PLAYERS.filter(p=>p.nfl&&p.nfl!=='FA'&&p.proj>0&&(!S.vbAvail||!dm.has(p.id))).forEach(p=>{(T[p.nfl]=T[p.nfl]||[]).push(p)});
+  const sum=l=>l.reduce((s,p)=>s+p.proj,0),R=Object.entries(T).map(([t,pl])=>{const o={t,g:{},s:{},bye:(pl.find(p=>p.bye)||{}).bye||null,or:((window.TOPINA.teams||{})[t]||{}).oRank};['QB','RB','WR','TE'].forEach(q=>{o.g[q]=pl.filter(p=>p.pos===q).sort((a,b)=>b.proj-a.proj);o.s[q]=sum(o.g[q])});
+    o.tot=sum(['QB','RB','WR','TE'].flatMap(q=>o.g[q]));o.r1=o.g.RB.length?o.g.RB[0].proj/Math.max(1,o.s.RB):null;o.w1=o.g.WR.length?o.g.WR[0].proj/Math.max(1,o.s.WR):null;return o});
+  const key=r=>NS==='tot'?r.tot:NS==='bye'?-(r.bye||99):NS==='r1'?r.r1||0:NS==='w1'?r.w1||0:r.s[NS];R.sort((a,b)=>key(b)-key(a));
+  const mx=k=>Math.max(...R.map(r=>k==='tot'?r.tot:r.s[k]),1),M={tot:mx('tot'),QB:mx('QB'),RB:mx('RB'),WR:mx('WR'),TE:mx('TE')},solo=R.filter(r=>r.g.RB[0]&&r.r1>=.62).sort((a,b)=>b.g.RB[0].proj-a.g.RB[0].proj).slice(0,3),nm=l=>l.slice(0,3).map(p=>`${p.name} ${n0(p.proj)}`).join('|');
+  const role=r=>r.r1==null?'':r.r1>=.62?'RB1 chiaro':r.r1>=.42?'reparto diviso':'in tanti',COL=['Tot','QB','RB','WR','TE','RB1','WR1'],TEN=byPos.TE.slice(0,6).map(p=>p.nfl);
+  const cells=r=>[{v:r.tot/M.tot,txt:n0(r.tot),tip:`${r.t}: attacco ${r.or?r.or+'° per punti segnati':'—'}|bye ${r.bye||'—'}`},...['QB','RB','WR','TE'].map(q=>({v:r.s[q]/M[q],txt:n0(r.s[q]),tip:`${r.t}, ${q}|${nm(r.g[q])||'nessuno'}`})),{v:r.r1,txt:r.r1==null?'':n0(r.r1*100)+'%',tip:`${r.t}: ${role(r)}|${nm(r.g.RB)}`},{v:r.w1,txt:r.w1==null?'':n0(r.w1*100)+'%',tip:`${r.t}: ${r.w1>=.45?'WR1 dominante':'WR divisi'}|${nm(r.g.WR)}`}];
+  const half=a=>G.heat({hl:44,cw:44,cols:COL,lo:.15,hi:1.05,rows:a.map(r=>({lab:r.t,cells:cells(r)}))}),h=Math.ceil(R.length/2);
+  G.fig('#vb-nfl',{key:'vb-nfl',q:solo.length?`Reparti NFL: corrono quasi da soli <b>${solo.map(r=>esc(r.g.RB[0].name)).join(', ')}</b>`:'Reparti NFL: nessuno corre da solo',a:'Punti proiettati di ogni attacco e reparto; RB1 e WR1 sono la parte del primo nome sul suo reparto. Passa sopra una casella per i nomi. In tabella tutta la gerarchia.',
+    draw:W=>`<div class="chips" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${[['tot','Totale'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE'],['r1','RB1 più solo'],['w1','WR1 più solo'],['bye','Bye']].map(([k,l])=>`<button data-act="nflo:${k}" class="${k===NS?'on':''}">${l}</button>`).join('')}</div>`+(W<760?half(R):`<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">${half(R.slice(0,h))}${half(R.slice(h))}</div>`),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Bye</th><th class="num">Attacco</th><th class="num">Totale</th><th>QB</th><th>RB</th><th>WR</th><th>TE</th><th>Note</th></tr></thead><tbody>${R.map(r=>`<tr><td><b>${r.t}</b></td><td class="num">${r.bye||'—'}</td><td class="num">${r.or?r.or+'°':'—'}</td><td class="num">${n0(r.tot)}</td>${[['QB',1],['RB',3],['WR',3],['TE',1]].map(([q,n])=>`<td>${r.g[q].slice(0,n).map(p=>`${esc(p.name)} ${n0(p.proj)}`).join('<br>')||'—'}</td>`).join('')}<td>${[role(r),r.w1>=.45?'WR1 dominante':'',TEN.includes(r.t)?'TE di valore':'',r.g.RB[1]&&r.g.RB[1].proj>=110?'riserva RB utile':''].filter(Boolean).join(', ')}</td></tr>`).join('')}</tbody>`,clip:12});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="nflo:"]');if(b){NS=b.dataset.act.slice(5);renderNfl()}});
+
 /* ---------- wiring ---------- */
 function reChips(){
   chips($('#vb-pos'),['ALL',...ALLP],S.pos,c=>{S.pos=c;reChips();renderValue()});
@@ -282,13 +300,13 @@ function reChips(){
 }
 reChips();
 $('#vb-q').oninput=e=>{S.q=e.target.value.trim().toLowerCase();renderValue()};
-$('#vb-avail').onchange=e=>{S.vbAvail=e.target.checked;renderValue()};
+$('#vb-avail').onchange=e=>{S.vbAvail=e.target.checked;renderValue();renderNfl()};
 $('#vb-usage').onchange=e=>{S.usage=e.target.checked;renderValue()};
 $('#pf-q').oninput=e=>{S.pfQ=e.target.value.trim().toLowerCase();renderProfiles()};
 $('#dp-sort').onchange=e=>{S.dpSort=e.target.value;renderDepth()};
 $('#dp-avail').onchange=e=>{S.dpAvail=e.target.checked;renderDepth()};
 
-const R={value:renderValue,profiles:renderProfiles,depth:renderDepth};
+const R={value:()=>{renderValue();renderNfl()},profiles:renderProfiles,depth:renderDepth};
 /* ponte per le pagine di analisi aggiuntive */
 window.DWR2={byPos,market,POSC,MAIN,ALLP,S,draftedSet,chips,tip,svgEl,n0,n1,sv,needW,MY_PICKS,R,posInfo,openProfile};
 const open=k=>{const e=document.getElementById('view-'+k);return e&&!e.hidden};

@@ -29,15 +29,15 @@
     <label>Orizzonte <select id="wv-hor"><option value="1">prossima giornata</option><option value="2">prossime 2</option><option value="4" selected>prossime 4</option></select></label>
     <span class="sp" id="wv-info"></span>
   </div>
-  <div class="gg21"><div class="chartcard"><h3>Radar: chi può diventare forte</h3><p class="cn">Probabilità di diventare titolare nel resto della stagione, dal modello allenato sugli anni passati; "ultima" è quanto è cambiata nell'ultima giornata. Tocca una riga per le sue partite.</p><div id="wx-radar" style="overflow-x:auto"></div></div>
+  <div class="gg21"><div class="chartcard"><h3>Radar: chi può diventare forte</h3><p class="cn">"Segnale" è quanto il modello lo vede in crescita, "ci riescono" quanti sono diventati davvero titolari negli anni passati con un segnale così; "ultima" è il cambio nell'ultima giornata. Tocca una riga per le sue partite.</p><div id="wx-radar" style="overflow-x:auto"></div></div>
     <div class="stk"><div class="chartcard"><h3>Kicker e difese</h3>
       <p class="cn">Si cambiano solo con altri kicker e difese, contando il bye. Un K/DST fra i migliori della lega si lascia, salvo un salto molto grande.</p>
       <div id="wx-kd"></div></div><div class="chartcard"><h3>Da non tagliare</h3>
       <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo.</p>
       <div id="wx-protect" style="overflow-x:auto"></div></div><div class="chartcard"><h3>Titolari che stanno perdendo il ruolo</h3><div id="wx-fall" style="overflow-x:auto"></div></div></div></div>
-  <div class="chartcard" style="margin-bottom:10px"><h3>Panchina: chi ti fa perdere tempo</h3>
+  <div class="gg21"><div class="chartcard"><h3>Panchina: chi ti fa perdere tempo</h3>
       <p class="cn">Un giocatore in panchina per più giornate senza mai entrare nella formazione ideale e senza segnali di ritorno è un posto sprecato: il sistema dà una scadenza prima del taglio, così non si resta per speranza.</p>
-      <div id="wx-bench" style="overflow-x:auto"></div></div>
+      <div id="wx-bench" style="overflow-x:auto"></div></div><div id="wv-vol"></div></div>
   <div class="chartcard" id="wx-newc"><h3>Appena acceso</h3><div id="wx-new" style="overflow-x:auto"></div></div>
   <div class="strip wv-dup" id="wv-strip"></div>
   <div class="an-bar wv-dup" id="wv-rules"></div>
@@ -116,6 +116,7 @@
     
     <p class="cn">Tocca l'intestazione di una colonna per ordinare, il nome per la scheda completa. Le righe blu sono i tuoi. La barretta mostra i punti di ogni giornata (vuota se non ha giocato). "Δ vs tuo" è il valore atteso meno quello del tuo titolare più debole che potrebbe sostituire.</p>
     <div class="an-bar" style="margin:0 0 8px;background:transparent;border:0;padding:0">
+      <div class="chips" id="wv-pos2"></div>
       <label><input type="checkbox" id="wv-showmine" checked> mostra i miei</label>
       <label><input type="checkbox" id="wv-showown"> mostra chi è in altre rose</label>
       <label><input type="search" id="wv-q" placeholder="Cerca un nome"></label>

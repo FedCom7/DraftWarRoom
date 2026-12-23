@@ -35,7 +35,7 @@ function why(p,o){
     if((wl.tags||[]).includes('unlucky'))add(6,`ha fatto ${f1(-wl.luck)} punti a partita meno di quanto valgano le sue occasioni`);
     if((wl.tags||[]).includes('lucky'))no.push(`${f1(wl.luck)} punti a partita sopra le sue occasioni: può scendere`);
     if((wl.tags||[]).includes('falling'))no.push('ruolo in calo nelle ultime partite');
-    if(o.radar)add(9.5,`${Math.round(wl.p*100)}% di diventare titolare nel resto della stagione, secondo il modello`)}
+    if(o.radar)add(9.5,`segnale del modello al ${Math.round(wl.p*100)}%${wl.rate!=null?`: negli anni passati, a quel livello, ${Math.round(wl.rate)} su 100 sono diventati titolari`:''}`)}
   if(L&&L.V&&!inn.some(x=>/occasioni/.test(x[1]))){const x=L.V(p,'xfp','l');if(x!=null&&x>=8)add(5,`le sue occasioni valgono ${f1(x)} punti a partita nelle ultime quattro`)}
   /* 3. l'incrocio */
   if(L&&L.edges){const e=L.edges(p,w);e.filter(z=>z[1]>0).slice(0,2).forEach(z=>add(4+z[2],esc(z[0])));e.filter(z=>z[1]<0&&z[2]>=2).slice(0,1).forEach(z=>no.push(esc(z[0])))}
