@@ -28,7 +28,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const TOP=window.TOPINA;
 const OUT=['O','IR','D','SUS'];
 const pOf=id=>POOL.find(x=>x.id===id);
-const last=n=>(n||'').split(' ').slice(-1)[0];
+const last=window.DWR_LAST;
 const ab=t=>t?esc((TBY.get(t)||{}).abbr||t):'';
 const nmT=t=>t?esc((TBY.get(t)||{}).name||t):'';
 const DAYIT={Thursday:'giovedì',Friday:'venerdì',Saturday:'sabato',Sunday:'domenica',Monday:'lunedì',Tuesday:'martedì',Wednesday:'mercoledì'};
@@ -54,12 +54,13 @@ function renderWeek(){
   const setSt=set.filter(r=>r.starter&&r.slot!=='IR');
   const setTot=setSt.reduce((s,r)=>s+projOf(r),0), bestTot=best.rows.reduce((s,r)=>s+(r.x?r.x.pts:0),0);
   const bestIds=new Set(best.rows.filter(r=>r.x).map(r=>r.x.p.id));
+  const setIds=new Set(setSt.map(r=>r.id));
   const slotOrder=['QB','RB','RB','RB/WR','WR','WR','TE','D/ST','K'];
   const pool=[...setSt];
   const setBySlot=slotOrder.map(sl=>{const i=pool.findIndex(r=>r.slot===sl||(sl==='RB/WR'&&r.slot==='FLEX'));return i<0?null:pool.splice(i,1)[0]});
   $('#wk-lineup').innerHTML=`<thead><tr><th>Slot</th><th>Schierato su ESPN</th><th class="num">Attesi</th><th>Formazione migliore</th><th class="num">Attesi</th></tr></thead><tbody>`+
     best.rows.map((b,i)=>{const s=setBySlot[i],sp=s?pOf(s.id):null,sv=s?projOf(s):0,bp=b.x?b.x.p:null,bv=b.x?b.x.pts:0;
-      const chg=(sp?sp.id:null)!==(bp?bp.id:null)&&Math.abs(bv-sv)>=0.5;
+      const chg=(sp?!bestIds.has(sp.id):!!bp)||(bp&&!setIds.has(bp.id));   // lo stesso giocatore in un altro posto non è un cambio
       const why=sp?(sp.bye===W?' <span class="tag2 bad">bye</span>':OUT.includes(s.inj||sp.inj)?` <span class="tag2 bad">${esc(s.inj||sp.inj)}</span>`:(s.inj||sp.inj)==='Q'?' <span class="tag2 warn">Q</span>':''):'';
       return`<tr class="${chg?'chg':''}"><td><b>${b.lab}</b></td>
         <td>${sp?`<span data-pid="${sp.id}">${esc(sp.name)}</span> <small style="color:var(--k-muted)">${sp.nfl}</small>${why}`:'<span style="color:var(--offline)">vuoto</span>'}</td>
@@ -127,7 +128,11 @@ function renderWeek(){
       :fa?`In rosa non hai un sostituto: il miglior libero è ${esc(fa.p.name)} (${fa.p.nfl}, ${n1(fa.pts)} attesi).`:'';
     if(p.bye===W)add('bad',`<b>${esc(p.name)}</b> (${r.slot}) è titolare ma è in <b>bye</b>.`,fix,rp&&rp.own!==MY?'waiver':'myteam',rp&&rp.own!==MY?'Waiver':'La mia rosa');
     else if(OUT.includes(s))add(s==='D'?'warn':'bad',`<b>${esc(p.name)}</b> (${r.slot}) è <b>${esc(s)}</b>${s==='D'?' (in dubbio, probabilmente fuori)':''}.`,fix,'myteam','Rosa');
-    else if(s==='Q')add('warn',`<b>${esc(p.name)}</b> (${r.slot}) è in dubbio (Q).`,`Controlla il report prima di ${fmtKick(kickOf(p.nfl,W))}: se non gioca, l'alternativa migliore in rosa è già nella formazione consigliata.`,'week','—');
+    else if(s==='Q')add('warn',`<b>${esc(p.name)}</b> (${r.slot}) è in dubbio (Q).`,(()=>{   // chi può ancora entrare quando escono gli inattivi
+      const el=mine.filter(q=>!inSet.has(q.id)&&EL.includes(q.pos)&&E&&E.dist(q,W).mu>0),ok=E?el.filter(q=>E.inTime(p,q,W)).sort((a,b)=>E.dist(b,W).mu-E.dist(a,W).mu)[0]:null,al=E?el.sort((a,b)=>E.dist(b,W).mu-E.dist(a,W).mu)[0]:null,k=fmtKick(kickOf(p.nfl,W));
+      return ok?`Gioca ${k}. Se è fra gli inattivi (escono 90 minuti prima) puoi ancora mettere ${esc(ok.name)} (${n1(E.dist(ok,W).mu)}).`
+        :al?`Gioca ${k}, dopo tutte le tue riserve per quello slot: se aspetti gli inattivi e non gioca, lo slot vale zero. Decidi prima che inizi ${esc(al.name)} (${n1(E.dist(al,W).mu)} attesi, ${fmtKick(kickOf(al.nfl,W))}).`
+        :`Gioca ${k} e in rosa non hai riserve per quello slot: tieni pronto un libero che gioca dopo.`})(),'startsit','Chi schiero');
   });
   // 2. formazione non ottimale: in probabilità di vittoria, come nella pagina Formazione
   if(EW&&EW.espn){const d=EW.best.P-EW.espn.P;
@@ -299,7 +304,7 @@ function renderNfl(){
   const WKY=TOP.weekly||{};
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const rad=POOL.filter(p=>['RB','WR','TE'].includes(p.pos)&&(NS.rpos==='ALL'||p.pos===NS.rpos)).map(p=>{
-    const g=(WKY[String(p.id)]||[]).filter(r=>r[13]!=null||r[3]!=null||r[7]!=null);
+    const g=(WKY[String(p.id)]||[]).filter(r=>(r[13]||0)>0||(r[3]||0)+(r[7]||0)>0);   // le partite saltate arrivano a zero: non contano
     if(g.length<5)return null;
     const l3=g.slice(-3),pr=g.slice(0,-3);
     const opp=r=>(r[3]||0)+(r[7]||0),snap=r=>r[13];

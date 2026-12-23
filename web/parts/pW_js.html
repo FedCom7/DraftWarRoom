@@ -75,7 +75,7 @@ const C_ME='#3CC7F5',C_FREE='#F2D82E',C_OTH='#4A5866',GRID='#1E2833',AX='#7C8996
 const POSS=['QB','RB','WR','TE','K','DST'];
 const OUT=['O','IR','SUS'];
 const f2=v=>v==null?'—':v.toFixed(2);
-const last=n=>n.split(' ').slice(-1)[0];
+const last=window.DWR_LAST;
 const attr=s=>esc(s).replace(/"/g,'&quot;');
 
 /* ---------- tabellini: [sett, punti, avv, tgt, ric, ydRic, tdRic, corse, ydCorsa, tdCorsa,
@@ -127,7 +127,7 @@ function EV(p,w){
   EVC.set(k,v);return v;
 }
 let H=4,WIN=5,BASIS='ev';
-const weeks=()=>{const o=[];for(let w=WEEK;w<WEEK+H&&w<=18;w++)o.push(w);return o};
+const weeks=()=>{const o=[];const end=Math.max(WEEK,Math.max(...(((TOP.rules||{}).poWeeks||[]).length?TOP.rules.poWeeks:[17])));for(let w=WEEK;w<WEEK+H&&w<=end;w++)o.push(w);return o};
 const evH=p=>avg(weeks().map(w=>EV(p,w)))||0;
 
 /* ---------- le partite giocate: stessa simulazione, rifatta sulle giornate passate ----------
@@ -257,7 +257,7 @@ const ttP=(p,extra)=>attr(`<b>${p.name}</b><span>${p.pos} · ${p.nfl} · ${own(p
 
 /* ---------- misure del reparto ---------- */
 const METRICS={
-  ev:{l:()=>`Valore atteso a giornata (prossime ${H})`,f:p=>evH(p),u:''},
+  ev:{l:()=>`Valore atteso a giornata (prossime ${weeks().length})`,f:p=>evH(p),u:''},
   ppg:{l:()=>`Punti a gara (${WIN>20?'stagione':'ultime '+WIN})`,f:p=>summary(p,WIN).ppg,u:''},
   tsh:{l:()=>'Target share',f:p=>summary(p,WIN).tsh,u:'%',pos:['RB','WR','TE']},
   tgt:{l:()=>'Target a gara',f:p=>summary(p,WIN).tgt,u:'',pos:['RB','WR','TE']},
@@ -301,7 +301,7 @@ function renderMoves(){
   /* con tutti i reparti al massimo tre mosse per ruolo, altrimenti un buco solo riempie la lista */
   const per={};
   const list=MOVES.filter(m=>m.gain>=0.5).filter(m=>S.pos==='ALL'?((per[m.c.pos]=(per[m.c.pos]||0)+1)<=3):m.c.pos===S.pos).slice(0,12);
-  if(!list.length){$('#wv-moves').innerHTML='<p class="cn">Nessun libero in questo reparto migliora la formazione.</p>';return}
+  if(!list.length){$('#wv-moves').innerHTML=`<p class="cn">Nessun libero ${S.pos==='ALL'?'':'in questo reparto '}porta almeno mezzo punto a giornata ai titolari.</p>`;return}
   const max=Math.max(...list.map(m=>m.gain),0.5);
   $('#wv-moves').innerHTML=list.map((m,i)=>{
     const c=m.c,d=m.d,fc=summary(c,WIN),fd=summary(d,WIN);
@@ -693,14 +693,16 @@ function renderProtect(){
   const el=$('#wx-protect');if(!el)return;
   const rows=[...PROT.entries()].map(([id,v])=>({p:POOL.find(x=>x.id===id),v})).filter(x=>x.p);
   const bye=mine().filter(p=>isKD(p)&&p.bye&&p.bye>=WEEK&&p.bye<WEEK+H).map(p=>`<li><b>${esc(p.name)}</b> (${p.pos}) ha il bye alla giornata ${p.bye}: ${PROT.get(p.id)?'non tagliarlo, prendi un sostituto da libero solo per quella settimana e poi rilascialo':'serve un sostituto per quella giornata'}.</li>`);
+  const EW=((window.DWR_ENG&&window.DWR_ENG.waiver().rows)||[]).filter(x=>x.d&&x.dT>=0.005);
   const c={hold:['TIENI','live'],cut:['TAGLIABILE','offline'],elite:['DA NON PERDERE','live']};
   el.innerHTML=(rows.length?`<table class="antable"><thead><tr><th>Giocatore</th><th>Verdetto</th><th>Il calcolo</th></tr></thead><tbody>`+
     rows.map(({p,v})=>`<tr><td data-pid="${p.id}"><b>${esc(p.name)}</b> <span style="color:var(--k-muted)">${p.pos} ${p.nfl}</span></td>
-      <td><b style="color:var(--${c[v.kind][1]})">${c[v.kind][0]}</b></td><td class="why">${v.why}</td></tr>`).join('')+'</tbody></table>'
+      <td><b style="color:var(--${c[v.kind][1]})">${c[v.kind][0]}</b></td><td class="why">${v.why}${(()=>{const x=v.kind==='cut'?null:EW.find(x=>x.d.id===p.id);return x?`. <b style="color:var(--k-y)">Eccezione per i playoff:</b> cambiarlo con ${esc(x.c.name)} alza il titolo di ${(x.dT*100).toFixed(1)} punti % (pagina Formazione)`:''})()}</td></tr>`).join('')+'</tbody></table>'
     :'<p class="cn">Nessun tuo infortunato e nessun K/DST fra i migliori del ruolo.</p>')+(bye.length?`<ul class="wv-read">${bye.join('')}</ul>`:'');
 }
 
 /* K e difese: solo contro K e difese, con il bye dentro il conto */
+window.DWR_WVPROT=()=>{if(!$('#view-waiver').hidden)renderProtect()};
 function renderKD(){
   const el=$('#wx-kd');if(!el)return;
   const out=['K','DST'].map(pos=>{

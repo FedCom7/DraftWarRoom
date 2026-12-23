@@ -291,6 +291,7 @@ function html(p){
       <p class="note">Tabellini e utilizzo 2026 prendono ESPN quando c'è, poi Sleeper (snap, red zone, drop), poi nflverse (quota target, WOPR, EPA, Next Gen Stats): la fonte di ogni numero è nella tabella in fondo. Proiezione e stato fisico da ESPN nello scoring della tua lega. Tutto scaricato e ricalcolato dalla pipeline di questo progetto.</p>
     </div>
     <div class="pm-col">
+      ${window.DWR_LABMINI?window.DWR_LABMINI(p):''}
       <h4>Contesto squadra</h4>
       <div class="grid4">
         <div><small>Punti/gara</small><b>${T?T.ppg:'—'}</b></div>
@@ -313,7 +314,7 @@ function html(p){
           <div><small>Spread</small><b>${g.spread==null?'—':(g.spread>0?'+':'')+g.spread}</b></div>
           <div><small>Punti attesi squadra</small><b style="color:${g.implied>=26?'var(--live)':g.implied<=18?'var(--offline)':'var(--k-ink)'}">${g.implied??'—'}</b></div>
         </div>
-        <p class="note">${esc(g.venue||'')}${g.indoor?' · al chiuso':''}${g.temp!=null?` · ${g.temp}°F`:''}${g.sky&&!/^\d+$/.test(String(g.sky))?' '+esc(String(g.sky)):''}${when?` · ${esc(when)} UTC`:''}. Il totale implicito è quanto il mercato si aspetta che segni la sua squadra: sopra 26 è un contesto da punti, sotto 18 è una partita chiusa.</p>`})()}
+        <p class="note">${esc(g.venue||'')}${g.indoor?' · al chiuso':''}${!g.indoor&&g.temp!=null?` · ${Math.round((g.temp-32)*5/9)}°C`:''}${!g.indoor&&g.sky&&!/^\d+$/.test(String(g.sky))?' '+esc(String(g.sky)):''}${when?` · ${esc(when)} UTC`:''}. Il totale implicito è quanto il mercato si aspetta che segni la sua squadra: sopra 26 è un contesto da punti, sotto 18 è una partita chiusa.</p>`})()}
       <h4>Proiezione ESPN per giornata</h4>
       ${(()=>{const r=(window.TOPINA.projWeeks||{})[String(p.id)];
         if(!r)return '<p class="note">Nessuna proiezione ufficiale per le prossime giornate.</p>';

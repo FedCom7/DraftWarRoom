@@ -13,6 +13,9 @@ const sv=v=>(v>=0?'+':'')+Math.round(v);
 
 /* ---------- livello analitico: tier, rank posizionale, ordine di mercato ---------- */
 const byPos={};
+/* in stagione la proiezione ESPN è sul resto dell'anno: a partita si divide per le gare che restano */
+const WKN=(window.TOPINA&&window.TOPINA.week)||1;
+const gLeft=p=>WKN<=1?17:Math.max(1,18-WKN+1-(p.bye&&p.bye>=WKN?1:0));
 ALLP.forEach(p=>byPos[p]=PLAYERS.filter(x=>x.pos===p).sort((a,b)=>b.proj-a.proj));
 ALLP.forEach(pos=>{
   const list=byPos[pos],th=Math.max(7,(list[0]?list[0].proj:100)*0.045);
@@ -20,7 +23,7 @@ ALLP.forEach(pos=>{
   list.forEach((p,i)=>{
     p.posRank=i+1;p.cliffGap=0;
     if(i>0){const gap=list[i-1].proj-p.proj;if(gap>=th&&t<9){t++;p.cliffGap=gap}}
-    p.tier=t;p.ppg=p.proj/17;
+    p.tier=t;p.ppg=p.proj/gLeft(p);
   });
 });
 const mk=p=>p.adp>0?p.adp:p.rank*1.15+20;
@@ -239,9 +242,10 @@ function renderScarcity(){
 }
 
 /* ---------- PROFILI ---------- */
-function openProfile(id){S.sel=id;S.pfPos='ALL';window.DWR_SETVIEW('profiles');renderProfiles();
+function openProfile(id){S.sel=id;S.pfPos='ALL';S.pfQ='';$('#pf-q').value='';window.DWR_SETVIEW('profiles');renderProfiles();
   const el=$(`#pf-list [data-id="${id}"]`);if(el)el.scrollIntoView({block:'center'})}
 function renderProfiles(){
+  if(window.DWR_PROFILES&&window.DWR_CURBLOCK()!=='draft')return window.DWR_PROFILES(S);   // in stagione: dossier con le metriche
   const list=PLAYERS.filter(p=>(S.pfPos==='ALL'||p.pos===S.pfPos)&&(!S.pfQ||p.name.toLowerCase().includes(S.pfQ))).sort((a,b)=>b.proj-a.proj);
   if(!S.sel||!list.some(p=>p.id===S.sel))S.sel=list.length?list[0].id:null;
   $('#pf-list').innerHTML=list.slice(0,160).map(p=>`<div class="pi${p.id===S.sel?' on':''}" data-id="${p.id}">
@@ -265,9 +269,9 @@ function cardHtml(p){
     if(p.wopr>=0.6)up.push(`WOPR ${n1(p.wopr*100)/100}: quota di target e di air yards entrambe alte.`);
   }
   if(isRB){
-    if(p.car>=240)up.push(`Carico da titolare assoluto (${p.car} corse nel 2025).`);
-    else if(p.car>=140)read.push(`Backfield condiviso (${p.car} corse): il tetto dipende dai TD.`);
-    else if(p.car>0)risk.push(`Pochi tocchi (${p.car} corse): serve un infortunio davanti a lui.`);
+    if(p.car>=14)up.push(`Carico da titolare assoluto (${n1(p.car)} corse a gara nel 2025).`);
+    else if(p.car>=8)read.push(`Backfield condiviso (${n1(p.car)} corse a gara): il tetto dipende dai TD.`);
+    else if(p.car>0)risk.push(`Pochi tocchi (${n1(p.car)} corse a gara): serve un infortunio davanti a lui.`);
     if(p.tsh>=8)up.push(`Usato anche nel passing game (${n1(p.tsh)}% target): in PPR vale molto.`);
   }
   if(p.snap!=null){
@@ -281,16 +285,16 @@ function cardHtml(p){
   if(p.age){
     if(isRB&&p.age>=28)risk.push(`${p.age} anni: per un RB inizia la discesa attesa.`);
     else if(isRec&&p.age>=30)risk.push(`${p.age} anni: rischio di calo per un ricevitore.`);
-    else if(p.age<=24&&(p.tsh>=18||p.car>=180))up.push(`${p.age} anni con volume già alto: profilo in crescita.`);
+    else if(p.age<=24&&(p.tsh>=18||p.car>=10))up.push(`${p.age} anni con volume già alto: profilo in crescita.`);
   }
-  if(p.act25&&p.proj){
-    const d=(p.proj-p.act25)/p.act25*100;
-    if(d>18)read.push(`ESPN proietta ${n0(d)}% in più del 2025: la stima incorpora un cambio di ruolo o di contesto, quindi è la parte più incerta.`);
-    else if(d<-15)read.push(`Proiezione ${n0(-d)}% sotto il 2025: attesa di calo o di minutaggio ridotto.`);
+  if(p.ppg25&&p.proj){
+    const d=(p.ppg-p.ppg25)/p.ppg25*100;
+    if(d>18)read.push(`ESPN proietta ${n0(d)}% in più a gara del 2025: la stima incorpora un cambio di ruolo o di contesto, quindi è la parte più incerta.`);
+    else if(d<-15)read.push(`Proiezione a gara ${n0(-d)}% sotto il 2025: attesa di calo o di minutaggio ridotto.`);
   }
   if(p.ppg26!=null&&p.ppg25!=null){
-    if(p.ppg26>p.ppg25*1.25)up.push(`Partenza 2026 sopra il ritmo dell'anno scorso (${n1(p.ppg26)} vs ${n1(p.ppg25)} ppg, campione di 2 gare).`);
-    else if(p.ppg26<p.ppg25*0.7)risk.push(`Partenza lenta nel 2026 (${n1(p.ppg26)} ppg su 2 gare).`);
+    if(p.ppg26>p.ppg25*1.25)up.push(`2026 sopra il ritmo dell'anno scorso (${n1(p.ppg26)} contro ${n1(p.ppg25)} a gara, ${p.g26||0} gare).`);
+    else if(p.ppg26<p.ppg25*0.7)risk.push(`2026 sotto l'anno scorso (${n1(p.ppg26)} a gara in ${p.g26||0} gare).`);
   }
   if(p.adp>0&&p.vorpRank){
     const d=p.adp-p.vorpRank;
@@ -304,7 +308,7 @@ function cardHtml(p){
   return`<div class="card2">
     <div class="hdr">
       <div><h3>${esc(p.name)}</h3><div class="sub"><span class="pos pos-${p.pos}">${p.pos}</span> ${p.pos}${p.posRank} · ${p.nfl} · ${p.bye?'bye '+p.bye:'bye n/d'} · ${p.age?p.age+' anni':'età n/d'} · ${p.exp!=null?p.exp+' stagioni':''} ${pk?`· <span class="tag2 bad">demo: preso da ${esc(TBY.get(pk.teamId).abbr)} alla ${pickLabel(pk.overall)}</span>`:''}</div></div>
-      <div class="big"><b>${n0(p.proj)}</b><small>PROIEZIONE 2026 · ${n1(p.ppg)} ppg</small></div>
+      <div class="big"><b>${n0(p.proj)}</b><small>${WKN>1?'PROIEZIONE RESTO STAGIONE':'PROIEZIONE 2026'} · ${n1(p.ppg)} a gara</small></div>
       <div class="big"><b style="color:var(--k-ink)">${sv(p.vorp)}</b><small>VORP · tier ${p.tier} · ADP ${p.adp||'—'}</small></div>
     </div>
     <div class="cols2">
@@ -313,7 +317,7 @@ function cardHtml(p){
         ${bar('Proiezione 2026',p.proj,null,mx,' pt',posMed[p.pos])}
         ${bar('Punti 2025',p.act25,null,mx,' pt',m.act25)}
         ${bar('Punti a gara 2025',p.ppg25,null,Math.max(mx/17*1.2,1),'',m.ppg25)}
-        ${isRB||p.pos==='QB'?bar('Corse 2025',p.car,null,Math.max(320,p.car||0),'',m.car):bar('Target share 2025',p.tsh,null,35,'%',m.tsh)}
+        ${isRB||p.pos==='QB'?bar('Corse a gara 2025',p.car,null,Math.max(22,p.car||0),'',m.car):bar('Target share 2025',p.tsh,null,35,'%',m.tsh)}
         ${bar('Snap % 2025',p.snap,null,100,'%',m.snap)}
         ${p.ppg26!=null?bar('Punti a gara 2026',p.ppg26,null,Math.max(mx/17*1.2,1),'',m.ppg25):''}
         <p style="margin:8px 0 0;font-size:11.5px;color:var(--k-muted)">Nel reparto ${p.pos} restano ${i.above} giocatori sopra il replacement per ${i.starters} slot di lega.</p>
@@ -348,8 +352,9 @@ function renderDepth(){
   const teTop=byPos.TE.slice(0,6).map(p=>p.nfl);
   $('#dp-teams').innerHTML=rows.map((r,i)=>{
     const tags=[];
-    if(i<8)tags.push('<span class="tag2 good">attacco top 8</span>');
-    if(i>=rows.length-6)tags.push('<span class="tag2 bad">attacco povero</span>');
+    const oR=((window.TOPINA.teams||{})[r.t]||{}).oRank;           // punti segnati davvero, non la somma delle proiezioni
+    if(oR&&oR<=8)tags.push(`<span class="tag2 good">attacco ${oR}°</span>`);
+    if(oR&&oR>=26)tags.push(`<span class="tag2 bad">attacco ${oR}°</span>`);
     if(r.rb.length){if(r.rbShare>=.62)tags.push('<span class="tag2 acc">RB1 chiaro</span>');
       else if(r.rbShare>=.42)tags.push('<span class="tag2 warn">backfield diviso</span>');
       else tags.push('<span class="tag2 warn">committee</span>')}

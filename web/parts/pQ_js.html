@@ -232,7 +232,7 @@ function renderDraftrev(){
 
 /* =================== LISTA PER IL PROSSIMO DRAFT =================== */
 const L7={pos:'ALL',flag:'ALL',own:'ALL',q:'',sort:'rank',dir:1};
-const FLAGL={giovane:'giovane','in crescita':'utilizzo in salita','finale forte':'finale forte',salto:'salto di qualità','età':'età','fragile':'fragile'};
+const FLAGL={giovane:'giovane','in crescita':'utilizzo in salita','finale forte':'finale forte',salto:'salto di qualità','età':'età','fragile':'fragile','sopra gli attesi':'sopra gli attesi','sotto gli attesi':'sotto gli attesi'};
 let notesTried=false;
 function loadNotes(){
   if(notesTried||!window.DWR_SERVER)return;notesTried=true;
@@ -269,19 +269,20 @@ function renderList27(){
     <div class="sc"><h4>Segnati da te</h4><div class="kv"><span>da prendere</span><b>${Object.values(N).filter(x=>x&&x.flag==='target').length}</b></div><div class="kv"><span>da evitare</span><b>${Object.values(N).filter(x=>x&&x.flag==='avoid').length}</b></div><div class="verd">${live?(flagged?'Restano per la draft room.':'Usa i bottoni nell\'ultima colonna.'):'Si segna solo nel sito locale.'}</div></div>`;
   const th=(k,l,num)=>`<th data-k="${k}" class="${L7.sort===k?'on':''}${num?' num':''}">${l}${L7.sort===k?(L7.dir<0?' ▼':' ▲'):''}</th>`;
   const own=r=>r.own===MY?'<span class="tag2" style="color:var(--k-me)">tuo</span>':r.own?`<span class="tag2">${abT(r.own)}</span>`:'<span class="tag2 acc">libero</span>';
-  const fl=r=>(r.flags||[]).map(f=>`<span class="tag2 ${f==='età'||f==='fragile'?'bad':'good'}">${FLAGL[f]||f}</span>`).join(' ');
+  const fl=r=>(r.flags||[]).map(f=>`<span class="tag2 ${f==='età'||f==='fragile'||f==='sopra gli attesi'?'bad':'good'}">${FLAGL[f]||f}</span>`).join(' ');
   const memo=r=>{const p=rp.get(r.id);return p&&(p.tags||[]).length?`<span class="tag2" title="etichette di Da ricordare: ${esc((p.tags||[]).join(', '))}">★ ${esc(p.tags[0])}${p.tags.length>1?' +'+(p.tags.length-1):''}</span>`:''};
-  el.innerHTML=`<thead><tr>${th('rank','#',1)}${th('posRank','Ruolo',1)}${th('tier','Gruppo',1)}<th>Giocatore</th>${th('age','Età',1)}<th>Ora</th>${th('pg','Punti/partita',1)}${th('vorp','Valore',1)}${th('ppg26','Quest\'anno',1)}${th('last','Ultime 6',1)}${th('ppg25','Anno prima',1)}${th('af','Età ×',1)}<th>Segnali</th><th>Tu</th></tr></thead><tbody>`+
+  el.innerHTML=`<thead><tr>${th('rank','#',1)}${th('posRank','Ruolo',1)}${th('tier','Gruppo',1)}<th>Giocatore</th>${th('age','Età',1)}<th>Ora</th>${th('pg','Punti/partita',1)}${th('vorp','Valore',1)}${th('ppg26','Quest\'anno',1)}${th('last','Ultime 6',1)}${th('xfp','Attesi (xFP)',1)}${th('tdoe','TD oltre attesi',1)}${th('ppg25','Anno prima',1)}${th('af','Età ×',1)}<th>Segnali</th><th>Tu</th></tr></thead><tbody>`+
     rows.map(r=>{const f=(N[r.id]||{}).flag;return`<tr class="${r.own===MY?'mine':''} ${r.tier===1?'t1':''}"><td class="num"><b>${r.rank}</b></td><td class="num" style="white-space:nowrap">${posTag(r.pos)}${r.posRank}</td><td class="num">${r.tier}</td>
       <td>${pName(r.id)} <span style="color:var(--k-muted)">${esc(r.nfl||'')}</span></td><td class="num">${r.age!=null?r.age+1:'—'}</td><td>${own(r)}</td>
       <td class="num"><b>${n1(r.pg)}</b></td><td class="num">${sgn0(r.vorp)}</td>
-      <td class="num">${r.ppg26!=null?n1(r.ppg26):'—'} <span style="color:var(--k-muted)">(${r.g26})</span></td><td class="num">${r.last!=null?n1(r.last):'—'}</td>
+      <td class="num">${r.ppg26!=null?n1(r.ppg26):'—'} <span style="color:var(--k-muted)">(${r.g26})</span></td><td class="num">${r.last!=null?n1(r.last):'—'}</td><td class="num">${r.xfp!=null?n1(r.xfp):'—'}</td><td class="num ${r.tdoe>=4?'bad':r.tdoe<=-2?'good':''}">${r.tdoe!=null?(r.tdoe>0?'+':'')+n1(r.tdoe):'—'}</td>
       <td class="num">${r.ppg25!=null?n1(r.ppg25):'—'} <span style="color:var(--k-muted)">(${r.g25})</span></td>
       <td class="num ${r.af>1.005?'good':r.af<0.995?'bad':''}">${r.af!=null?r.af.toFixed(2):'—'}</td>
       <td>${fl(r)} ${memo(r)}</td>
       <td><span class="l7-fl"><button class="t${f==='target'?' on':''}" data-fl="target" data-id="${r.id}" ${live?'':'disabled'} title="da prendere">sì</button><button class="a${f==='avoid'?' on':''}" data-fl="avoid" data-id="${r.id}" ${live?'':'disabled'} title="da evitare">no</button></span></td></tr>`}).join('')+'</tbody>';
   $('#l7-how').innerHTML=`<p>Per ogni QB, RB, WR e TE con partite vere: i punti a partita di quest'anno (punteggio della lega) e dell'anno prima (pesati la metà), tirati verso il livello di rimpiazzo del ruolo quando le partite sono poche (${Object.entries(NX.ref||{}).map(([p,v])=>p+' '+n1(v)).join(', ')} a partita). Le ultime sei partite pesano un quinto.</p>
     <p>Poi l'età della stagione prossima: i RB calano dai 26 anni, i WR dai 28, i TE dai 30, i QB dai 33; i giovani salgono. Chi ha saltato molte partite o ha un passato di infortuni ne gioca meno nel conto (14 su 16 invece di 15).</p>
+    <p><b>Attesi (xFP)</b>: punti a partita che un giocatore medio avrebbe fatto con le sue stesse occasioni. <b>TD oltre attesi</b>: molti TD sopra gli attesi di solito non si ripetono l'anno dopo. Sono segnali da leggere, non cambiano la classifica.</p>
     <p><b>Valore</b>: punti stagionali attesi meno quelli del rimpiazzo, cioè il ${Object.entries(NX.repl||{}).map(([p,v])=>p+' n. '+(v+1)).join(', ')} (in una lega a 4 squadre). Un nuovo <b>gruppo</b> comincia dove c'è un salto netto di punti a partita. Mancano i rookie e i cambi di squadra dell'estate: la lista va rivista prima del draft.</p>`;
 }
 document.addEventListener('click',e=>{
@@ -298,6 +299,22 @@ function weeklyAfter(id,from,to){
   const done=new Set(RV().weeks||[]);
   return((TOP.weekly||{})[String(id)]||[]).filter(r=>r[0]>=from&&r[0]<to&&done.has(r[0])).reduce((s,r)=>s+(r[1]||0),0);
 }
+/* effetto vero di una mossa: ogni giornata, la formazione migliore con la rosa di quel giorno contro
+   la migliore che avresti avuto senza la mossa (via il preso, dentro il lasciato). I punti fatti
+   altrove da chi in formazione non sarebbe mai entrato non contano. */
+const IDEAL=[['QB'],['RB'],['RB'],['WR'],['WR'],['TE'],['DST'],['K'],['RB','WR']];
+function idealPts(list){const used=new Set(),s=list.slice().sort((a,b)=>b[1]-a[1]);let t=0;
+  IDEAL.forEach(el=>{const i=s.findIndex((x,j)=>!used.has(j)&&el.includes(x[0]));if(i>=0){used.add(i);t+=Math.max(0,s[i][1])}});return t}
+function moveEffect(x,to){
+  let e=0;
+  (RV().weeks||[]).filter(w=>w>=x.week&&w<to).forEach(w=>{
+    const ros=((((TOP.lg||{}).byWeek||{})[String(w)]||{})[String(MY)]||[]).filter(r=>r.slot!=='IR');if(!ros.length)return;
+    const has=new Set(ros.map(r=>r.id)),a=ros.map(r=>[posOf(r.id),r.act||0]);
+    const b=ros.filter(r=>!(x.add||[]).includes(r.id)).map(r=>[posOf(r.id),r.act||0])
+      .concat((x.drop||[]).filter(id=>!has.has(id)).map(id=>[posOf(id),weeklyAfter(id,w,w+1)]));
+    e+=idealPts(a)-idealPts(b)});
+  return e;
+}
 function diaryRows(){
   const tx=TX().filter(x=>x.team===MY).slice().reverse(),rp=RPL(),END=99;
   /* fin dove conta una mossa: fino a quando quel giocatore esce o rientra */
@@ -310,10 +327,11 @@ function diaryRows(){
     const drops=(x.drop||[]).map(id=>{const p=rp.get(id),to=nextAdd(id,x.date),after=weeklyAfter(id,x.week,to);const riv={};
       Object.entries((p||{}).byWeek||{}).forEach(([w,v])=>{w=+w;if(w>=x.week&&w<to&&v[0]&&v[0]!==MY&&v[1])riv[v[0]]=(riv[v[0]]||0)+(v[2]||0)});
       return{id,after,riv}});
-    const gain=sum(adds.map(a=>a.pts)),lost=sum(drops.map(d=>d.after)),net=gain-lost;
+    const gain=sum(adds.map(a=>a.pts)),lost=sum(drops.map(d=>d.after));
+    const net=moveEffect(x,Math.min(END,...(x.add||[]).map(id=>nextDrop(id,x.date))));
     const rivPts=sum(drops.flatMap(d=>Object.values(d.riv)));
     const last=Math.max(0,...(RV().weeks||[]));
-    const vd=x.week>last?['n','da vedere']:gain>=40&&net>=0?['g','ottima']:net>=0?['g','buona']:net<-25||rivPts>25?['b','da rivedere']:['n','pari'];
+    const vd=x.week>last?['n','da vedere']:net>=25?['g','ottima']:net>=5?['g','buona']:net<=-15?['b','da rivedere']:rivPts>40?['b','regalo a un rivale']:['n','pari'];
     return{x,adds,drops,gain,lost,net,vd};
   }).reverse();
 }
@@ -324,12 +342,12 @@ function renderDiary(){
   const lostG=weeks.filter(w=>{const g=((TOP.lg||{}).games||[]).find(g=>g.w===w&&(g.h===MY||g.a===MY));if(!g)return false;
     const me=g.h===MY?g.hp:g.ap,op=g.h===MY?g.ap:g.hp,b=(tw[String(w)]||{}).best;return me<op&&b>op});
   const nm=r=>r?r.adds.map(a=>esc(nameOf(a.id))).join(', ')||'—':'—';
-  $('#dy-strip').innerHTML=`<div class="sc"><h4>Mosse</h4><div class="kv"><span>in stagione</span><b>${rows.length}</b></div><div class="kv"><span>saldo</span><b>${sgn0(sum(rows.map(r=>r.net)))}</b></div></div>
+  $('#dy-strip').innerHTML=`<div class="sc"><h4>Mosse</h4><div class="kv"><span>in stagione</span><b>${rows.length}</b></div><div class="kv"><span>effetto sulla formazione</span><b>${sgn0(sum(rows.map(r=>r.net)))}</b></div></div>
     <div class="sc" style="border-top-color:var(--live)"><h4>La migliore</h4><div class="kv"><span>${nm(best)}</span><b>${best?sgn0(best.net):''}</b></div><div class="verd">${best?`giornata ${best.x.week}`:''}</div></div>
     <div class="sc" style="border-top-color:var(--offline)"><h4>La peggiore</h4><div class="kv"><span>${worst?worst.drops.map(d=>'lasciato '+esc(nameOf(d.id))).join(', '):'—'}</span><b>${worst?sgn0(worst.net):''}</b></div><div class="verd">${worst?`giornata ${worst.x.week}`:''}</div></div>
     <div class="sc" style="border-top-color:var(--delayed)"><h4>Panchina</h4><div class="kv"><span>punti lasciati</span><b>${n0(left)}</b></div><div class="kv"><span>sfide perse evitabili</span><b>${lostG.length}</b></div></div>`;
   const L=(list,f)=>list.map(f).join('<br>')||'—';
-  $('#dy-moves').innerHTML=`<thead><tr><th>Data</th><th>Tipo</th><th>Preso</th><th class="num">Per te da titolare</th><th>Lasciato</th><th class="num">Fatti dopo</th><th>Finito a</th><th class="num">Saldo</th><th>Giudizio</th></tr></thead><tbody>`+
+  $('#dy-moves').innerHTML=`<thead><tr><th>Data</th><th>Tipo</th><th>Preso</th><th class="num">Per te da titolare</th><th>Lasciato</th><th class="num">Fatti dopo</th><th>Finito a</th><th class="num" title="formazione migliore con la mossa meno formazione migliore senza, giornata per giornata">Effetto</th><th>Giudizio</th></tr></thead><tbody>`+
     rows.map(r=>`<tr><td>${fmtD(r.x.date)} <span style="color:var(--k-muted)">g${r.x.week}</span></td><td>${r.x.type==='WAIVER'?'waiver':'svincolato'}</td>
       <td>${L(r.adds,a=>`${posTag(posOf(a.id))} ${pName(a.id)}${a.still?'':' <span style="color:var(--k-muted)">(poi tagliato)</span>'}`)}</td>
       <td class="num">${L(r.adds,a=>`${n1(a.pts)} <span style="color:var(--k-muted)">(${a.st})</span>`)}</td>
@@ -344,8 +362,8 @@ function renderDiary(){
       const res=me==null?'—':me>op?`<span style="color:var(--live)">vinta</span> con ${abT(o)}`:`<span style="color:var(--offline)">persa</span> con ${abT(o)}${t.best>op?' <b style="color:var(--delayed)">· con la migliore vincevi</b>':''}`;
       return`<tr><td class="num">${w}</td><td class="num">${n1(t.tot)}</td><td class="num">${n1(t.best)}</td><td class="num ${t.left>25?'bad':''}">${n1(t.left)}</td><td>${res} ${me!=null?`<span style="color:var(--k-muted)">${n1(me)}-${n1(op)}</span>`:''}</td></tr>`}).join('')+'</tbody>';
   const mk=rv.market||{};
-  $('#dy-market').innerHTML=`<thead><tr><th>Squadra</th><th class="num">Mosse</th><th class="num">Portati</th><th class="num">Persi</th><th class="num">Saldo</th></tr></thead><tbody>`+
-    TEAMS().map(t=>{const m=mk[t]||{};return`<tr class="${t===MY?'mine':''}"><td><span style="color:${colT(t)}">●</span> ${nmT(t)}</td><td class="num">${m.moves||0}</td><td class="num">${n0(m.gain||0)}</td><td class="num">${n0(m.lost||0)}</td><td class="num ${m.net>0?'good':m.net<0?'bad':''}"><b>${sgn0(m.net)}</b></td></tr>`}).join('')+'</tbody>';
+  $('#dy-market').innerHTML=`<thead><tr><th>Squadra</th><th class="num">Movimenti</th><th class="num">Portati</th><th class="num">Fatti dai lasciati</th></tr></thead><tbody>`+
+    TEAMS().map(t=>{const m=mk[t]||{};return`<tr class="${t===MY?'mine':''}"><td><span style="color:${colT(t)}">●</span> ${nmT(t)}</td><td class="num">${m.moves||0}</td><td class="num">${n0(m.gain||0)}</td><td class="num">${n0(m.lost||0)}</td></tr>`}).join('')+'</tbody>';
 }
 
 if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{if(!partial&&!$('#view-rivali').hidden)renderBlock()});

@@ -1,1 +1,4 @@
-<script>window.TOPINA=__BUNDLE__;</script>
+<script>window.TOPINA=__BUNDLE__;
+/* cognome da mostrare nelle etichette corte: senza Jr./III, e "Vikings" per "Vikings D/ST" */
+window.DWR_LAST=n=>{const a=String(n||'').replace(/\s+D\/ST$/,'').replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/,'').split(' ');return/^St\.?$/.test(a[a.length-2])?a.slice(-2).join(' '):a[a.length-1]};
+</script>

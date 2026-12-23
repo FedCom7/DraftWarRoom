@@ -60,7 +60,10 @@ def played(pos, r):
     return r[13] is not None or (r[1] or 0) != 0 or (r[3] or 0) > 0 or (r[7] or 0) > 0 or (r[10] or 0) > 0
 
 
-def build(season, pool, weekly, wlab, frailty, week_now):
+def build(season, pool, weekly, wlab, frailty, week_now, lab=None):
+    # punti attesi dalle occasioni (nfl_lab): dicono quanto della stagione si può ripetere
+    lk = [m[0] for m in (lab or {}).get("pm", [])]
+    lv = lambda pid, k: ((((lab or {}).get("players") or {}).get(str(pid)) or {}).get("s") or [None] * len(lk))[lk.index(k)] if k in lk else None
     prev = prev_ppg(season - 1)
     wp = (wlab or {}).get("players") or {}
     done = max(1, week_now - 1)
@@ -111,6 +114,11 @@ def build(season, pool, weekly, wlab, frailty, week_now):
             flags.append("finale forte")
         if r["ppg25"] and r["ppg26"] and r["g25"] >= 6 and r["g26"] >= 6 and r["ppg26"] > r["ppg25"] * 1.35:
             flags.append("salto")
+        ov = lv(p["id"], "fpoe")
+        if ov is not None and r["g26"] >= 6 and ov >= 2.5:
+            flags.append("sopra gli attesi")
+        if ov is not None and r["g26"] >= 6 and ov <= -1.5:
+            flags.append("sotto gli attesi")
         r.update(pg=pg, af=af, games=games, season=pg * games, fragile=fragile, flags=flags)
     out = []
     for pos in POS:
@@ -133,6 +141,7 @@ def build(season, pool, weekly, wlab, frailty, week_now):
                     "exp": p.get("exp"), "own": p.get("own") or 0, "rank": i + 1, "posRank": r["posRank"],
                     "tier": r["tier"], "pg": rnd(r["pg"]), "pts": rnd(r["season"], 0), "vorp": rnd(r["vorp"], 0),
                     "ppg26": rnd(r["ppg26"]), "g26": r["g26"], "last": rnd(r["last"]), "ppg25": rnd(r["ppg25"]),
-                    "g25": r["g25"], "af": rnd(r["af"], 2), "cv": rnd(r["cv"], 2), "flags": r["flags"]})
+                    "g25": r["g25"], "af": rnd(r["af"], 2), "cv": rnd(r["cv"], 2),
+                    "xfp": rnd(lv(p["id"], "xfp")), "fpoe": rnd(lv(p["id"], "fpoe")), "tdoe": rnd(lv(p["id"], "tdoe")), "flags": r["flags"]})
     return {"season": season + 1, "from": season, "week": week_now, "ref": {k: rnd(v) for k, v in ref.items()},
             "repl": REPL, "rows": res}

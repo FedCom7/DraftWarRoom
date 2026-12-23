@@ -255,12 +255,14 @@ const SHARED_ALL=[['profiles','Profili'],['compare','Confronto']];
 const BLOCKS={
   draft:{label:'Draft',def:'console',own:[['console','Draft room',['console']],['value','Value board',['value']],['scarcity','Scarsità & VORP',['scarcity']],['rivals','Avversari',['rivals']]],
     shared:[...SHARED_ALL,['schedule','Calendario'],['depth','Reparti NFL']]},
-  season:{label:'Stagione',def:'week',own:[['week','Plancia',['week']],['lineup','Formazione',['lineup','matchup']],['waiver','Mercato',['waiver','trades','rivali']],
-    ['myteam','Rosa',['myteam']],['teams','Lega',['teams','campionato','review']],['nfl','NFL',['nfl','nflleague','depth','schedule']]],shared:SHARED_ALL},
+  season:{label:'Stagione',def:'week',own:[['week','Plancia',['week']],['lineup','Formazione',['lineup','startsit','matchup']],['waiver','Mercato',['waiver','trades','rivali']],
+    ['myteam','Rosa',['myteam']],['players','Giocatori',['players','profiles','compare','without','signals']],['teams','Lega',['teams','campionato','review']],['nfl','NFL',['nfl','nflteams','nflleague','schedule']]],shared:[]},
   archive:{label:'Archivio',def:'memo',own:[['memo','Da ricordare',['memo']],['history','Storico',['history']],['draftrev','Draft review',['draftrev']],
     ['list27','Lista 2027',['list27']],['diary','Diario delle mosse',['diary']]],shared:SHARED_ALL}};
 const TABL={lineup:'Formazione e titolo',matchup:'Sfida della settimana',waiver:'Waiver',trades:'Scambi',rivali:'Rivali',
-  teams:'Classifica e live',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',depth:'Reparti NFL',schedule:'Calendario'};
+  teams:'Classifica e live',campionato:'Andamento',review:'Analisi squadre',nfl:'Partite',nflleague:'Lega NFL',depth:'Reparti NFL',schedule:'Calendario',startsit:'Chi schiero',players:'Metriche',profiles:'Dossier',compare:'Confronto',without:'Con e senza',signals:'Cosa conta',nflteams:'Squadre NFL'};
+window.DWR_CURBLOCK=()=>curBlock;
+window.DWR_PAGES=()=>Object.values(BLOCKS).flatMap(b=>b.own.flatMap(([,l,vs])=>vs.map(v=>[v,vs.length>1?(TABL[v]||l)+' · '+l:l])));
 const exists=v=>v==='plan'||!!document.getElementById('view-'+v);
 /* le pagine e le schede che non esistono (ancora) non si mostrano */
 Object.values(BLOCKS).forEach(b=>{b.own=b.own.map(([g,l,vs])=>[g,l,vs.filter(exists)]).filter(x=>x[2].length);b.shared=b.shared.filter(x=>exists(x[0]))});

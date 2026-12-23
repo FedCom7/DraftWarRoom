@@ -98,10 +98,11 @@ le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 ## Navigazione: tre blocchi
 
 - **Draft**: draft room, value board, scarsità, avversari al draft.
-- **Stagione**, sei pagine (quelle con più schede mostrano una seconda riga):
-  Plancia · Formazione (Formazione e titolo, Sfida della settimana) · Mercato (Waiver,
-  Scambi, Rivali) · Rosa · Lega (Classifica e live, Andamento, Analisi squadre) · NFL
-  (Partite, Lega NFL, Reparti NFL, Calendario).
+- **Stagione**, sette pagine (quelle con più schede mostrano una seconda riga):
+  Plancia · Formazione (Formazione e titolo, Chi schiero, Sfida della settimana) · Mercato (Waiver,
+  Scambi, Rivali) · Rosa · Giocatori (Metriche, Dossier, Confronto, Con e senza, Cosa conta) ·
+  Lega (Classifica e live, Andamento, Analisi squadre) · NFL
+  (Partite, Squadre NFL, Lega NFL, Calendario). Reparti NFL resta nel blocco Draft.
 - **Archivio**: Da ricordare, Storico, Draft review, Lista per il prossimo draft, Diario
   delle mosse.
 
@@ -111,6 +112,29 @@ esiste la sua vista `view-{id}`. Ogni pagina della Stagione passa dal **motore u
 finale e titolo in Plancia, Formazione, Sfida, Rosa, Classifica e Analisi squadre. Il motore
 ricalcola solo quando cambiano dati, rose o punteggi live, e in sottofondo prova i liberi
 per il titolo.
+
+La ricerca in alto (`#gs-q`) apre giocatori, squadre NFL e pagine. Waiver, Rosa e Andamento
+sono divise in schede interne (`ptabs` in `web/parts/pS_ui.html`).
+
+## Laboratorio NFL (`scripts/nfl_lab.py`, `web/parts/pX_*.html`)
+
+Tutte le metriche di giocatore e di squadra, calcolate dal play-by-play nflverse con le note
+FTN, i dati avanzati PFR e i punti attesi ffopportunity (`data/raw/nflverse/`: `ftn_charting_*`,
+`pfr_*`, `ep_weekly_*`; se un file manca restano vuote solo le sue voci). Le definizioni sono
+nelle liste `PM` (giocatori) e `TM` (squadre). Esce come `web/data/nfllab.js`.
+
+- **Metriche**: percentili fra i giocatori del ruolo con almeno 5 punti attesi a partita.
+- **Dossier**: i Profili fuori dal blocco Draft.
+- **Chi schiero**: stima del motore più l'incrocio. La difesa è corretta per gli attacchi
+  affrontati e divisa per posto (WR1, WR2, altri WR, corse e ricezioni dei RB).
+- **Squadre NFL**: attacco e difesa, e la sfida con il prossimo avversario.
+- **Con e senza**: i compagni quando un giocatore manca (almeno due partite).
+- **Cosa conta**: correlazione di ogni metrica con i punti della partita dopo e con lo scarto
+  dalla proiezione ESPN. Quasi nulla aggiunge qualcosa alla proiezione: per questo le metriche
+  spiegano e fanno da spareggio, ma non cambiano la stima del motore.
+
+La Lista per il prossimo draft mostra punti attesi e touchdown oltre gli attesi, senza
+usarli nella classifica.
 
 ## Plancia (`#week`, `web/parts/pU_*.html`)
 
@@ -161,7 +185,8 @@ giornata dalla corrente alla finale, e i liberi che alzano la probabilità di ti
   partite 35%; nella giornata in corso la proiezione viva), deviazione standard dai suoi
   tabellini riportata al livello di oggi e ristretta verso il σ/media tipico del ruolo,
   floor e ceiling al 10° e 90° percentile, probabilità di giocare dallo stato del bollettino.
-  Chi è in dubbio vale la miscela fra lui e la miglior riserva della panchina.
+  Chi è in dubbio vale la miscela fra lui e la miglior riserva della panchina che gioca
+  abbastanza tardi da poter ancora entrare quando escono gli inattivi (90 minuti prima).
 - **Avversario** (`scripts/matchup_lab.py`, in `console.json` come `mlab`): la proiezione ESPN
   conosce già la difesa, la forma no. Per QB/RB/WR/TE la forma si moltiplica per
   1 + b·(difesa − 1) + c·(Vegas − 1): *difesa* = punti PPR concessi al ruolo rispetto alla

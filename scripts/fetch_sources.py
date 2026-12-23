@@ -161,6 +161,20 @@ def main():
              get(f"{NFLVERSE}/nextgen_stats/ngs_{kind}.csv.gz"), f"next gen {kind}")
     save(f"nflverse/pbp_{y}.csv.gz",
          get(f"{NFLVERSE}/pbp/play_by_play_{y}.csv.gz"), "play-by-play")
+    # Laboratorio NFL (scripts/nfl_lab.py): note FTN giocata per giocata, pressioni e yard
+    # dopo il contatto di PFR, punti attesi per occasione di ffopportunity. Se uno manca
+    # si tiene quello di prima: il laboratorio funziona anche con meno fonti.
+    for name, url in (
+            ("ftn_charting", f"{NFLVERSE}/ftn_charting/ftn_charting_{y}.csv"),
+            ("pfr_rec", f"{NFLVERSE}/pfr_advstats/advstats_week_rec_{y}.csv"),
+            ("pfr_rush", f"{NFLVERSE}/pfr_advstats/advstats_week_rush_{y}.csv"),
+            ("pfr_pass", f"{NFLVERSE}/pfr_advstats/advstats_week_pass_{y}.csv"),
+            ("pfr_def", f"{NFLVERSE}/pfr_advstats/advstats_week_def_{y}.csv"),
+            ("ep_weekly", f"https://github.com/ffverse/ffopportunity/releases/download/latest-data/ep_weekly_{y}.csv")):
+        try:
+            save(f"nflverse/{name}_{y}.csv", get(url), f"{name} {y}")
+        except RuntimeError as err:
+            print(f"  {name} {y} non disponibile: {err}")
     save("nflverse/games.csv",
          get("https://github.com/nflverse/nfldata/raw/master/data/games.csv"), "risultati NFL")
 

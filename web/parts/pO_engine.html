@@ -191,11 +191,13 @@ function makeCtx(players,w,opps){
   const back={};POSS.forEach(pos=>{back[pos]=it.map((x,i)=>i).filter(i=>el(pos).includes(it[i].p.pos)&&!it[i].d.lock&&it[i].d.a>=0.99).sort((a,b)=>it[b].d.mu-it[a].d.mu)});
   return{it,cov,xo,opps:opps||[],w,back,banned:new Set()};
 }
+/* gli inattivi escono 90 minuti prima della partita: una riserva che ha già iniziato a quell'ora è bloccata */
+const inTime=(p,q,w)=>{const a=kickOf(p.nfl,w),b=kickOf(q.nfl,w);return!a||!b||b-a>=-90*60000};
 function evalSet(ctx,idx){
   let mu=0,v=0;const it=ctx.it;
   for(let a=0;a<idx.length;a++){const i=idx[a],d=it[i].d;let m=d.mu,vi=d.v;
     if(d.a>0&&d.a<1&&!d.lock){   // in dubbio: se non gioca lo sa prima e mette la riserva
-      const b=ctx.back[it[i].p.pos].find(j=>!idx.includes(j)&&!ctx.banned.has(j));
+      const b=ctx.back[it[i].p.pos].find(j=>!idx.includes(j)&&!ctx.banned.has(j)&&inTime(it[i].p,it[j].p,ctx.w));
       if(b!=null){const bd=it[b].d;m=d.a*d.mu0+(1-d.a)*bd.mu;vi=d.a*d.sd0*d.sd0+(1-d.a)*bd.v+d.a*(1-d.a)*(d.mu0-bd.mu)**2}}
     mu+=m;v+=vi;
     for(let b=a+1;b<idx.length;b++)v+=2*ctx.cov[i][idx[b]];
@@ -482,12 +484,12 @@ function ensure(force){
 
 window.DWR_ENG={ensure,res:()=>RES,odds:()=>ODDS,outlook,lineupRows,
   waiver:()=>WSTATE,runWaiver,onWaiver:f=>WCB.add(f),usableWeeks,
-  stats,CV,RHO,rho,dist,matchupOf,MLAB,muParts,injNow,roster,gameOf,kickOf,stateOf,oppTxt,anyStarted,
+  inTime,stats,CV,RHO,rho,dist,matchupOf,MLAB,muParts,injNow,roster,gameOf,kickOf,stateOf,oppTxt,anyStarted,
   makeCtx,evalSet,optimize,locks,teamLine,h2h,TEAMS,seeding,bracket,gameAt,done,winnerOf,semiWin,oppsForTeam,
   PHASE,W0,LASTW,POW,REG,SLOTLAB,POS4,POSS,OUTS,LROW:()=>LROW};
 
 /* ogni cambio pagina (e ogni giro del live) passa dal motore, solo per le pagine di stagione */
-const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali']);
+const SEASON=new Set(['week','lineup','myteam','teams','campionato','nfl','nflleague','matchup','waiver','trades','history','review','memo','rivali','startsit','players','profiles','compare','without','nflteams']);
 const prev=window.DWR_VIEW;
 if(prev)window.DWR_VIEW=v=>{if(SEASON.has(v)){try{ensure()}catch(e){console.error('motore',e)}}prev(v)};
 const h=(location.hash||'').slice(1);

@@ -128,7 +128,7 @@ function healthTags(p){
   if(a&&a.wopr>=0.6)t.push('<span class="tag2 good">WOPR alto</span>');
   if(T&&T.td>=2.6)t.push('<span class="tag2 good">squadra che segna molto</span>');
   const qb=qbOf(p.nfl);
-  if(['WR','TE','RB'].includes(p.pos)&&qb&&OUT.includes(qb.inj))t.push(`<span class="tag2 bad">QB ${esc(qb.name.split(' ').slice(-1)[0])} ${qb.inj}</span>`);
+  if(['WR','TE','RB'].includes(p.pos)&&qb&&OUT.includes(qb.inj))t.push(`<span class="tag2 bad">QB ${esc(window.DWR_LAST(qb.name))} ${qb.inj}</span>`);
   const r=teamRank(p.nfl);
   if(r&&r<=8)t.push('<span class="tag2 good">attacco top 8</span>');
   else if(r&&r>=25)t.push('<span class="tag2 warn">attacco debole</span>');
@@ -136,7 +136,7 @@ function healthTags(p){
   if(s!=null&&s>=1.08)t.push('<span class="tag2 good">calendario facile</span>');
   else if(s!=null&&s<=0.92)t.push('<span class="tag2 warn">calendario duro</span>');
   const ah=ahead(p);
-  if(ah.length&&['RB','WR','TE'].includes(p.pos)&&ah[0].proj>p.proj*1.25)t.push(`<span class="tag2 warn">dietro a ${esc(ah[0].name.split(' ').slice(-1)[0])}</span>`);
+  if(ah.length&&['RB','WR','TE'].includes(p.pos)&&ah[0].proj>p.proj*1.25)t.push(`<span class="tag2 warn">dietro a ${esc(window.DWR_LAST(ah[0].name))}</span>`);
   return t.join('')
 }
 /* ---------- bisogni di reparto ---------- */
@@ -198,7 +198,7 @@ function waiverReasons(p,w){
   if(p.car26>=12)r.push(`${n1(p.car26)} corse a gara`);
   if(p.snap26>=75)r.push(`${n0(p.snap26)}% snap`);
   if(p.tsh26!=null&&p.tsh25!=null&&p.tsh26-p.tsh25>=4)r.push(`target +${n1(p.tsh26-p.tsh25)} punti rispetto al 2025`);
-  if(w.ah.length&&OUT.includes(w.ah[0].inj))r.push(`${esc(w.ah[0].name.split(' ').slice(-1)[0])} è ${w.ah[0].inj}: eredita il ruolo`);
+  if(w.ah.length&&OUT.includes(w.ah[0].inj))r.push(`${esc(window.DWR_LAST(w.ah[0].name))} è ${w.ah[0].inj}: eredita il ruolo`);
   if(!w.ah.length&&['RB','WR','TE'].includes(p.pos))r.push('primo del suo reparto per proiezione');
   const tr=teamRank(p.nfl);
   if(tr<=8)r.push(`attacco ${tr}° per EPA`);
@@ -291,7 +291,7 @@ function renderMyTeam(){
   $('#mt-bye').innerHTML=!Object.keys(byeMap).length?'<p class="cn" style="color:var(--live)">Nessun bye da qui alla fine della stagione.</p>':Object.keys(byeMap).sort((a,b)=>a-b).map(w=>{
     const pl=byeMap[w],st=pl.filter(p=>lineup(+w).rows.every(r=>!r.x||r.x.p.id!==p.id));
     return`<div class="mrow" style="grid-template-columns:86px 1fr auto"><span class="l">Sett. ${w}</span>
-      <span style="font-size:11.5px;color:var(--k-muted)">${pl.map(p=>`<span class="pos pos-${p.pos}" style="margin-right:3px">${p.pos}</span>${esc(p.name.split(' ').slice(-1)[0])}`).join(' · ')}</span>
+      <span style="font-size:11.5px;color:var(--k-muted)">${pl.map(p=>`<span class="pos pos-${p.pos}" style="margin-right:3px">${p.pos}</span>${esc(window.DWR_LAST(p.name))}`).join(' · ')}</span>
       <span class="v" style="color:${pl.length>=4?'var(--offline)':pl.length>=3?'var(--delayed)':'var(--k-muted)'}">${pl.length}</span></div>`}).join('');
 
   $('#mt-roster').innerHTML=`<thead><tr><th>Giocatore</th><th>Pos</th><th class="num" title="proiezione ESPN sul resto della stagione, a partita">ESPN/g</th><th class="num">Reale '26</th><th class="num">Δ</th><th class="num">Tgt/g</th><th class="num">Tgt share</th><th class="num">Quota corse</th><th class="num">Snap</th><th class="num">TD</th><th class="num">SOS 3</th></tr></thead><tbody>`+
@@ -320,8 +320,8 @@ function renderMyTeam(){
         <td>${r.opp?esc(TBY.get(r.opp).name):r.po?'<span style="color:var(--k-muted)">da definire</span>':'—'}</td>
         <td class="num"><b>${n1(r.tot)}</b></td><td class="num" style="color:var(--k-muted)">${r.ot!=null?n1(r.ot):'—'}</td>
         <td class="num" style="color:${r.prob==null?'var(--k-muted)':r.prob>=0.6?'var(--live)':r.prob<=0.4?'var(--offline)':'var(--k-ink)'}">${r.prob==null?'—':Math.round(r.prob*100)+'%'}</td>
-        <td style="white-space:normal">${r.holes.length?r.holes.map(h=>`<span class="tag2 bad">${h.lab} ${h.p?esc(h.p.name.split(' ').slice(-1)[0])+(h.p.bye===r.w?' (bye)':h.p.inj?' ('+h.p.inj+')':''):'scoperto'}</span>`).join(' '):'<span style="color:var(--live)">formazione completa</span>'}
-          ${r.byes.filter(p=>!r.holes.some(h=>h.p&&h.p.id===p.id)).length?`<span style="color:var(--k-muted);font-size:11.5px"> · in bye anche ${r.byes.filter(p=>!r.holes.some(h=>h.p&&h.p.id===p.id)).map(p=>esc(p.name.split(' ').slice(-1)[0])).join(', ')}</span>`:''}</td></tr>`).join('')+'</tbody>';
+        <td style="white-space:normal">${r.holes.length?r.holes.map(h=>`<span class="tag2 bad">${h.lab} ${h.p?esc(window.DWR_LAST(h.p.name))+(h.p.bye===r.w?' (bye)':h.p.inj?' ('+h.p.inj+')':''):'scoperto'}</span>`).join(' '):'<span style="color:var(--live)">formazione completa</span>'}
+          ${r.byes.filter(p=>!r.holes.some(h=>h.p&&h.p.id===p.id)).length?`<span style="color:var(--k-muted);font-size:11.5px"> · in bye anche ${r.byes.filter(p=>!r.holes.some(h=>h.p&&h.p.id===p.id)).map(p=>esc(window.DWR_LAST(p.name))).join(', ')}</span>`:''}</td></tr>`).join('')+'</tbody>';
     seasonChart(ol);
     const bad=ol.filter(r=>r.holes.length);
     const n=$('#mt-season-note');
@@ -360,7 +360,7 @@ function divBars(el,rows,o){
 }
 function readPanels(ros,nd,startersIds){
   const C=window.DWRC;if(!C)return;
-  const last=n=>n.split(' ').slice(-1)[0];
+  const last=window.DWR_LAST;
   /* 1. reparti: somma delle proiezioni dei titolari di reparto, in % della media degli altri tre */
   const ord=['QB','RB','WR','TE','K','DST'];
   const ur=ord.filter(p=>nd[p]).map(p=>({l:p==='DST'?'D/ST':p,v:nd[p].ratio*100,tip:`${p}|${n0(nd[p].mine)} punti proiettati contro ${n0(nd[p].avg)} di media degli altri tre`}));
@@ -516,7 +516,7 @@ function usageScatter(){
   g+=`<text x="${C.fx(X(mx)-4)}" y="${C.fx(Math.max(T+10,Y(k*mx)-6))}" fill="${C.MUTED}" font-size="9.5" text-anchor="end">${n1(k)} punti per opportunità</text>`;
   pl.sort((a,b)=>(a.p.own===MY)-(b.p.own===MY)).forEach(x=>{const me=x.p.own===MY,cx=X(x.o),cy=Y(x.y);
     g+=`<circle cx="${C.fx(cx)}" cy="${C.fx(cy)}" r="${me?5.5:4}" fill="${me?C.TEAMCOL[MY]:'#7C8996'}" opacity="${me?1:.55}" stroke="${C.SURF}" stroke-width="1.5" data-tip="${C.attr(x.p.name+' · '+x.p.pos+' '+x.p.nfl)}|${n1(x.y)} punti con ${n1(x.o)} opportunità a partita|${n1(x.y/Math.max(0.1,x.o))} punti per opportunità (lega ${n1(k)})|${me?'tuo':TBY.get(x.p.own).name}"/>`;
-    if(me)g+=`<text x="${C.fx(cx+7)}" y="${C.fx(cy+3.5)}" fill="${C.INK}" font-size="9.5" pointer-events="none">${esc(x.p.name.split(' ').slice(-1)[0])}</text>`});
+    if(me)g+=`<text x="${C.fx(cx+7)}" y="${C.fx(cy+3.5)}" fill="${C.INK}" font-size="9.5" pointer-events="none">${esc(window.DWR_LAST(x.p.name))}</text>`});
   el.innerHTML=C.svg(W,H,g,'Utilizzo contro punti');
 }
 window.DWR_USAGE={usage,corr,mean,sdv};
@@ -531,7 +531,7 @@ function seasonChart(ol){
     const cx=L+gw*(i+0.5);
     if(r.po)g+=`<rect x="${C.fx(L+gw*i+1)}" y="${T-22}" width="${C.fx(gw-2)}" height="${H-B-T+22}" fill="#F2D82E" opacity=".05" rx="4"/>`;
     const bar=(x,v,c,tip)=>`<rect x="${C.fx(x)}" y="${C.fx(Y(v))}" width="${C.fx(bw)}" height="${C.fx(Math.max(0,H-B-Y(v)))}" rx="4" fill="${c}" data-tip="${C.attr(tip)}"/>`;
-    const holes=r.holes.length?'|buchi: '+r.holes.map(h=>h.lab+(h.p?' '+h.p.name.split(' ').slice(-1)[0]:'')).join(', '):'';
+    const holes=r.holes.length?'|buchi: '+r.holes.map(h=>h.lab+(h.p?' '+window.DWR_LAST(h.p.name):'')).join(', '):'';
     if(r.ot!=null){
       g+=bar(cx-bw-1,r.tot,C.TEAMCOL[MY],`Settimana ${r.w} · tu|${n1(r.tot)} punti attesi${holes}`);
       g+=bar(cx+1,r.ot,C.TEAMCOL[r.opp]||'#7C8996',`Settimana ${r.w} · ${TBY.get(r.opp).name}|${n1(r.ot)} punti attesi`);
@@ -625,7 +625,7 @@ function volumeChart(list){
   });
   pts.filter(x=>!x.p.own).sort((a,b)=>b.s-a.s).slice(0,5).forEach(x=>{
     const p=x.p,cx=X(vol(p)),cy=Y(p.ppg26);
-    s+=`<text x="${(cx+7).toFixed(1)}" y="${(cy+3).toFixed(1)}" fill="#C9D3DD" font-size="9.5" data-pid="${p.id}">${esc(p.name.split(' ').slice(-1)[0])}</text>`;
+    s+=`<text x="${(cx+7).toFixed(1)}" y="${(cy+3).toFixed(1)}" fill="#C9D3DD" font-size="9.5" data-pid="${p.id}">${esc(window.DWR_LAST(p.name))}</text>`;
   });
   $('#wv-chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Volume contro produzione">${s}</svg>`;
   $('#wv-lg').innerHTML=['QB','RB','WR','TE'].map(p=>`<span><i style="background:${POSC[p]};width:9px;height:9px;border-radius:50%"></i>${p}</span>`).join('')+'<span><i style="background:#3A4654;width:9px;height:9px;border-radius:50%"></i>già in una rosa</span>';

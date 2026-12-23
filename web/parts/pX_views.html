@@ -1,0 +1,105 @@
+<style>
+/* ---------- laboratorio NFL: metriche, incroci, squadre ---------- */
+.lx .flt{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.lx .flt .chips{display:flex;gap:3px;flex-wrap:wrap}
+.lx .flt .chips button{padding:4px 9px;font-size:11.5px}
+.lx .flt>span,.lx .flt>label{font-size:12px;color:var(--k-muted);display:flex;gap:6px;align-items:center}
+.lx .hm td.num{padding:4px 8px}
+.lx .hm th[data-k]{cursor:pointer}.lx .hm th.on{color:var(--k-y)}
+.lx .hm td .l4{display:block;font-size:10px;color:var(--k-muted);line-height:1.1}
+.lx .hm tr.clk{cursor:pointer}.lx .hm tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--k-y)}
+.lx .pb-r{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 58px 34px;gap:8px;align-items:center;font-size:12px;padding:3px 0}
+.lx .pb-r .t{height:8px;border-radius:4px;background:var(--k-p2);position:relative}
+.lx .pb-r .t i{position:absolute;left:0;top:0;height:100%;border-radius:4px}
+.lx .pb-r .t u{position:absolute;top:-2px;width:2px;height:12px;background:var(--k-ink)}
+.lx .pb-r .v{text-align:right;font:600 12px var(--mono)}.lx .pb-r .p{text-align:right;color:var(--k-muted);font:500 11px var(--mono)}
+.lx .hm td:first-child{white-space:nowrap}.lx .hm th{white-space:normal;vertical-align:bottom;line-height:1.25}
+.lx .tscroll .hm th:first-child,.lx .tscroll .hm td:first-child{position:sticky;left:0;background:var(--k-p);z-index:1}
+.lx a{color:var(--k-y)}
+.lx p.cn{font-size:12px;color:var(--k-muted)}
+.lx .pb-g{font:600 10.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--k-muted);margin:0;padding:12px 0 4px}
+.lx .pb-cols{columns:2 320px;column-gap:24px}.lx .pb-cols>div{break-inside:avoid}
+.lx .edges{display:flex;flex-wrap:wrap;gap:3px}
+.lx .edges .tag2{margin:0;white-space:normal;line-height:1.35}
+.lx .cmp3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.lx .cmp3 .sc{margin:0}
+.lx .cmp3 .big{font:700 30px/1 var(--display);color:var(--k-y)}
+.lx .rdl{margin:4px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55}
+.lx .vsx{display:grid;grid-template-columns:minmax(0,1fr) 54px 54px;gap:4px 10px;font-size:12px;align-items:center}
+.lx .scn{white-space:nowrap}
+.lx .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:10px;margin-bottom:10px;align-items:start}
+.lx .g2>*{min-width:0}
+.lx .empty{color:var(--k-muted);font-size:12.5px}
+/* schede dentro una pagina lunga */
+.console .ptabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:1px solid var(--k-line)}
+.console .ptabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--k-muted);padding:7px 12px;font-size:13px}
+.console .ptabs button.on{color:var(--k-ink);border-bottom-color:var(--k-y);background:none}
+.console .pt-off{display:none!important}
+/* intestazione di pagina: titolo e una riga di spiegazione sotto, a tutta larghezza */
+.console .an-head{display:block;margin:2px 2px 12px}
+.console .an-head p{max-width:none;margin-top:6px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.console .an-head p.open{display:block}
+/* ricerca globale */
+.gs{position:relative}
+.gs input{font:13px var(--sans);width:210px;max-width:38vw;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.gs .res{position:absolute;right:0;top:calc(100% + 6px);width:min(330px,calc(100vw - 20px));max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgb(0 0 0/.2);z-index:70;padding:4px}
+.gs .res button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:500 13.5px var(--sans);padding:7px 9px;border-radius:7px;cursor:pointer}
+.gs .res button small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.gs .res button:hover,.gs .res button.on{background:var(--sunk)}
+@media (max-width:640px){
+  .gs input{width:92px;font-size:16px;padding:5px 8px}.gs input:focus{width:150px}
+  .lx .pb-r{grid-template-columns:112px minmax(0,1fr) 52px 28px}
+  .navrow .planlink{display:none}
+  .lx .hm td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+  #view-lineup table.cmp,#view-rivals table.antable{display:block;overflow-x:auto}
+}
+</style>
+<div id="view-players" class="view" hidden><div class="console lx">
+  <div class="an-head"><h2>Metriche giocatori</h2><p>Ogni metrica utile di ogni giocatore, colorata per posizione nel suo ruolo: verde fra i migliori, rosso fra i peggiori. Tocca un'intestazione per ordinare, passaci sopra per la spiegazione, tocca un nome per la scheda. Fonti: play-by-play nflverse, note FTN giocata per giocata, PFR (contatto e pressione), ffopportunity (punti attesi).</p></div>
+  <div class="an-bar flt"><div class="chips" id="lp-pos"></div><div class="chips" id="lp-own"></div><div class="chips" id="lp-win"></div><label>Almeno <select id="lp-min"><option value="0">0</option><option value="5" selected>5</option><option value="8">8</option><option value="12">12</option></select> punti attesi/g</label><span class="sp" id="lp-info"></span></div>
+  <div class="an-bar flt"><span>Gruppo</span><div class="chips" id="lp-grp"></div></div>
+  <div class="chartcard" style="margin-bottom:10px"><div class="tscroll"><table class="antable hm" id="lp-tab" data-clip="25"></table></div></div>
+  <div class="g2">
+    <div class="chartcard"><h3>Punti fatti contro punti attesi</h3><p class="cn">In orizzontale quanto valgono le sue occasioni (xFP), in verticale quello che ha fatto. Sopra la linea rende più del suo ruolo, sotto meno. Blu i tuoi, giallo i liberi.</p><div class="chartwrap" id="lp-sc"></div></div>
+    <div class="chartcard"><h3>Chi può salire e chi può scendere</h3><p class="cn">Le occasioni si ripetono, la resa per occasione molto meno. A sinistra chi ha fatto meno punti di quanti ne valgano le sue occasioni, a destra chi ne ha fatti molti di più.</p><div class="g2" style="margin:0" id="lp-reg"></div></div>
+  </div>
+</div></div>
+
+<div id="view-startsit" class="view" hidden><div class="console lx">
+  <div class="an-head"><h2 id="si-title">Chi schiero</h2><p>Due o tre nomi a confronto con la stessa stima della pagina Formazione, più tutto quello che c'è intorno: difesa avversaria corretta per chi ha affrontato, punti attesi da Vegas, ritmo, punti forti e deboli dell'incrocio. Le frecce servono a rompere una quasi parità, non a ribaltare la stima: la pagina "Cosa conta" mostra perché.</p></div>
+  <div class="an-bar flt"><span>Giornata</span><div class="chips" id="si-wk"></div><span class="sp">stima: motore della stagione (ESPN 65%, forma 35%, correzioni provate)</span></div>
+  <div class="chartcard" style="margin-bottom:10px"><h3>Testa a testa</h3>
+    <div class="flt" style="margin:6px 0 10px"><select id="si-a"></select><select id="si-b"></select><select id="si-c"></select></div>
+    <div class="cmp3" id="si-cards"></div><ul class="rdl" id="si-read"></ul></div>
+  <div class="chartcard" style="margin-bottom:10px"><h3>Incroci della giornata</h3>
+    <p class="cn">"Difesa": punti concessi a quel posto (WR1, WR2, corsa o ricezioni dei RB…) rispetto a quanto quegli attacchi fanno di solito; 1,00 è la media. In Rosa e Formazione la stessa voce è sul ruolo intero, qui sul posto preciso. "Giocate": quante ne farà la sua squadra, da ritmo suo e dell'avversario.</p>
+    <div class="flt" style="margin-bottom:8px"><div class="chips" id="si-own"></div><div class="chips" id="si-pos"></div></div>
+    <div class="tscroll"><table class="antable hm" id="si-tab" data-clip="20"></table></div></div>
+  <div class="chartcard"><h3>Ambiente delle partite</h3><p class="cn">Dove ci saranno punti e giocate. "Punto debole": il posto a cui quella difesa concede di più rispetto alla media.</p><div class="tscroll"><table class="antable hm" id="si-env"></table></div></div>
+</div></div>
+
+<div id="view-nflteams" class="view" hidden><div class="console lx">
+  <div class="an-head"><h2>Squadre NFL</h2><p>Le 32 squadre al microscopio, in attacco e in difesa: efficienza, ritmo e scelte, gioco aereo e a terra, zona punti, linea e pressione, distribuzione dei palloni. Scegli una squadra per vederla contro il prossimo avversario, con la gerarchia dei suoi giocatori.</p></div>
+  <div class="an-bar flt"><div class="chips" id="lt-side"></div><div class="chips" id="lt-win"></div><span>Gruppo</span><div class="chips" id="lt-grp"></div></div>
+  <div class="chartcard" style="margin-bottom:10px"><p class="cn" id="lt-cn"></p><div class="tscroll"><table class="antable hm" id="lt-tab" data-clip="16"></table></div></div>
+  <div class="an-bar flt"><label>Squadra <select id="lt-team"></select></label><span class="sp" id="lt-next"></span></div>
+  <div class="g2"><div class="chartcard"><h3 id="lt-v1t"></h3><p class="cn">Per ogni voce: posizione dell'attacco e posizione della difesa avversaria nel concedere (1° = il migliore per chi attacca).</p><div id="lt-v1"></div></div>
+    <div class="chartcard"><h3 id="lt-v2t"></h3><p class="cn">L'altro lato: serve per la D/ST e per capire quanto dovrà lanciare.</p><div id="lt-v2"></div></div></div>
+  <div class="chartcard" style="margin-bottom:10px"><h3 id="lt-rt">Chi tocca il pallone</h3><p class="cn">Quote calcolate solo sulle partite giocate da ognuno. Sotto, in piccolo, le ultime quattro.</p><div class="tscroll"><table class="antable hm" id="lt-ros"></table></div></div>
+  <div class="g2"><div class="chartcard"><h3 id="lt-at"></h3><p class="cn">Punti PPR concessi a partita e rapporto con la media, corretto per gli attacchi affrontati.</p><div class="tscroll"><table class="antable" id="lt-adj"></table></div></div>
+    <div class="chartcard"><h3>Con e senza</h3><p class="cn">Come cambiano i compagni quando manca un giocatore importante.</p><div class="tscroll"><table class="antable" id="lt-wo"></table></div></div></div>
+</div></div>
+
+<div id="view-without" class="view" hidden><div class="console lx">
+  <div class="an-head"><h2>Con e senza</h2><p>Cosa succede ai compagni quando un giocatore manca: punti e opportunità a partita nelle gare con lui e in quelle senza. Serve a scegliere le riserve giuste e a reagire per primo a un infortunio. Con due o tre partite senza di lui è un indizio, non una prova.</p></div>
+  <div class="an-bar flt"><div class="chips" id="lw-now"></div><div class="chips" id="lw-who"></div><div class="chips" id="lw-unit"></div><span class="sp" id="lw-info"></span></div>
+  <div class="chartcard"><div class="tscroll"><table class="antable" id="lw-tab" data-clip="40"></table></div></div>
+</div></div>
+
+<div id="view-signals" class="view" hidden><div class="console lx">
+  <div class="an-head"><h2>Cosa conta davvero</h2><p>La prova su questa stagione: per ogni prestazione dalla quinta giornata in poi si prende il valore di ogni metrica nelle cinque partite precedenti e si guarda quanto va insieme ai punti fatti dopo. Dice di quali numeri fidarsi e quali sono rumore.</p></div>
+  <div class="an-bar flt"><div class="chips" id="ls-pos"></div><span class="sp" id="ls-n"></span></div>
+  <div class="chartcard" style="margin-bottom:10px"><h3>In pratica</h3><ul class="rdl" id="ls-read"></ul></div>
+  <div class="g2"><div class="chartcard"><h3>Quanto ogni metrica anticipa i punti</h3><p class="cn">Correlazione con i punti della partita dopo: 0 non dice niente, 0,5 è molto per una singola partita.</p><div id="ls-a"></div></div>
+    <div class="chartcard"><h3>Quello che ESPN non sa già</h3><p class="cn">Correlazione con lo scarto fra punti fatti e proiezione ESPN. Se la barra è piena il segnale supera il rumore del caso; se è spenta la proiezione lo contiene già, o non conta.</p><div id="ls-b"></div></div></div>
+</div></div>

@@ -15,6 +15,7 @@ import season_review as SR
 import next_list as NL
 import waiver_lab as WL
 import matchup_lab as ML
+import nfl_lab as LB               # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -1322,10 +1323,12 @@ def main():
                                                           for k, v in sched.items()},
         "fpa": fpa_cur, "nfl": {p["id"]: p["nfl"] for p in pool},
         "tdPts": {"pass": items.get(4, 4.0), "rush": items.get(25, 6.0), "rec": items.get(43, 6.0)},
+        "standings": meta.get("standings") or {},
         "regWeeks": ss.get("matchupPeriodCount") or 15, "playoffTeams": ss.get("playoffTeamCount") or 4})
     wlab = WL.build(y)
     # classifica preliminare per il draft dell'anno prossimo: si archivia con la stagione
-    review["next"] = NL.build(y, pool, weekly, wlab, frailty, week_now)
+    lab = LB.build(y, pool, weekly, ids, ML.espn_proj(week_now), rows, ab)
+    review["next"] = NL.build(y, pool, weekly, wlab, frailty, week_now, lab)
     SR.save(review)
 
     bundle = {
@@ -1361,6 +1364,7 @@ def main():
         "hist": hist, "histWeekly": hist_weekly,
         "wlab": wlab,
         "mlab": ML.build(y, weekly, pool, week_now),
+        "lab": lab,
     }
     out = os.path.join(BUILD, "console.json")
     with open(out, "w", encoding="utf-8") as f:

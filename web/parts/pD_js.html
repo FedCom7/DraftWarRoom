@@ -282,11 +282,11 @@ function runSims(st,n,forced){
 function renderSims(list,head){
   const lo=Math.min(...list.map(r=>r.p10)),hi=Math.max(...list.map(r=>r.p90)),span=Math.max(1,hi-lo);
   const spread=(Math.max(...list.map(r=>r.mean))-Math.min(...list.map(r=>r.mean)))/Math.max(...list.map(r=>r.mean))*100;
-  $('#mk-out').innerHTML=`<table class="antable"><thead><tr><th>${head||'Strategia'}</th><th class="num">Titolari proiettati</th><th>Distribuzione (p10 – p90)</th><th>Scelte iniziali tipiche</th></tr></thead><tbody>`+
+  $('#mk-out').innerHTML=`<div style="overflow-x:auto"><table class="antable"><thead><tr><th>${head||'Strategia'}</th><th class="num">Titolari proiettati</th><th>Distribuzione (p10 – p90)</th><th>Scelte iniziali tipiche</th></tr></thead><tbody>`+
     list.map(r=>`<tr><td><b>${r.label}</b></td><td class="num">${n0(r.mean)}</td>
       <td><span class="mini" style="width:130px;position:relative"><i style="position:absolute;left:${((r.p10-lo)/span*100).toFixed(1)}%;width:${Math.max(3,(r.p90-r.p10)/span*100).toFixed(1)}%;background:var(--k-y)"></i></span> <span style="color:var(--k-muted)">${n0(r.p10)}–${n0(r.p90)}</span></td>
       <td style="color:var(--k-muted)">${r.firsts.map(f=>`${esc(f[0])} <span style="color:#5C6874">${Math.round(f[1]/r.n*100)}%</span>`).join(' · ')}</td></tr>`).join('')+
-    `</tbody></table><p class="cn" style="margin-top:8px">Proiezione della formazione titolare (9 slot) sommando le proiezioni ESPN, su ${list[0].n} draft simulate per riga. ${spread<1.5?`<b>Le differenze sono minime (${spread.toFixed(1)}%)</b>: in una lega da 4 la strategia conta poco, conta non sbagliare i primi due turni.`:`Divario fra la migliore e la peggiore: ${spread.toFixed(1)}%.`} Le proiezioni stagionali hanno comunque un errore molto più grande di questi scarti.</p>`;
+    `</tbody></table></div><p class="cn" style="margin-top:8px">Proiezione della formazione titolare (9 slot) sommando le proiezioni ESPN, su ${list[0].n} draft simulate per riga. ${spread<1.5?`<b>Le differenze sono minime (${spread.toFixed(1)}%)</b>: in una lega da 4 la strategia conta poco, conta non sbagliare i primi due turni.`:`Divario fra la migliore e la peggiore: ${spread.toFixed(1)}%.`} Le proiezioni stagionali hanno comunque un errore molto più grande di questi scarti.</p>`;
 }
 const STRATS={vorp:'Miglior VORP',zero:'Zero-RB',hero:'Hero-RB',lateqb:'QB tardi',balanced:'Bilanciata'};
 
@@ -338,19 +338,19 @@ function renderSchedule(){
       <td class="num" style="background:${sosColor(r.sos)};border-radius:4px">${f2(r.sos)}</td>
       <td class="num" style="color:var(--k-muted)">${f2(r.all)}</td>
       <td style="color:var(--k-muted)">${r.best.map(p=>esc(p.name)).join(', ')||'—'}</td></tr>`).join('')+'</tbody>';
-  const byWeek={};Object.entries(SCHED).forEach(([t,s])=>{if(s.bye)(byWeek[s.bye]=byWeek[s.bye]||[]).push(t)});
+  const byWeek={};Object.entries(SCHED).forEach(([t,s])=>{if(s.bye&&s.bye>=(TOP.week||1))(byWeek[s.bye]=byWeek[s.bye]||[]).push(t)});
   const maxB=Math.max(...Object.values(byWeek).map(a=>a.length),1);
   $('#sd-bye').innerHTML=Object.keys(byWeek).sort((a,b)=>a-b).map(w=>{
     const tt=byWeek[w],stars=PLAYERS.filter(p=>tt.includes(p.nfl)).sort((a,b)=>b.proj-a.proj).slice(0,3);
-    return`<div class="mrow" style="grid-template-columns:70px minmax(0,1fr) minmax(0,1.6fr)"><span class="l">Settimana ${w}</span>
+    return`<div class="mrow" style="grid-template-columns:88px minmax(0,1fr) minmax(0,1.6fr)"><span class="l">Settimana ${w}</span>
       <span class="t"><i style="width:${tt.length/maxB*100}%;background:var(--k-y)"></i></span>
-      <span style="font-size:11px;color:var(--k-muted);text-align:right">${tt.length} team · ${stars.map(p=>esc(p.name.split(' ').slice(-1)[0])).join(', ')}</span></div>`}).join('');
+      <span style="font-size:11px;color:var(--k-muted);text-align:right">${tt.length} team · ${stars.map(p=>esc(window.DWR_LAST(p.name))).join(', ')}</span></div>`}).join('')||'<p class="cn">Nessun bye nelle giornate rimaste.</p>';
   const pl=PLAYERS.filter(p=>['QB','RB','WR','TE'].includes(p.pos)&&p.proj>0)
     .map(p=>({p,s:sosFor(p.nfl,p.pos,'po')})).filter(x=>x.s!=null)
-    .sort((a,b)=>b.s-a.s||b.p.proj-a.p.proj).filter(x=>x.p.proj>=120).slice(0,25);
-  $('#sd-players').innerHTML=`<thead><tr><th>Giocatore</th><th>Pos</th><th class="num">Proj</th><th class="num">Bye</th><th class="num">SOS playoff ${PO_WEEKS.join('-')}</th></tr></thead><tbody>`+
+    .sort((a,b)=>b.s-a.s||b.p.proj-a.p.proj).filter(x=>(window.DWR_PPG?window.DWR_PPG(x.p):x.p.proj/17)>=9).slice(0,25);
+  $('#sd-players').innerHTML=`<thead><tr><th>Giocatore</th><th>Pos</th><th class="num">Attesi/g</th><th class="num">Bye</th><th class="num">SOS playoff ${PO_WEEKS.join('-')}</th></tr></thead><tbody>`+
     pl.map(x=>`<tr><td>${esc(x.p.name)} <span style="color:var(--k-muted)">${x.p.nfl}</span></td><td><span class="pos pos-${x.p.pos}">${x.p.pos}</span></td>
-      <td class="num">${n0(x.p.proj)}</td><td class="num">${x.p.bye||'—'}</td>
+      <td class="num">${n1(window.DWR_PPG?window.DWR_PPG(x.p):x.p.proj/17)}</td><td class="num">${x.p.bye||'—'}</td>
       <td class="num" style="background:${sosColor(x.s)};border-radius:4px">${f2(x.s)}</td></tr>`).join('')+'</tbody>';
 }
 
@@ -476,7 +476,7 @@ function stripChart(A,B){
 }
 function schedChart(A,B){
   const W=560,H=150,L=44,R=14,T=16,B2=28,wks=[];
-  for(let w=P3().WEEK;w<P3().WEEK+6;w++)wks.push(w);
+  for(let w=P3().WEEK;w<P3().WEEK+6&&w<=18;w++)wks.push(w);
   const bw=(W-L-R)/wks.length;
   let s='';
   [0.8,1,1.2].forEach(v=>{const y=H-B2-(v-0.7)/0.6*(H-B2-T);s+=`<line x1="${L}" y1="${y.toFixed(1)}" x2="${W-R}" y2="${y.toFixed(1)}" stroke="${v===1?'#3A4756':'#1E2833'}"/><text x="${L-6}" y="${(y+3).toFixed(1)}" fill="#7C8996" font-size="9" text-anchor="end">${v.toFixed(1)}</text>`});
@@ -517,8 +517,8 @@ function renderCompare(){
   bandsChart(A,B,mA,mB);stripChart(A,B);schedChart(A,B);
 
   const rowsT=ROWS.concat([['Separazione','sep',null,''],['RYOE per portata','ryoe',null,''],['Età','age',null,''],['ADP','adp',null,'']]);
-  $('#cmp-table').innerHTML=`<thead><tr><th>Metrica</th><th class="num" style="color:${CA}">${esc(A.name.split(' ').slice(-1)[0])}</th><th class="num" style="color:${CB}">${esc(B.name.split(' ').slice(-1)[0])}</th><th class="num">Ruolo (floor · media · ceiling)</th></tr></thead><tbody>`+
-    rowsT.filter(r=>mA[r[1]]!=null||mB[r[1]]!=null).map(r=>{
+  $('#cmp-table').innerHTML=`<thead><tr><th>Metrica</th><th class="num" style="color:${CA}">${esc(window.DWR_LAST(A.name))}</th><th class="num" style="color:${CB}">${esc(window.DWR_LAST(B.name))}</th><th class="num">Ruolo (floor · media · ceiling)</th></tr></thead><tbody>`+
+    rowsT.filter(r=>(mA[r[1]]!=null||mB[r[1]]!=null)&&!(r[1]==='adp'&&mA.adp===mB.adp)).map(r=>{
       const k=r[1],va=mA[k],vb=mB[k];
       const low=['age','adp'].includes(k);
       const best=va==null||vb==null?0:(low?(va<vb?-1:1):(va>vb?-1:1));
@@ -531,7 +531,7 @@ function renderCompare(){
   const v=[];
   if(A.pos!==B.pos)v.push(`Reparti diversi (${A.pos} contro ${B.pos}): i punti grezzi non bastano, guarda dove ognuno sta dentro la <em>sua</em> banda.`);
   const dp=A.proj-B.proj;
-  v.push(`La proiezione dà <b>${esc(dp>0?A.name:B.name)}</b> avanti di ${n0(Math.abs(dp))} punti stagionali (${n1(Math.abs(dp)/17)} a giornata).`);
+  v.push(`La proiezione dà <b>${esc(dp>0?A.name:B.name)}</b> avanti di ${n0(Math.abs(dp))} punti da qui alla fine (${n1(Math.abs((window.DWR_PPG?window.DWR_PPG(A)-window.DWR_PPG(B):dp/17)))} a giornata).`);
   if(mA.floor!=null&&mB.floor!=null){
     const hiFloor=mA.floor>mB.floor?A:B;
     v.push(`Il pavimento più alto è di <b>${esc(hiFloor.name)}</b> (${n1(Math.max(mA.floor,mB.floor))} contro ${n1(Math.min(mA.floor,mB.floor))}): è quello che rischi di meno nelle settimane storte.`);

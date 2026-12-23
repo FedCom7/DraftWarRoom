@@ -472,6 +472,8 @@ def outlook(team_week, weeks, teams, ctx, pos_of, week_now, sims=20000):
             rec0[a][2] += g["ap"]
         else:
             left.append((g["h"], g["a"]))
+    real = {t: ((ctx.get("standings") or {}).get(t) or {}).get("seed") for t in teams}
+    real = real if all(real.values()) else None
     rng = random.Random(2026)
     seed_n = {t: [0] * len(teams) for t in teams}
     title = {t: 0 for t in teams}
@@ -487,6 +489,8 @@ def outlook(team_week, weeks, teams, ctx, pos_of, week_now, sims=20000):
             rec[h][2] += sh
             rec[a][2] += sa
         order = sorted(teams, key=lambda t: (-rec[t][0], -rec[t][2]))
+        if not left and real:                        # regular season chiusa: valgono i seed di ESPN (spareggi compresi)
+            order = sorted(teams, key=lambda t: real[t])
         for i, t in enumerate(order):
             seed_n[t][i] += 1
             wins[t] += rec[t][0]

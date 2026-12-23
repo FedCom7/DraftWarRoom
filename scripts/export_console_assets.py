@@ -22,13 +22,16 @@ def rnd(v, d=1):
 def player_rows(pool, adv_cur, adv_prev, season):
     """Una riga per giocatore, nell'ordine di campi che il JS legge per indice."""
     rows = []
+    # a stagione iniziata ESPN riporta l'ADP di tutti a un valore unico (170): si torna a quello FFC del draft
+    flat = statistics.mode([p.get("adpEspn") for p in pool])
+    reset = sum(p.get("adpEspn") == flat for p in pool) > len(pool) * 0.3
     for p in pool:
         g = p.get("gsis")
         a = adv_cur.get(g) or {}
         b = adv_prev.get(g) or {}
         pc = lambda d, k, mul=1: None if d.get(k) is None else rnd(d[k] * mul)
         rows.append([
-            p["id"], p["name"], p["pos"], p["nfl"], p["rank"], p["adpEspn"], p["proj"],
+            p["id"], p["name"], p["pos"], p["nfl"], p["rank"], (p.get("adp") or 0) if reset else p["adpEspn"], p["proj"],
             p["bye"], p["adpSd"], p["inj"], p["age"], p["exp"], p["dc"],
             b.get("gp") or 0, b.get("fpg"), pc(b, "tgtPerGame"), pc(b, "targetShare", 100),
             pc(b, "carriesPerGame"), b.get("recTd") or 0, b.get("rushTd") or 0, pc(b, "snapPct", 100),
@@ -178,6 +181,7 @@ def main():
                            "distinct": l.get("distinct", {})}
 
     files = {
+        "nfllab.json": d.get("lab", {}),
         "seed_pool.json": rows_full,
         "seed_draft.json": rows_draft,
         "bundle.json": bundle,

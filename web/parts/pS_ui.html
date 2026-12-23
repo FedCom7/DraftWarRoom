@@ -25,5 +25,26 @@ function watch(){
 }
 watch();
 window.DWR_CLIP=watch;
+/* pagine lunghe divise in schede: ogni blocco figlio della console appartiene alla scheda del
+   primo selettore che contiene; al cambio la pagina si ridisegna perché i grafici misurano la card */
+function ptabs(view,after,defs){
+  const root=document.querySelector('#view-'+view+'>.console'),a=root&&root.querySelector(after);if(!a)return;
+  const kids=[...root.children],from=kids.indexOf(a)+1;let k='dwr-pt-'+view,cur=0;
+  try{cur=Math.min(defs.length-1,+sessionStorage.getItem(k)||0)}catch(e){}
+  const bar=document.createElement('div');bar.className='ptabs';bar.setAttribute('role','tablist');
+  bar.innerHTML=defs.map(([l],i)=>`<button role="tab" data-i="${i}">${l}</button>`).join('');
+  a.insertAdjacentElement('afterend',bar);
+  let own=0;const map=kids.slice(from).map(el=>{const i=defs.findIndex(([,sel])=>sel.some(s=>el.matches(s)||el.querySelector(s)));if(i>=0)own=i;return[el,own]});
+  const show=()=>{map.forEach(([el,i])=>el.classList.toggle('pt-off',i!==cur));bar.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('on',i===cur);b.setAttribute('aria-selected',i===cur)})};
+  bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.i;try{sessionStorage.setItem(k,cur)}catch(x){}show();if(window.DWR_VIEW)window.DWR_VIEW(view)};
+  show();
+}
+ptabs('myteam','#mt-strip',[['Formazione e calendario',['#mt-lineup','#mt-season']],['Rendimento',['#mt-heat','#mt-chart']],['Utilizzo',['#us-ts','#us-tab']],['Salute e lettura',['#mt-roster','#mt-wvlink','#rd-units']]]);
+ptabs('campionato','#ss-kpi',[['Punti',['#ss-trend','#ss-grid','#ss-pf']],['Ruoli e panchina',['#ss-pos','#ss-pos-t','#ss-bench']],['Utilizzo',['#ut-tab','#ut-sc1','#ss-vol']],['Prestazioni',['#ss-top']]]);
+const wv=document.querySelector('#view-waiver .wv-sec h3');
+if(wv){const secs=[...document.querySelectorAll('#view-waiver .wv-sec')];secs.forEach((s,i)=>s.id='wv-s'+i);
+  ptabs('waiver','#wv-strip',[["Mosse e protezioni",['#wv-s0','#wx-protect','#wv-moves']],['Reparto',['#wv-s1','#wv-ladder']],['Testa a testa',['#wv-s2','#wv-h2h-cards','#wv-h2h-pts','#wv-h2h-bars']],['Tutti i giocatori',['#wv-table']],['Anni passati',['#wx-hist']]])}
+document.querySelectorAll('.an-head p').forEach(p=>{p.title='Tocca per leggere tutto';p.addEventListener('click',()=>p.classList.toggle('open'))});
+{const c=(location.hash||'').slice(1);if(['myteam','campionato','waiver'].includes(c)&&window.DWR_VIEW)window.DWR_VIEW(c)}
 })();
 </script>

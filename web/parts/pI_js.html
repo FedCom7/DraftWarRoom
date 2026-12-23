@@ -247,7 +247,7 @@ function renderTeams(){
       <h4>${esc(TBY.get(g.h).name)} · ${esc(TBY.get(g.a).name)}</h4>
       <div class="kv"><span>punti fatti</span><b>${n1(a.act)} – ${n1(b.act)}</b></div>
       <div class="kv"><span>proiezione</span><b>${n1(a.proj)} – ${n1(b.proj)}</b></div>
-      <div class="verd">${lead?`Avanti <b>${esc(TBY.get(lead).name)}</b> di ${n1(Math.abs(a.act-b.act))}`:'Perfetta parità'}${mine?' · è la tua sfida':''}</div></div>`
+      <div class="verd">${lead?`Avanti <b>${esc(TBY.get(lead).name)}</b> di ${n1(Math.abs(a.act-b.act))}`:a.act+b.act===0?(Math.abs(a.proj-b.proj)<1?'Si comincia alla pari':`Favorita <b>${esc(TBY.get(a.proj>b.proj?g.h:g.a).name)}</b> di ${n1(Math.abs(a.proj-b.proj))} per ESPN`):'Perfetta parità'}${mine?' · è la tua sfida':''}</div></div>`
   }).join('');
   // partite NFL della giornata, viste dalle squadre dove ho gente
   const GAMES=window.TOPINA.games||{};
@@ -261,7 +261,7 @@ function renderTeams(){
         <td>${g.home?'contro ':'a '}${esc(g.opp||'—')}${st.state==='in'?` <span class="tag2 good">${esc(st.detail||'in corso')}</span>`:st.state==='post'?' <span class="tag2">finita</span>':''}</td>
         <td class="num">${g.total??'—'}</td><td class="num">${g.spread==null?'—':(g.spread>0?'+':'')+g.spread}</td>
         <td class="num" style="color:${g.implied==null?'var(--k-muted)':g.implied>=26?'var(--live)':g.implied<=18?'var(--offline)':'var(--k-ink)'}"><b>${g.implied??'—'}</b></td>
-        <td style="color:var(--k-muted)">${g.indoor?'al chiuso':'all\'aperto'}${g.temp!=null?` · ${g.temp}°F`:''}${sky(g.sky)}</td></tr>`}).join('')+
+        <td style="color:var(--k-muted)">${g.indoor?'al chiuso':`all'aperto${g.temp!=null?` · ${Math.round((g.temp-32)*5/9)}°C`:''}${sky(g.sky)}`}</td></tr>`}).join('')+
     (gl.length?'':`<tr><td colspan="6" style="color:var(--k-muted)">Quote e meteo si tengono solo per la giornata in corso e le successive: per la ${wk}ª restano i punti delle formazioni.</td></tr>`)+'</tbody>';
 
   // movimenti della lega
@@ -380,7 +380,7 @@ function curveChart(){
     const last=s.c[s.c.length-1];
     if(gs.state==='in')g+=`<circle cx="${x(end).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="4" fill="#0A0E13" stroke="${col}" stroke-width="2"><title>partita in corso · ${esc(gs.detail||'')}</title></circle>`;
     labels.push({y:y(last[1]),ex:x(end),ey:y(last[1]),col,
-      txt:(s.p?s.p.name:'').split(' ').slice(-1)[0]});
+      txt:window.DWR_LAST(s.p?s.p.name:'')});
   });
   /* le etichette si spostano finché non smettono di accavallarsi, e hanno un
      alone del colore dello sfondo per staccarsi dalle linee */
