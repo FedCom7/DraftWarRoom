@@ -95,21 +95,23 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Navigazione: tre blocchi
+## Navigazione: quattro blocchi
 
-- **Draft**: draft room, value board, scarsità, avversari al draft.
-- **Stagione**, sette pagine (quelle con più schede mostrano una seconda riga):
-  Plancia · Formazione (Formazione e titolo, Chi schiero, Sfida della settimana) · Mercato (Waiver,
-  Scambi, Rivali) · Rosa · Giocatori (Metriche, Dossier, Confronto, Con e senza, Cosa conta) ·
-  Lega (Classifica e live, Andamento, Analisi squadre) · NFL
-  (Partite, Squadre NFL, Lega NFL, Calendario). Reparti NFL resta nel blocco Draft.
-- **Archivio**: Da ricordare, Storico, Draft review, Lista per il prossimo draft, Diario
-  delle mosse.
+- **Draft**: Sala live · Il mio piano (Piano per scelta, Tier e valore, Scarsità) · Simulatore.
+- **Stagione**: Oggi · Schiero (Formazione, Confronta giocatori, Sfida) · Mercato (Mosse migliori,
+  Tutti i liberi, Scambi, Rivali) · Rosa (Reparti, Settimana per settimana) · Lega (Classifica e
+  live, Statistiche, Andamento, Analisi squadre) · NFL (Partite, Squadre, Lega NFL, Calendario).
+- **Archivio**: Fuoriclasse (Album, Schede e note) · Stagioni passate · Diario delle mosse.
+- **Analisi**: Prepara il draft (Strategia, Lista, Reparti NFL) · Cosa fa vincere · I miei errori
+  (Dove perdo punti, Draft riletto) · Avversari · Giocatori e metriche.
+
+Regola dei grafici (`web/parts/pY_charts.html`, `window.DWRG`): il titolo è la risposta, sotto c'è
+il grafico e il pulsante Grafico | Tabella.
 
 Il router è in `web/parts/p10_js2.html` (`BLOCKS`): una pagina o scheda compare solo se
 esiste la sua vista `view-{id}`. Ogni pagina della Stagione passa dal **motore unico**
 (`web/parts/pO_engine.html`, `window.DWR_ENG`): stesse probabilità di vittoria, semifinale,
-finale e titolo in Plancia, Formazione, Sfida, Rosa, Classifica e Analisi squadre. Il motore
+finale e titolo in Oggi, Formazione, Sfida, Rosa, Classifica e Analisi squadre. Il motore
 ricalcola solo quando cambiano dati, rose o punteggi live, e in sottofondo prova i liberi
 per il titolo.
 
@@ -136,18 +138,31 @@ nelle liste `PM` (giocatori) e `TM` (squadre). Esce come `web/data/nfllab.js`.
 La Lista per il prossimo draft mostra punti attesi e touchdown oltre gli attesi, senza
 usarli nella classifica.
 
-## Plancia (`#week`, `web/parts/pU_*.html`)
+## Draft (`web/parts/pZ_values.html`, `pZ_draft.html`, `p8`, `p9`, `p10`)
 
-La pagina di apertura del blocco Stagione: la lista di cose da fare prima del lock, in
-ordine di urgenza (rosso: punti sicuri persi; giallo: da controllare). Titolari schierati
-su ESPN in bye, fuori o a zero, con il sostituto dalla panchina o il miglior libero;
-punti lasciati dalla formazione schierata rispetto a quella migliore; reparti senza
-riserve; giocatori del giovedì; buchi nelle prossime tre giornate; liberi che valgono
-più di un tuo titolare; scadenza degli scambi; priorità e giorni dei waiver; sfida della
-settimana; mosse degli avversari. Sotto: formazione schierata contro migliore, orari
-delle partite in ora italiana, bollettino dei tuoi giocatori, liberi da guardare.
-In alto la scheda **Playoff** (titolo, semifinale, finale, mossa migliore) e, fra le cose
-da fare, i liberi che alzano il titolo e quelli da togliere agli avversari (pagina Rivali).
+- **Valori** (`window.DWR_DV`): dalla sesta giornata in poi si usa la lista per il draft dopo
+  (`next_list.py`), perché le proiezioni ESPN in stagione valgono solo per le partite che restano.
+  A stagione non iniziata tornano le proiezioni ESPN piene.
+- **Sala live** (`#console`): *Prova* contro avversari simulati, o rigiocando il 2026; *Dal vivo*
+  legge le scelte vere (`/api/draft?season=AAAA`, o direttamente ESPN se il server non c'è). Ordine e
+  secondi a scelta vengono da ESPN. Se ESPN è in ritardo o muto si segna a mano dalla lista; appena
+  ESPN risponde vince la sua versione. La pagina ricaricata si ricollega da sola (entro 12 ore).
+- **Consigli**: per ogni nome, quanto aggiunge alla formazione adesso più il meglio atteso alla scelta
+  dopo, su 260 proseguimenti in cui gli avversari scelgono come hanno scelto finora (`pD_js`).
+- **Il mio piano** (`#dplan`): probabilità che ogni giocatore arrivi a ogni tua scelta, per posto.
+- **Simulatore** (`#dsim`): strategie e prime scelte a confronto. Nel grafico di destra le previsioni
+  sbagliano quanto hanno sbagliato nelle draft vere della lega.
+
+## Oggi, Mercato, Rosa, Lega (`web/parts/pZ_season.html`)
+
+Oggi: probabilità di vittoria e titolo, cosa le sposta, la linea del tempo dei dubbi. Mercato: i
+liberi ordinati per punti di titolo guadagnati, con il taglio che costa meno. Usano `DWR_ENG.whatIf`.
+
+## Analisi e album (`scripts/analysis_lab.py`, `web/parts/pZ_analysis.html`, `pZ_archive.html`)
+
+`analysis_lab.py` rilegge le stagioni 2019-2025: strategie di draft, scelte riuscite per giro, cosa
+fa vincere, errori, chi si ripete. Esce come `web/data/analysis.js` (`DWR_AN`). Le note dell'album
+passano da `/api/notes` e compaiono accanto al nome nella sala.
 
 ## Rivali (`#rivali`, `web/parts/pQ_*.html`)
 

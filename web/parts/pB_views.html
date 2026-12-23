@@ -1,11 +1,11 @@
 <div id="view-value" class="view" hidden>
 <div class="console">
-  <div class="an-head"><h2>Value board · tier e drop</h2><p>Tutti i giocatori rilevanti ordinati per posizione e raggruppati in <b>tier</b>: un nuovo tier inizia dove la proiezione scende di colpo. I punti sono le proiezioni ESPN già convertite nello scoring di Topina; il VORP è calcolato sul replacement level di una lega da 4 team (QB 6°, RB/WR 14°, TE 5°, K e D/ST 4°).</p></div>
+  <div class="an-head"><h2>Tier e valore</h2><p>Giocatori divisi per ruolo e per <b>tier</b>: dentro un tier uno vale l'altro, fra un tier e il successivo c'è un salto. Il numero dopo la barra è il valore: punti in più di chi troveresti libero (QB 6°, RB e WR 14°, TE 5°).</p></div>
   <div class="an-bar">
     <div class="chips" id="vb-pos"></div>
     <input type="search" id="vb-q" placeholder="Cerca giocatore" aria-label="Cerca giocatore">
-    <label><input type="checkbox" id="vb-avail"> Nascondi i draftati nella demo</label>
-    <label><input type="checkbox" id="vb-usage" checked> Mostra utilizzo 2025</label>
+    <label><input type="checkbox" id="vb-avail"> Nascondi quelli già scelti nella sala</label>
+    <label><input type="checkbox" id="vb-usage" checked> Mostra come viene usato</label>
     <span class="sp" id="vb-info"></span>
   </div>
   <div class="strip" id="vb-strip"></div>
@@ -17,8 +17,8 @@
 <div class="console">
   <div class="an-head"><h2>Scarsità, VORP e piano dei turni</h2><p>Dove il valore si esaurisce prima: la curva mostra quanto si perde scendendo di una posizione nel ranking, e il replacement level dice dove finisce il vantaggio. Con 4 team i titolari richiesti sono pochi, quindi la scarsità vera sta solo dove gli slot sono molti (RB e WR con il FLEX).</p></div>
   <div class="an-bar">
-    <label><input type="checkbox" id="sc-avail"> Considera solo i disponibili nella demo</label>
-    <span class="sp">Proiezioni ESPN · scoring Topina · replacement da <code>lineupSlotCounts</code> reali</span>
+    <label><input type="checkbox" id="sc-avail"> Solo quelli ancora liberi nella sala</label>
+    <span class="sp">Stessi valori della sala e del piano</span>
   </div>
   <div class="strip" id="sc-strip"></div>
   <div class="an-grid">

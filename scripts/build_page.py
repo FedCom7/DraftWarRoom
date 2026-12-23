@@ -19,7 +19,7 @@ ORDER = [
     "p6_plan_d.html", "p7_plan_e.html",
     "p8_console.html", "pB_views.html", "pE_views.html", "pF_views.html",
     "pH_views.html", "pK_views.html", "pL_views.html", "pN_views.html", "pU_views.html", "pV_views.html", "pP_views.html", "pQ_views.html", "pX_views.html", "pZ_views.html",
-    "pT_data.html", "p9_js1.html", "p10_js2.html", "pR_charts.html", "pY_charts.html",
+    "pT_data.html", "p9_js1.html", "p10_js2.html", "pR_charts.html", "pY_charts.html", "pZ_values.html",
     "pC_js.html", "pD_js.html", "pG_js.html", "pO_engine.html", "pW_js.html", "pI_js.html", "pJ_modal.html", "pM_js.html", "pN_js.html", "pU_js.html", "pV_js.html", "pP_js.html", "pQ_js.html", "pX_js.html", "pZ_season.html", "pZ_archive.html", "pZ_analysis.html", "pZ_draft.html", "pS_ui.html",
 ]
 # segnaposto nel codice  ->  file dei dati

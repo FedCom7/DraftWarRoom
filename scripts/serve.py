@@ -8,13 +8,14 @@ Cosa fa:
   - /api/live  ricompone ogni volta la parte viva (punteggi di giornata, stato
     delle partite, curve dei punti) chiamando ESPN, con una cache breve per non
     martellarlo: la pagina lo interroga da sola ogni 30 secondi;
+  - /api/draft?season=AAAA  le scelte del draft della lega, lette da ESPN al momento;
   - /api/rebuild rigenera tutto il resto (storico, metriche, mercato) lanciando
     la pipeline in background.
 
 Il proxy verso ESPN passa dal server e non dal browser: così non dipendiamo dai
 permessi CORS e la cache vale per tutte le schede aperte.
 """
-import http.server, json, os, socketserver, subprocess, sys, threading, time, urllib.request
+import http.server, json, os, socketserver, subprocess, sys, threading, time, urllib.error, urllib.request
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -147,6 +148,24 @@ def live_payload():
     return payload, False
 
 
+_draft = {}            # stagione -> (quando, risposta): cache cortissima, il draft va seguito al secondo
+
+
+def draft_payload(season):
+    with _lock:
+        hit = _draft.get(season)
+        if hit and time.time() - hit[0] < 1:
+            return hit[1]
+    d = fetch(f"{ESPN}/seasons/{season}/segments/0/leagues/{LEAGUE_ID}?view=mDraftDetail&view=mSettings",
+              {"User-Agent": "Mozilla/5.0 (DraftWarRoom live)", "Cache-Control": "no-cache"}, timeout=6)
+    ds = (d.get("settings") or {}).get("draftSettings") or {}
+    out = {"draftDetail": d.get("draftDetail"),
+           "settings": {"draftSettings": {k: ds.get(k) for k in ("pickOrder", "timePerSelection", "date", "type")}}}
+    with _lock:
+        _draft[season] = (time.time(), out)
+    return out
+
+
 class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True          # riavviare il server non deve aspettare il timeout della porta
     daemon_threads = True
@@ -212,6 +231,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self._json(json.load(f))
             except (OSError, ValueError):
                 return self._json({})
+        if self.path.startswith("/api/draft"):
+            from urllib.parse import parse_qs, urlparse
+            q = (parse_qs(urlparse(self.path).query).get("season") or [str(SEASON)])[0]
+            try:
+                return self._json(draft_payload(int(q)))
+            except urllib.error.HTTPError as e:    # il codice di ESPN arriva alla pagina così com'è
+                return self._json({"error": f"ESPN {e.code}"}, e.code)
+            except Exception as e:
+                return self._json({"error": str(e)}, 502)
         if self.path.startswith("/api/live"):
             try:
                 payload, cached = live_payload()

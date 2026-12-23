@@ -228,16 +228,6 @@ function backtest(){
   });
   return{n,hit1,hit3,base1,base3}
 }
-function simDraft(strategy,bias,forced){
-  let left=market.slice();
-  const rosters={};[1,2,3,4].forEach(t=>rosters[t]=[]);
-  for(let ov=1;ov<=TOTAL;ov++){
-    const tid=ORDER[ov-1].teamId,round=ORDER[ov-1].round,ros=rosters[tid];
-    const pick=tid===MY?((forced&&ov===1)?forced:myChoice(strategy,left,ros,round)):rivalPick(tid,left,ros,round);
-    ros.push(pick);left=left.filter(x=>x!==pick);
-  }
-  return rosters[MY];
-}
 function myChoice(st,left,ros,round){
   const c=pos=>ros.filter(p=>p.pos===pos).length;
   const ok=p=>{
@@ -264,29 +254,6 @@ function lineupPoints(ros){
   const sorted=[...ros].sort((a,b)=>b.proj-a.proj);
   let tot=0;s.forEach(el=>{const p=sorted.find(x=>!used.has(x.id)&&el.includes(x.pos));if(p){used.add(p.id);tot+=p.proj}});
   return tot;
-}
-function runSims(st,n,forced){
-  const bias=null;
-  const pts=[],firsts={},seconds={};
-  for(let i=0;i<n;i++){
-    const ros=simDraft(st,bias,forced);pts.push(lineupPoints(ros));
-    const f=ros[0];if(f)firsts[f.name]=(firsts[f.name]||0)+1;
-    const s2=ros[1];if(s2)seconds[s2.name]=(seconds[s2.name]||0)+1;
-  }
-  pts.sort((a,b)=>a-b);
-  const mean=pts.reduce((a,b)=>a+b,0)/pts.length;
-  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  return{mean,p10:pts[Math.floor(pts.length*0.1)],p90:pts[Math.floor(pts.length*0.9)],
-    firsts:top(firsts),seconds:top(seconds),n}
-}
-function renderSims(list,head){
-  const lo=Math.min(...list.map(r=>r.p10)),hi=Math.max(...list.map(r=>r.p90)),span=Math.max(1,hi-lo);
-  const spread=(Math.max(...list.map(r=>r.mean))-Math.min(...list.map(r=>r.mean)))/Math.max(...list.map(r=>r.mean))*100;
-  $('#mk-out').innerHTML=`<div style="overflow-x:auto"><table class="antable"><thead><tr><th>${head||'Strategia'}</th><th class="num">Titolari proiettati</th><th>Distribuzione (p10 – p90)</th><th>Scelte iniziali tipiche</th></tr></thead><tbody>`+
-    list.map(r=>`<tr><td><b>${r.label}</b></td><td class="num">${n0(r.mean)}</td>
-      <td><span class="mini" style="width:130px;position:relative"><i style="position:absolute;left:${((r.p10-lo)/span*100).toFixed(1)}%;width:${Math.max(3,(r.p90-r.p10)/span*100).toFixed(1)}%;background:var(--k-y)"></i></span> <span style="color:var(--k-muted)">${n0(r.p10)}–${n0(r.p90)}</span></td>
-      <td style="color:var(--k-muted)">${r.firsts.map(f=>`${esc(f[0])} <span style="color:#5C6874">${Math.round(f[1]/r.n*100)}%</span>`).join(' · ')}</td></tr>`).join('')+
-    `</tbody></table></div><p class="cn" style="margin-top:8px">Proiezione della formazione titolare (9 slot) sommando le proiezioni ESPN, su ${list[0].n} draft simulate per riga. ${spread<1.5?`<b>Le differenze sono minime (${spread.toFixed(1)}%)</b>: in una lega da 4 la strategia conta poco, conta non sbagliare i primi due turni.`:`Divario fra la migliore e la peggiore: ${spread.toFixed(1)}%.`} Le proiezioni stagionali hanno comunque un errore molto più grande di questi scarti.</p>`;
 }
 const STRATS={vorp:'Miglior VORP',zero:'Zero-RB',hero:'Hero-RB',lateqb:'QB tardi',balanced:'Bilanciata'};
 
@@ -554,20 +521,7 @@ $('#sd-win').onchange=e=>{P2.sdWin=e.target.value;renderSchedule()};
 $('#cmp-a').onchange=e=>{P2.a=e.target.value;renderCompare()};
 $('#cmp-b').onchange=e=>{P2.b=e.target.value;renderCompare()};
 $('#cmp-swap').onclick=()=>{const a=$('#cmp-a').value;$('#cmp-a').value=$('#cmp-b').value;$('#cmp-b').value=a;P2.a=$('#cmp-a').value;P2.b=$('#cmp-b').value;renderCompare()};
-$('#mk-run').onclick=()=>{const st=$('#mk-strat').value,n=+$('#mk-n').value;
-  $('#mk-out').innerHTML='<p class="cn">Simulazione in corso…</p>';
-  setTimeout(()=>renderSims([{...runSims(st,n),label:STRATS[st]}]),20)};
-$('#mk-all').onclick=()=>{const n=Math.min(300,+$('#mk-n').value);
-  $('#mk-out').innerHTML='<p class="cn">Simulazione di tutte le strategie…</p>';
-  setTimeout(()=>renderSims(Object.keys(STRATS).map(st=>({...runSims(st,n),label:STRATS[st]}))
-    .sort((a,b)=>b.mean-a.mean)),20)};
-$('#mk-first').onclick=()=>{
-  const st=$('#mk-strat').value,n=Math.max(80,Math.min(200,+$('#mk-n').value));
-  const cands=market.slice(0,10).sort((a,b)=>b.vorp-a.vorp).slice(0,6);
-  $('#mk-out').innerHTML='<p class="cn">Provo le prime scelte possibili alla 1.01…</p>';
-  setTimeout(()=>renderSims(cands.map(p=>{const r=runSims(st,n,p);return{...r,label:`${p.name} (${p.pos})`,firsts:r.seconds}})
-    .sort((a,b)=>b.mean-a.mean),'Prima scelta alla 1.01'),20)};
-
+window.DWR_MOCK={rivalPick,mgrModel,myChoice,STRATS};
 window.DWR_SCHED=SCHED;window.DWR_FPA=FPA;
 R.rivals=renderRivals;R.schedule=renderSchedule;R.compare=renderCompare;
 const cur=(location.hash||'#plan').slice(1);

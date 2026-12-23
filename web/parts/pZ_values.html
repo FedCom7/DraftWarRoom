@@ -1,0 +1,47 @@
+<script>
+/* Valori per il draft, uguali in tutto il blocco Draft.
+   Durante la stagione le proiezioni ESPN valgono solo per le partite che restano: non servono a scegliere
+   una squadra nuova. Quindi, finché c'è la lista per il prossimo draft (TOPINA.review.next), si usa quella;
+   prima del draft, a stagione non iniziata, tornano le proiezioni ESPN piene. */
+(()=>{
+'use strict';
+const D=window.DWR,TOP=window.TOPINA||{};if(!D)return;
+const {PLAYERS,PBY,REPL,N}=D,ALLP=['QB','RB','WR','TE','K','DST'];
+let cache=null;
+function build(){
+  const nx=((TOP.review||{}).next||{}).rows||[],wk=TOP.week||1,next=nx.length>60&&wk>=6,L=[];
+  if(next){
+    const base={},low={},seen=new Set();
+    nx.forEach(r=>{base[r.pos]=r.pts-r.vorp;low[r.pos]=Math.min(low[r.pos]||1e9,r.pts);seen.add(r.id);
+      L.push(Object.assign({},PBY.get(r.id)||{},{id:r.id,name:r.name,pos:r.pos,nfl:r.nfl,age:r.age,exp:(r.exp||0)+1,rank:r.rank,adp:0,sd:null,proj:r.pts,vorp:Math.round(r.vorp),ppg:r.pg,bye:null,inj:'',act25:null,flags:r.flags||[],last:r.ppg26,key:r.rank}))});
+    PLAYERS.filter(p=>!seen.has(p.id)&&REPL[p.pos]).forEach(p=>{const kd=p.pos==='K'||p.pos==='DST';
+      const g=kd?(p.pos==='K'?p.ppg26||0:(p.act26||0)/Math.max(1,wk-2)):Math.min(p.ppg26||0,low[p.pos]/17);
+      L.push(Object.assign({},p,{proj:Math.round(g*(kd?17:15)),ppg:g,bye:null,inj:'',adp:0,sd:null,act25:null,last:p.ppg26,extra:!kd,flags:[],key:999-g}))});
+    ['K','DST'].forEach(q=>{const a=L.filter(p=>p.pos===q),m=a.reduce((s,p)=>s+p.ppg,0)/Math.max(1,a.length);
+      a.forEach(p=>{p.ppg=m+(p.ppg-m)*.5;p.proj=Math.round(p.ppg*17)})});   // K e difese si ripetono poco: metà strada verso la media
+    ALLP.forEach(q=>{if(base[q]==null){const a=L.filter(p=>p.pos===q).map(p=>p.proj).sort((x,y)=>y-x);base[q]=a[Math.min(a.length,REPL[q])-1]||0}});
+    L.forEach(p=>{if(p.vorp==null||!seen.has(p.id))p.vorp=Math.round(p.proj-base[p.pos])});
+    cache={src:'next',base};
+  }else{
+    PLAYERS.forEach(p=>L.push(Object.assign({},p,{ppg:p.proj/17,flags:[],key:p.adp>0?p.adp:p.rank*1.15+20})));
+    cache={src:'espn',base:Object.assign({},D.BASE)};
+  }
+  /* kicker e difese escono negli ultimi giri: li metto lì anche nell'ordine di mercato */
+  ['DST','K'].forEach((q,j)=>L.filter(p=>p.pos===q).sort((a,b)=>b.proj-a.proj).forEach((p,i)=>p.key=45.5+j*1.5+i*3));
+  L.sort((a,b)=>a.key-b.key).forEach((p,i)=>{p.mkt=i+1;if(next)p.rank=i+1;if(!p.sd)p.sd=Math.max(1.5,(i+1)*.18)});
+  const byPos={};
+  ALLP.forEach(q=>{const a=byPos[q]=L.filter(p=>p.pos===q).sort((x,y)=>y.proj-x.proj),th=Math.max(7,(a[0]?a[0].proj:100)*.045);let t=1,top=a[0]?a[0].proj:0;
+    /* tier nuovo quando c'è un salto, o quando si è scesi di un bel po' dal primo del tier */
+    a.forEach((p,i)=>{p.posRank=i+1;p.cliffGap=0;if(i){const g=a[i-1].proj-p.proj;if((g>=th||top-p.proj>=1.7*th)&&t<9){t++;top=p.proj;if(g>=th)p.cliffGap=g}}p.tier=t})});
+  const y=+(TOP.season||0)+1;
+  return Object.assign(cache,{list:L,byPos,by:new Map(L.map(p=>[p.id,p])),
+    label:next?`Valori: lista ${y}, costruita sulla stagione ${TOP.season} (i rookie ${y} non ci sono ancora)`:`Valori: proiezioni ESPN ${TOP.season} con lo scoring di Topina`,short:next?'lista '+y:'proiezioni ESPN'});
+}
+window.DWR_DV=()=>cache||build();
+/* note e segni scritti in archivio: valgono anche per il draft dopo */
+window.DWR_NOTE=id=>{const H=TOP.reviewHist||{},y=Object.keys(H).sort().pop();return(TOP.notes||{})[id]||(y?((H[y].notes||{})[id]):null)||{}};
+let asked=false;
+window.DWR_LOADNOTES=cb=>{if(asked||!window.DWR_SERVER||(TOP.notes&&Object.keys(TOP.notes).length))return;asked=true;
+  fetch('/api/notes?season='+TOP.season,{cache:'no-store'}).then(r=>r.json()).then(n=>{if(n&&Object.keys(n).length){TOP.notes=n;cb&&cb()}}).catch(()=>{})};
+})();
+</script>

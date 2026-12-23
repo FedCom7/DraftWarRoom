@@ -1,1 +1,128 @@
-<script></script>
+<script>
+/* Analisi: Prepara il draft, Cosa fa vincere, I miei errori, abitudini degli avversari.
+   Numeri da scripts/analysis_lab.py (DWR_AN) e dalla stagione in corso (TOPINA.review) */
+(()=>{
+'use strict';
+const D=window.DWR,A=window.DWR2,G=window.DWRG,C=window.DWRC,TOP=window.TOPINA,AN=window.DWR_AN||{};if(!D||!G||!AN.wins)return;
+const {TBY,MY,esc}=D,{R}=A,{f0,f1,sg,ME,GREY,Y,DN,POSC}=G;
+const $=(s,r=document)=>r.querySelector(s),avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,last=window.DWR_LAST;
+const TS=[1,2,3,4],nmT=t=>(TBY.get(t)||{}).name||('#'+t),colT=t=>C.TEAMCOL[t];
+const P4=['QB','RB','WR','TE'],pct=(v,d)=>(v*100).toFixed(d||0)+'%',ptp=v=>sg(v*100);
+const tile=(l,v,s,c)=>`<div><small>${l}</small><b class="${c||''}">${v}</b><small>${s||''}</small></div>`;
+const YS=AN.years,Y0=YS[0],Y1=YS[YS.length-1],span=`${Y0}-${Y1}`;
+const TL=TS.map(t=>[colT(t),nmT(t)]);
+const res=[...AN.errors.picks];                       // [anno, squadra, scelta, nome, ruolo, punti, resa, gare]
+
+/* ---------- PREPARA IL DRAFT ---------- */
+function renderPrep(){
+  const S=AN.strategy.rows.filter(r=>r.id!=='market').slice().sort((a,b)=>b.d-a.d),bad=S.filter(r=>r.d+1.3*r.se<0),good=S.filter(r=>r.d-1.3*r.se>0);
+  G.fig('#pr-strat',{key:'pr-strat',q:good.length?`<b>${esc(good[0].label)}</b> batte il seguire l'ADP`:`Nessuna strategia batte con sicurezza l'ADP${bad.length?`; <b>${esc(bad[bad.length-1].label)}</b> fa peggio`:''}`,
+    a:`Quanto cambia la percentuale di vittorie rispetto a prendere sempre il primo per ADP. ${AN.strategy.sims} draft simulati a 4 squadre per ognuna delle ${YS.length} stagioni. La barra è l'incertezza: se tocca lo zero, la differenza può essere caso.`,
+    draw:w=>G.rows(w,{lw:Math.min(200,w*.36),free:1,items:S.map(r=>({lab:r.label,rng:[(r.d-1.3*r.se)*100,(r.d+1.3*r.se)*100,r.d+1.3*r.se<0?DN:r.d-1.3*r.se>0?ME:GREY],dots:[{v:r.d*100,c:r.d+1.3*r.se<0?DN:r.d-1.3*r.se>0?ME:GREY}],val:ptp(r.d),tip:`${r.label}|vince ${pct(r.win,1)} delle partite|meglio dell'ADP in ${r.better} stagioni su ${YS.length}`})),xl:'punti percentuali di vittoria'}),
+    table:()=>`<thead><tr><th>Strategia</th><th class="num">Vittorie</th><th class="num">Contro ADP</th><th class="num">Incertezza</th><th class="num">Anni meglio</th></tr></thead><tbody>${AN.strategy.rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num">${pct(r.win,1)}</td><td class="num">${r.id==='market'?'—':ptp(r.d)}</td><td class="num">${r.id==='market'?'—':'±'+(r.se*100).toFixed(1)}</td><td class="num">${r.id==='market'?'—':r.better+' su '+YS.length}</td></tr>`).join('')}</tbody>`,
+    foot:'In pratica: prendi il valore che resta e non aspettare troppo il TE. Il posto dove si guadagna è la scelta del singolo giocatore.'});
+  const H=AN.hits,cell=(p,z)=>H.rows.find(r=>r.pos===p&&r.z===z),ez=H.zones[0],b1=P4.map(p=>cell(p,ez)).filter(r=>r&&r.n>=8).sort((a,b)=>b.hit-a.hit)[0];
+  const late=H.rows.filter(r=>r.z===H.zones[3]&&r.n>=8).sort((a,b)=>b.hit-a.hit)[0];
+  G.fig('#pr-hits',{key:'pr-hits',q:`Nei primi due giri riesce <b>una scelta su due</b>${late?`; dopo il settimo il ruolo migliore è <b>${late.pos}</b>`:''}`,a:`Quota di scelte che hanno reso da titolare forte, per ruolo e giro, nelle draft della lega ${span}. Sotto, i casi.`,
+    draw:()=>G.heat({hl:46,cw:88,cols:H.zones,lo:0,hi:.65,rows:P4.map(p=>({lab:p,cells:H.zones.map(z=>{const r=cell(p,z);return r?{v:r.hit,txt:pct(r.hit)+' · '+r.n,tip:`${p}, ${z}|${pct(r.hit)} riuscite su ${r.n}|${f1(r.ppg)} punti a partita|${pct(r.out)} fallite`}:null})}))}),
+    table:()=>`<thead><tr><th>Ruolo</th><th>Giri</th><th class="num">Scelte</th><th class="num">Riuscite</th><th class="num">Fallite</th><th class="num">Punti/g</th></tr></thead><tbody>${H.rows.map(r=>`<tr><td>${r.pos}</td><td>${r.z}</td><td class="num">${r.n}</td><td class="num">${pct(r.hit)}</td><td class="num">${pct(r.out)}</td><td class="num">${f1(r.ppg)}</td></tr>`).join('')}</tbody>`,
+    foot:'Le caselle con meno di 8 casi dicono poco.'});
+  const E=AN.steady.edge,mx=Math.max(...E.map(e=>Math.abs(e[1]-e[2])));
+  G.fig('#pr-steady',{key:'pr-steady',q:`Costante o ballerino? Cambia al massimo <b>${(mx*100).toFixed(0)} punti su 100</b>`,a:'Due rose con la stessa media: una di giocatori regolari, una di giocatori da 5 o 35 punti. Se parti sfavorito servono i ballerini, se sei favorito i costanti. La media conta molto di più.',
+    draw:w=>G.lines(w,{min:0,max:100,yf:v=>v+'%',xf:v=>v>0?'+'+v:String(v),h:260,series:[{lab:'costanti',c:ME,pts:E.map(e=>[e[0],e[1]*100])},{lab:'ballerini',c:Y,pts:E.map(e=>[e[0],e[2]*100])}],xl:'vantaggio in punti attesi'}),
+    table:()=>`<thead><tr><th class="num">Vantaggio</th><th class="num">Costanti</th><th class="num">Ballerini</th><th class="num">Differenza</th></tr></thead><tbody>${E.map(e=>`<tr><td class="num">${sg(e[0],0)}</td><td class="num">${pct(e[1])}</td><td class="num">${pct(e[2])}</td><td class="num">${ptp(e[1]-e[2])}</td></tr>`).join('')}</tbody>`});
+  const RP=AN.repeat,Q=[['m','media punti',ME],['b','partite da 25 o più',Y],['cv','costanza',GREY]];
+  G.fig('#pr-repeat',{key:'pr-repeat',q:'La media si ripete a metà, <b>la costanza quasi per niente</b>',a:'Quanto un anno somiglia al precedente: 0 è caso, 1 è identico. Chi è stato regolare quest\'anno non lo sarà per forza il prossimo: non pagarlo al draft.',legend:Q.map(q=>[q[2],q[1]]),
+    draw:w=>G.rows(w,{lw:56,rw:10,rh:34,min:-.1,max:.8,items:P4.map(p=>({lab:p,pos:p,link:1,dots:Q.map(q=>({v:RP[p][q[0]],c:q[2],r:6})),tip:`${p} · ${RP[p].n} casi|media ${RP[p].m}|partite da 25+ ${RP[p].b}|costanza ${RP[p].cv}`}))}),
+    table:()=>`<thead><tr><th>Ruolo</th><th class="num">Casi</th>${Q.map(q=>`<th class="num">${q[1]}</th>`).join('')}</tr></thead><tbody>${P4.map(p=>`<tr><td>${p}</td><td class="num">${RP[p].n}</td>${Q.map(q=>`<td class="num">${RP[p][q[0]]}</td>`).join('')}</tr>`).join('')}</tbody>`});
+  const M=AN.strategy.rows.find(r=>r.id==='market'),B=AN.strategy.rows.slice().sort((a,b)=>b.win-a.win).slice(0,3),sl=M.slot;
+  G.fig('#pr-slot',{key:'pr-slot',q:`Il posto al draft pesa poco: fra il migliore e il peggiore <b>${((Math.max(...sl)-Math.min(...sl))*100).toFixed(0)} punti su 100</b>`,a:'Percentuale di partite vinte da ogni posto seguendo l\'ADP. Con quattro squadre tutti prendono fenomeni.',
+    draw:w=>G.cols(w,{h:210,min:0,max:.6,fmt:v=>Math.round(v*100)+'%',refs:[[.5,'pari']],items:sl.map((v,i)=>({lab:(i+1)+'° posto',v,val:pct(v),c:ME,tip:`${i+1}° posto|vince ${pct(v,1)}`}))}),
+    table:()=>`<thead><tr><th>Strategia</th>${[1,2,3,4].map(i=>`<th class="num">${i}°</th>`).join('')}</tr></thead><tbody>${AN.strategy.rows.map(r=>`<tr><td>${esc(r.label)}</td>${r.slot.map(v=>`<td class="num">${pct(v)}</td>`).join('')}</tr>`).join('')}</tbody>`});
+  const [a,b]=AN.errors.fit,bk=[];for(let r=1;r<=15;r++){const L=res.filter(p=>Math.ceil(p[2]/4)===r&&P4.includes(p[4]));if(L.length)bk.push([r,avg(L.map(p=>p[5]))])}
+  G.fig('#pr-yield',{key:'pr-yield',q:`Una prima scelta rende <b>${f0(bk[0][1])} punti</b>, una del decimo giro ${f0((bk.find(x=>x[0]===10)||[0,0])[1])}`,a:`Punti in stagione dei giocatori scelti in ogni giro (${span}, senza kicker e difese). La discesa è lenta: a 4 squadre il giocatore giusto c'è anche tardi.`,
+    draw:w=>G.lines(w,{min:0,right:20,h:210,series:[{lab:'punti medi',c:ME,pts:bk}],xl:'giro'}),
+    table:()=>`<thead><tr><th class="num">Giro</th><th class="num">Punti medi</th></tr></thead><tbody>${bk.map(x=>`<tr><td class="num">${x[0]}</td><td class="num">${f0(x[1])}</td></tr>`).join('')}</tbody>`});
+}
+
+/* ---------- COSA FA VINCERE ---------- */
+function renderWins(){
+  const W=AN.wins,S=W.seasons;
+  $('#wi-hero').innerHTML=tile('Scarto tipico',f0(W.median)+' punti','metà delle partite finisce con meno')+tile('Partite decise da meno di 10',pct(W.close),'una su cinque: lì contano panchina e dubbi')
+    +tile('Conta la media',W.rMu.toFixed(2),'legame con le vittorie (0 niente, 1 tutto)')+tile('Conta la costanza',Math.abs(W.rSd).toFixed(2),'legame con le vittorie: nessuno');
+  const pt=(k)=>S.map(s=>({x:s[k],y:s.w/s.g*100,c:colT(s.t),pr:s.t===MY?1:0,lab:s.t===MY?String(s.y):'',tip:`${nmT(s.t)} ${s.y}|${f1(s.avg)} a partita, oscillazione ${f1(s.sd)}|${s.w} vinte su ${s.g}`}));
+  const tb=()=>`<thead><tr><th>Anno</th><th>Squadra</th><th class="num">Media</th><th class="num">Sulla lega</th><th class="num">Oscillazione</th><th class="num">Vinte</th></tr></thead><tbody>${S.slice().sort((a,b)=>b.w/b.g-a.w/a.g).map(s=>`<tr class="${s.t===MY?'mine':''}"><td>${s.y}</td><td>${esc(nmT(s.t))}</td><td class="num">${f1(s.avg)}</td><td class="num">${sg(s.mu)}</td><td class="num">${f1(s.sd)}</td><td class="num">${s.w} su ${s.g}</td></tr>`).join('')}</tbody>`;
+  G.fig('#wi-power',{key:'wi-power',q:'Chi fa più punti vince di più: <b>il resto è calendario</b>',a:`Ogni punto è una squadra in una stagione, ${span}. In orizzontale i punti a partita sopra o sotto la media di lega.`,legend:TL,draw:w=>G.scatter(w,{h:320,rx:0,ry:50,yf:v=>v+'%',pts:pt('mu'),xl:'punti a partita rispetto alla lega',yl:'partite vinte'}),table:tb,clip:12});
+  G.fig('#wi-sd',{key:'wi-sd',q:'Essere regolari <b>non fa vincere di più</b>',a:'Le stesse squadre, ma in orizzontale quanto oscillano da una giornata all\'altra. La nuvola non ha direzione.',legend:TL,draw:w=>G.scatter(w,{h:320,ry:50,yf:v=>v+'%',pts:pt('sd'),xl:'oscillazione dei punti, da giornata a giornata',yl:'partite vinte'}),table:tb,clip:12});
+  const N={WR:'WR',RB:'RB',TE:'TE',DEF:'D/ST',QB:'QB',K:'K'},sh=Object.entries(W.share).sort((a,b)=>b[1]-a[1]);
+  G.fig('#wi-share',{key:'wi-share',q:`WR e RB decidono <b>${pct(W.share.WR+W.share.RB)}</b> dello scarto`,a:`Quanto ogni reparto pesa sulla differenza fra le due squadre (${W.games} partite). Il QB pesa poco: con 4 squadre tutti ne hanno uno buono.`,
+    draw:w=>G.rows(w,{lw:64,items:sh.map(([k,v])=>({lab:N[k],pos:k==='DEF'?'DST':k,bar:[v*100,ME],val:pct(v)})),xl:'% dello scarto'}),
+    table:()=>`<thead><tr><th>Reparto</th><th class="num">Quota</th></tr></thead><tbody>${sh.map(([k,v])=>`<tr><td>${N[k]}</td><td class="num">${pct(v,1)}</td></tr>`).join('')}</tbody>`});
+  const B=Object.entries(W.big);
+  G.fig('#wi-big',{key:'wi-big',q:`Con tre titolari da 25 punti vinci <b>${Math.round(W.big[3].p*100)} volte su 100</b>`,a:'Percentuale di vittorie per numero di titolari che arrivano a 25 punti nella stessa giornata. Le giornate grosse contano: per averne serve la media alta, non un tipo di giocatore.',
+    draw:w=>G.cols(w,{h:230,min:0,max:1,fmt:v=>Math.round(v*100)+'%',refs:[[.5,'pari']],items:B.map(([k,o])=>({lab:k==='4'?'4 o più':k,sub:o.n+' casi',v:o.p,val:pct(o.p),c:ME,tip:`${k} titolari da 25+|vinte ${pct(o.p)} su ${o.n}`}))}),
+    table:()=>`<thead><tr><th class="num">Titolari da 25+</th><th class="num">Vittorie</th><th class="num">Casi</th></tr></thead><tbody>${B.map(([k,o])=>`<tr><td class="num">${k}</td><td class="num">${pct(o.p)}</td><td class="num">${o.n}</td></tr>`).join('')}</tbody>`});
+}
+
+/* ---------- I MIEI ERRORI ---------- */
+function renderErrors(){
+  const E=AN.errors,cur=+TOP.season,TW=((TOP.review||{}).teamWeek)||{},S=E.seasons.slice();
+  /* la stagione in corso si aggiunge con gli stessi conti */
+  TS.forEach(t=>{const L=Object.entries(TW[t]||{});if(!L.length)return;let lost=0;L.forEach(([w,x])=>{const g=((TOP.lg||{}).games||[]).find(g=>g.w===+w&&(g.h===t||g.a===t));if(!g)return;const me=g.h===t?g.hp:g.ap,op=g.h===t?g.ap:g.hp;if(me<op&&me+(x.left||0)>op)lost++});
+    S.push({y:cur,t,left:avg(L.map(([,x])=>x.left||0)),lost,g:L.length,draft:(((TOP.review||{}).draftTeam||{})[t]||{}).res})});
+  const ys=[...new Set(S.map(s=>s.y))].sort(),of=(t,k)=>ys.map(y=>{const s=S.find(q=>q.y===y&&q.t===t);return s&&s[k]!=null?[y,s[k]]:null}).filter(Boolean),me=k=>of(MY,k),sum=a=>a.reduce((s,v)=>s+v[1],0);
+  const lost=me('lost'),dr=me('draft'),neg=dr.filter(x=>x[1]<0).length,lf=me('left'),rk=TS.map(t=>[t,avg(of(t,'left').map(x=>x[1]))]).sort((a,b)=>a[1]-b[1]),lastL=lf[lf.length-1];
+  $('#er-hero').innerHTML=tile('Partite perse per la panchina',String(sum(lost)),`in ${ys.length} stagioni: con la formazione migliore le vincevi`)+tile('Punti in panchina',f1(avg(lf.map(x=>x[1]))),`a partita, ${rk.findIndex(x=>x[0]===MY)+1}° su 4 (meno è meglio)`)
+    +tile('Draft sotto le attese',`${neg} su ${dr.length}`,'stagioni in cui le tue scelte hanno reso meno del solito')+tile('Quest\'anno',f1(lastL[1]),`punti in panchina a partita${lastL[1]<lf[0][1]?`, erano ${f1(lf[0][1])} nel ${lf[0][0]}`:''}`);
+  G.fig('#er-bench',{key:'er-bench',q:lastL[1]<=avg(lf.map(x=>x[1]))?'In panchina lasci <b>meno di una volta</b>':'In panchina lasci <b>più del solito</b>',a:'Punti a partita fra la formazione schierata e la migliore col senno di poi. Fra 15 e 20 è normale: nessuno può indovinare tutto.',legend:null,
+    draw:w=>G.lines(w,{min:0,right:110,h:260,series:TS.map(t=>({lab:nmT(t),c:colT(t),dim:t!==MY,w:t===MY?3:1.5,pts:of(t,'left').map(x=>[x[0],x[1],''])}))}),
+    table:()=>`<thead><tr><th>Anno</th>${TS.map(t=>`<th class="num">${esc(nmT(t))}</th>`).join('')}</tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td>${TS.map(t=>{const s=S.find(q=>q.y===y&&q.t===t);return`<td class="num">${s?f1(s.left):'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`});
+  const wy=lost.slice().sort((a,b)=>b[1]-a[1])[0];
+  G.fig('#er-lost',{key:'er-lost',q:`Nel ${wy[0]} la panchina ti è costata <b>${wy[1]} partite</b>`,a:'Partite perse che la tua formazione migliore avrebbe vinto. Col senno di poi: il tuo margine vero è più piccolo.',
+    draw:w=>G.cols(w,{h:240,items:lost.map(x=>({lab:String(x[0]),v:x[1],val:String(x[1]),c:x[0]===cur?Y:ME,tip:`${x[0]}|${x[1]} partite perse per la panchina`}))}),
+    table:()=>`<thead><tr><th>Anno</th>${TS.map(t=>`<th class="num">${esc(nmT(t))}</th>`).join('')}</tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td>${TS.map(t=>{const s=S.find(q=>q.y===y&&q.t===t);return`<td class="num">${s?s.lost:'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`});
+  G.fig('#er-draft',{key:'er-draft',q:neg>=dr.length*.7?`Il tuo punto debole è il draft: sotto le attese <b>${neg} anni su ${dr.length}</b>`:'Il tuo draft va <b>a fasi alterne</b>',a:'Punti in stagione delle tue scelte, in più o in meno di quanto rendono di solito quelle posizioni. Il conto comprende gli infortuni, che nessuno prevede.',
+    draw:w=>G.cols(w,{h:240,items:dr.map(x=>({lab:String(x[0]),v:x[1],val:sg(x[1],0),c:x[1]<0?DN:ME,tip:`${x[0]}|${sg(x[1],0)} punti rispetto alle attese`}))}),
+    table:()=>`<thead><tr><th>Anno</th>${TS.map(t=>`<th class="num">${esc(nmT(t))}</th>`).join('')}</tr></thead><tbody>${ys.map(y=>`<tr><td>${y}</td>${TS.map(t=>{const s=S.find(q=>q.y===y&&q.t===t);return`<td class="num">${s&&s.draft!=null?sg(s.draft,0):'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`});
+  const Z=[['1-3','giri 1-3'],['4-7','giri 4-7'],['8-15','giri 8-15']],K=E.kind[String(MY)]||{},zone=n=>n<=12?'1-3':n<=28?'4-7':'8-15';
+  const kc=P4.flatMap(p=>Z.map(z=>{const v=K[p+'|'+z[0]];if(!v)return null;const L=res.filter(q=>q[1]===MY&&q[4]===p&&zone(q[2])===z[0]),by={};L.forEach(q=>(by[q[0]]=by[q[0]]||[]).push(q[6]));const a=Object.values(by).map(avg),ng=a.filter(x=>x<0).length;return{p,z,v:v[0],n:v[1],yrs:a.length,ng}})).filter(Boolean);
+  const hab=kc.filter(k=>k.yrs>=4&&k.v<0&&k.ng/k.yrs>=.7).sort((a,b)=>a.v-b.v)[0],plus=kc.filter(k=>k.yrs>=4&&k.v>0&&(k.yrs-k.ng)/k.yrs>=.6).sort((a,b)=>b.v-a.v)[0];
+  G.fig('#er-kind',{key:'er-kind',q:hab?`Si ripete: <b>${hab.p} nei ${hab.z[1]}</b> rende meno, ${hab.ng} anni su ${hab.yrs}`:`Nessuna abitudine si ripete abbastanza da chiamarla errore`,a:'Resa media delle tue scelte per ruolo e fascia di giri: punti in stagione in più o in meno del solito per quella posizione. Fra parentesi quante scelte.',
+    draw:()=>G.heat({hl:46,cw:90,cols:Z.map(z=>z[1]),lo:-90,mid:0,hi:90,rows:P4.map(p=>({lab:p,cells:Z.map(z=>{const k=kc.find(q=>q.p===p&&q.z===z);return k?{v:k.n<3?0:k.v,txt:`${sg(k.v,0)} (${k.n})`,tip:`${p}, ${z[1]}|${sg(k.v,0)} punti a scelta, ${k.n} scelte|sotto le attese in ${k.ng} anni su ${k.yrs}`}:null})}))}),
+    table:()=>`<thead><tr><th>Ruolo</th><th>Giri</th><th class="num">Resa</th><th class="num">Scelte</th><th class="num">Anni sotto</th></tr></thead><tbody>${kc.map(k=>`<tr><td>${k.p}</td><td>${k.z[1]}</td><td class="num">${sg(k.v,0)}</td><td class="num">${k.n}</td><td class="num">${k.ng} su ${k.yrs}</td></tr>`).join('')}</tbody>`,
+    foot:plus?`Ti riesce bene: ${plus.p} nei ${plus.z[1]} (${sg(plus.v,0)} in media, ${plus.yrs-plus.ng} anni su ${plus.yrs}).`:'Le caselle con una o due scelte restano grigie: troppo poco per giudicare.'});
+  const mp=res.filter(p=>p[1]===MY&&P4.includes(p[4])).concat((((TOP.review||{}).draft)||[]).filter(p=>p.team===MY&&P4.includes(p.pos)).map(p=>{const q=((TOP.review||{}).players||[]).find(x=>x.id===p.id);return[cur,MY,p.pick,q?q.name:'#'+p.id,p.pos,Math.round(p.all),Math.round(p.res),p.weeks]}));
+  const wst=mp.slice().sort((a,b)=>a[6]-b[6])[0],bst=mp.slice().sort((a,b)=>b[6]-a[6])[0],[fa,fb]=E.fit;
+  G.fig('#er-picks',{key:'er-picks',q:`Miglior scelta <b>${esc(last(bst[3]))} ${bst[0]}</b>, peggiore <b>${esc(last(wst[3]))} ${wst[0]}</b>`,a:'Tutte le tue scelte: posizione e punti in stagione. La linea è quanto rende di solito quella posizione.',legend:P4.map(p=>[POSC[p],p]),
+    draw:w=>G.scatter(w,{h:320,line:v=>v<1?NaN:fa+fb*Math.log(v),yr:[0,Math.max(...mp.map(p=>p[5]))*1.05],pts:mp.map(p=>({x:p[2],y:p[5],c:POSC[p[4]],r:4.5,lab:Math.abs(p[6])>=115?last(p[3])+' '+String(p[0]).slice(2):'',pr:p===wst||p===bst?2:0,tip:`${p[3]} ${p[0]}|scelta ${p[2]}, ${p[5]} punti|${sg(p[6],0)} rispetto al solito${p[7]?'|'+p[7]+' partite':''}`})),xl:'numero della scelta',yl:'punti in stagione'}),
+    table:()=>`<thead><tr><th>Anno</th><th class="num">Scelta</th><th>Giocatore</th><th class="num">Punti</th><th class="num">Sul solito</th></tr></thead><tbody>${mp.slice().sort((a,b)=>a[6]-b[6]).map(p=>`<tr><td>${p[0]}</td><td class="num">${p[2]}</td><td><span class="pos pos-${p[4]}">${p[4]}</span> ${esc(p[3])}</td><td class="num">${p[5]}</td><td class="num">${sg(p[6],0)}</td></tr>`).join('')}</tbody>`,clip:15});
+  /* scelte di formazione di quest'anno contro la proiezione */
+  const CH=((TOP.review||{}).choices)||{},c=TS.map(t=>({t,o:CH[t]})).filter(x=>x.o&&x.o.decisions!=null),my=c.find(x=>x.t===MY);
+  if(my)G.fig('#er-start',{key:'er-start',q:my.o.decisions<-.5?`Quando cambi la formazione di ESPN perdi <b>${f1(-my.o.decisions)} punti</b> a partita`:my.o.decisions>.5?`Le tue scelte di formazione valgono <b>${sg(my.o.decisions)}</b> a partita`:'Le tue scelte di formazione <b>non cambiano quasi nulla</b>',a:`Stagione ${cur}: punti fatti con le tue scelte contro quelli che avresti fatto seguendo sempre la proiezione ESPN.`,
+    draw:w=>G.rows(w,{items:c.map(x=>({lab:nmT(x.t),on:x.t===MY,bar:[x.o.decisions,x.o.decisions<0?DN:ME],val:sg(x.o.decisions),tip:`${nmT(x.t)}|${sg(x.o.decisions)} a partita|${x.o.swaps} cambi rispetto alla proiezione`})),xl:'punti a partita'}),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Fatti</th><th class="num">Seguendo ESPN</th><th class="num">Scelte</th><th class="num">Cambi</th></tr></thead><tbody>${c.map(x=>`<tr><td>${esc(nmT(x.t))}</td><td class="num">${f1(x.o.act)}</td><td class="num">${f1(x.o.byProj)}</td><td class="num">${sg(x.o.decisions)}</td><td class="num">${x.o.swaps}</td></tr>`).join('')}</tbody>`,foot:my.o.swaps<10?`Solo ${my.o.swaps} cambi in stagione: è un indizio, non una prova.`:''});
+}
+
+/* ---------- AVVERSARI: abitudini che si ripetono ---------- */
+{const v=document.querySelector('#view-rivals .console'),h=v&&v.querySelector('.an-head');
+ if(h){h.insertAdjacentHTML('afterend','<div class="gg2"><div id="rh-first"></div><div id="rh-mix"></div></div>')}}
+function habits(){
+  if(!document.getElementById('rh-first'))return;
+  const all=res.concat((((TOP.review||{}).draft)||[]).map(p=>[+TOP.season,p.team,p.pick,'',p.pos,0,0,0])),ys=[...new Set(all.map(p=>p[0]))].sort();
+  const fr=(t,p)=>ys.map(y=>{const q=all.filter(x=>x[0]===y&&x[1]===t&&x[4]===p).sort((a,b)=>a[2]-b[2])[0];return q?[y,Math.ceil(q[2]/4)]:null}).filter(Boolean);
+  const sd=a=>{const m=avg(a);return Math.sqrt(avg(a.map(v=>(v-m)**2)))},T=TS.filter(t=>t!==MY).concat(MY);
+  const all2=T.flatMap(t=>['QB','TE'].map(p=>{const v=fr(t,p).map(x=>x[1]);return{t,p,v,m:avg(v),s:sd(v)}})),st=all2.filter(x=>x.t!==MY).sort((a,b)=>a.s-b.s)[0];
+  G.fig('#rh-first',{key:'rh-first',q:`Il più prevedibile: <b>${esc(nmT(st.t))}</b> prende il ${st.p} intorno al ${Math.round(st.m)}° giro`,a:`Il giro in cui ognuno ha preso il primo QB e il primo TE, anno per anno (${ys[0]}-${ys[ys.length-1]}). Punti vicini: abitudine vera. Punti sparsi: non ci contare.`,legend:TL,
+    draw:w=>G.rows(w,{lw:Math.min(170,w*.38),rh:28,min:1,max:15,fmt:v=>v+'°',items:all2.sort((a,b)=>a.p<b.p?-1:a.p>b.p?1:a.s-b.s).map(x=>({lab:`${x.p} · ${nmT(x.t)}`,pos:x.p,rng:[x.m-x.s,x.m+x.s,colT(x.t)],dots:x.v.map(v=>({v,c:colT(x.t),r:4.5})),val:f1(x.m),tip:`${nmT(x.t)}, primo ${x.p}|giri: ${x.v.join(', ')}`})),xl:'giro'}),
+    table:()=>`<thead><tr><th>Squadra</th><th>Primo</th>${ys.map(y=>`<th class="num">${y}</th>`).join('')}<th class="num">Media</th></tr></thead><tbody>${all2.map(x=>`<tr><td>${esc(nmT(x.t))}</td><td>${x.p}</td>${ys.map(y=>{const q=fr(x.t,x.p).find(z=>z[0]===y);return`<td class="num">${q?q[1]+'°':'—'}</td>`}).join('')}<td class="num">${f1(x.m)}</td></tr>`).join('')}</tbody>`});
+  const mix=T.map(t=>{const L=all.filter(p=>p[1]===t&&p[2]<=20),by=ys.map(y=>L.filter(p=>p[0]===y)).filter(a=>a.length);return{t,rb:L.filter(p=>p[4]==='RB').length/L.length,wr:L.filter(p=>p[4]==='WR').length/L.length,yrs:by.length,rbY:by.filter(a=>a.filter(p=>p[4]==='RB').length>a.filter(p=>p[4]==='WR').length).length}});
+  const ex=mix.filter(x=>x.t!==MY).sort((a,b)=>Math.abs(b.rb-b.wr)-Math.abs(a.rb-a.wr))[0];
+  G.fig('#rh-mix',{key:'rh-mix',q:`<b>${esc(nmT(ex.t))}</b> parte più ${ex.rb>ex.wr?'dai RB':'dai WR'}: ${pct(Math.max(ex.rb,ex.wr))} delle prime cinque scelte`,a:'Quota di RB e WR fra le prime cinque scelte di ogni squadra, in tutte le draft.',legend:[[POSC.RB,'RB'],[POSC.WR,'WR']],
+    draw:w=>G.rows(w,{rh:34,min:0,max:70,fmt:v=>v+'%',items:mix.map(x=>({lab:nmT(x.t),on:x.t===MY,link:1,dots:[{v:x.rb*100,c:POSC.RB},{v:x.wr*100,c:POSC.WR}],val:'',tip:`${nmT(x.t)}|RB ${pct(x.rb)}, WR ${pct(x.wr)}|più RB che WR in ${x.rbY} anni su ${x.yrs}`}))}),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">RB</th><th class="num">WR</th><th class="num">Anni con più RB</th></tr></thead><tbody>${mix.map(x=>`<tr><td>${esc(nmT(x.t))}</td><td class="num">${pct(x.rb)}</td><td class="num">${pct(x.wr)}</td><td class="num">${x.rbY} su ${x.yrs}</td></tr>`).join('')}</tbody>`});
+}
+const old=R.rivals;R.rivals=()=>{if(old)old();habits()};
+R.prep=renderPrep;R.wins=renderWins;R.errors=renderErrors;
+const h=(location.hash||'').slice(1);if(['prep','wins','errors','rivals'].includes(h)&&window.DWR_VIEW)window.DWR_VIEW(h);
+})();
+</script>

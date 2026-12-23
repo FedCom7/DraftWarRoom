@@ -6,26 +6,6 @@ function surv(p,cur,next){
   const num=1-Phi((next-adp)/sd),den=1-Phi((cur-adp)/sd);
   return Math.max(0,Math.min(1,num/Math.max(den,1e-6)))}
 function rosterOf(teamId){const out=[];[...Client.picks.values()].sort((a,b)=>a.overall-b.overall).forEach(pk=>{if(pk.teamId===teamId)out.push(PBY.get(pk.playerId))});return out}
-function needFactor(pos,roster,round){
-  const c=roster.filter(p=>p.pos===pos).length,start={QB:1,RB:2,WR:2,TE:1,K:1,DST:1}[pos];
-  if(pos==='K'||pos==='DST')return c>=1?0.02:(round>=12?1:0.05);
-  if(c<start)return 1;
-  const flexFilled=['RB','WR'].reduce((s,x)=>s+Math.max(0,roster.filter(p=>p.pos===x).length-({RB:2,WR:2}[x])),0)>=1;   // FLEX = RB/WR (no TE)
-  if(['RB','WR'].includes(pos)&&!flexFilled)return 0.8;
-  return{QB:0.25,TE:0.3,RB:0.6,WR:0.6}[pos]}
-function computeRecs(){
-  if(!Client.current)return[];
-  const cur=Client.current.overall,next=myNextAfter(cur),round=Client.current.round;
-  const dm=Client.draftedMap(),avail=PLAYERS.filter(p=>!dm.has(p.id));
-  const roster=rosterOf(MY);
-  const byPos={};avail.forEach(p=>{(byPos[p.pos]=byPos[p.pos]||[]).push(p)});
-  Object.values(byPos).forEach(a=>a.sort((x,y)=>y.vorp-x.vorp));
-  const S=new Map(avail.map(p=>[p.id,surv(p,cur,next)]));
-  const expBest=(pos,excl)=>{let e=0,rem=1;for(const q of byPos[pos]||[]){if(q.id===excl)continue;const s=S.get(q.id);e+=Math.max(q.vorp,0)*s*rem;rem*=(1-s);if(rem<0.01)break}return e};
-  return avail.slice(0,70).map(p=>{
-    const s=S.get(p.id),vona=p.vorp-expBest(p.pos,p.id),need=needFactor(p.pos,roster,round);
-    const score=need*(0.45*Math.max(p.vorp,0)+0.55*Math.max(vona,0))*(0.7+0.3*(1-s));
-    return{p,s,vona:Math.round(vona),need,score}}).sort((a,b)=>b.score-a.score).slice(0,4)}
 
 /* ================= UI ================= */
 const UI={d:new Set(),raf:0,lock:false,visible:false,rosterTeam:MY,watch:new Set(),cellKey:new Map(),
@@ -34,45 +14,46 @@ const UI={d:new Set(),raf:0,lock:false,visible:false,rosterTeam:MY,watch:new Set
   flush(){this.raf=0;const d=this.d;this.d=new Set();const a=d.has('all');
     if(a||d.has('hdr'))renderHeader();
     if(a||d.has('hdr')||d.has('hero'))renderHero();
-    if(a){renderBoard();renderTicker();renderRoster();renderNeeds();renderRecs();renderPlayers()}
+    if(a){renderBoard();renderTicker();renderRoster();if(UI.visible&&window.DWR_ROOM)window.DWR_ROOM();renderPlayers()}
     else if(d.has('players'))renderPlayers();
     if(a||d.has('log'))renderLog();
     if(a||d.has('hdr'))renderMetrics();
     if(a&&window.DWR_REFRESH)window.DWR_REFRESH()}};
 
 function health(){
-  if(!Client.connected){const w=Client.retryAt?Math.max(0,Math.ceil((Client.retryAt-now())/1000)):0;return{s:'OFFLINE',m:w?`Trying to reconnect… (${w}s)`:'Trying to reconnect…'}}
+  if(!Client.connected){const w=Client.retryAt?Math.max(0,Math.ceil((Client.retryAt-now())/1000)):0;return{s:'OFFLINE',m:w?`Riprovo fra ${w} s`:'Riprovo a collegarmi'}}
+  if(!ESPN.live)return{s:'LIVE',m:'Avversari simulati, nessun collegamento a ESPN'}
   const age=now()-Client.lastSyncAt,thr=Math.max(5000,2*Client.pollIv+1000);
-  if(Client.serverHealth==='ERROR'&&age>15000)return{s:'OFFLINE',m:`ESPN non raggiungibile · last sync ${Math.round(age/1000)}s ago`};
-  if(age<=thr&&Client.serverHealth==='LIVE')return{s:'LIVE',m:`ESPN synced ${(age/1000).toFixed(1)}s ago`};
-  if(age<=30000)return{s:'DELAYED',m:`Last successful sync: ${Math.round(age/1000)}s ago`};
-  return{s:'OFFLINE',m:`Last sync ${Math.round(age/1000)}s ago · trying to reconnect…`}}
+  if(Client.serverHealth==='ERROR'&&age>15000)return{s:'OFFLINE',m:`ESPN non risponde${ESPN.err?' ('+ESPN.err+')':''}: segna le scelte a mano`};
+  if((age<=thr||Client.status==='COMPLETED')&&Client.serverHealth==='LIVE')return{s:'LIVE',m:Client.status==='COMPLETED'?`Draft ${ESPN.season} finito e caricato`:`Letto da ESPN ${(age/1000).toFixed(0)} s fa`};
+  if(age<=30000)return{s:'DELAYED',m:`Ultima lettura riuscita ${Math.round(age/1000)} s fa`};
+  return{s:'OFFLINE',m:Client.lastSyncAt?`ESPN fermo da ${Math.round(age/1000)} s: segna le scelte a mano`:`ESPN non risponde${ESPN.err?' ('+ESPN.err+')':''}`}}
 
 function renderHeader(){
-  const h=health(),el=$('#sync');el.className='sync '+h.s;$('#sync-s').textContent=h.s;$('#sync-m').textContent=h.m;
-  $('#h-status').textContent={IN_PROGRESS:ESPN.paused?'In corso · pausa sim':'In corso',COMPLETED:'Completata',SCHEDULED:'Programmata'}[Client.status]||Client.status;
+  const h=health(),el=$('#k-sync');el.className='sync '+h.s;$('#sync-s').textContent=ESPN.live?({LIVE:'Dal vivo',DELAYED:'In ritardo',OFFLINE:'Scollegato'})[h.s]:'Prova';$('#sync-m').textContent=h.m;
+  $('#h-status').textContent={IN_PROGRESS:!ESPN.live&&ESPN.paused?'In pausa':'In corso',COMPLETED:'Finito',SCHEDULED:'Non ancora iniziato'}[Client.status]||Client.status;
   $('#h-picks').textContent=`${Client.picks.size} / ${TOTAL}`;
   $('#h-lat').textContent=Client.providerLat?Client.providerLat+' ms':'—';
-  $('#h-iv').textContent=(Client.pollIv/1000).toFixed(1)+' s adattivo'}
+  $('#h-iv').textContent=!ESPN.live?'non serve':Client.status==='COMPLETED'?'terminata':'ogni '+(Client.pollIv/1000).toFixed(0)+' s'}
 
 function renderHero(){
   const hero=$('#hero'),h=health(),c=Client.current;
   hero.classList.toggle('stale',h.s!=='LIVE');hero.classList.toggle('offline',h.s==='OFFLINE');
-  $('#stalebar').textContent=h.s==='OFFLINE'?'OFFLINE · questi dati potrebbero non essere aggiornati':'DELAYED · sync ESPN in ritardo, il clock è sospeso';
+  $('#stalebar').textContent=h.s==='OFFLINE'?'ESPN non risponde: segna tu le scelte dalla lista giocatori':'ESPN in ritardo: il cronometro è sospeso';
   if(!c){hero.classList.remove('mine');$('#hr').textContent=Client.status==='COMPLETED'?ROUNDS:'—';$('#hp').textContent=Client.status==='COMPLETED'?TOTAL:'—';$('#hl').textContent='';
-    $('#otc').textContent=Client.status==='COMPLETED'?'DRAFT COMPLETATA':'IN ATTESA';$('#htn').textContent=Client.status==='COMPLETED'?`Tutte le ${TOTAL} pick registrate`:'—';
+    $('#otc').textContent=Client.status==='COMPLETED'?'DRAFT FINITO':'IN ATTESA';$('#htn').textContent=Client.status==='COMPLETED'?`Tutte le ${TOTAL} scelte registrate`:'—';
     $('#ht').textContent='—';$('#hbar').style.width='0%';$('#hnext').innerHTML='';return}
   const mine=c.teamId===MY;hero.classList.toggle('mine',mine);
   $('#hr').textContent=c.round;$('#hp').textContent=c.overall;$('#hl').textContent=pickLabel(c.overall);
-  $('#otc').textContent='ON THE CLOCK';$('#htn').textContent=TBY.get(c.teamId).name;
+  $('#otc').textContent=Client.status==='SCHEDULED'?'APRE IL DRAFT':mine?'TOCCA A TE':'STA SCEGLIENDO';$('#htn').textContent=TBY.get(c.teamId).name;
   const cl=Client.clock;
-  if(cl&&h.s==='LIVE'&&!ESPN.paused){const rem=Math.max(0,cl.expiresAt-now()),s=Math.ceil(rem/1000);
-    $('#ht').textContent=`0:${String(s).padStart(2,'0')}`;$('#ht').classList.toggle('low',s<=5);$('#hbar').style.width=(rem/(CLOCK*1000)*100)+'%'}
+  if(cl&&h.s==='LIVE'&&(ESPN.live||!ESPN.paused)&&Client.status==='IN_PROGRESS'){const rem=Math.max(0,cl.expiresAt-now()),s=Math.ceil(rem/1000);
+    $('#ht').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;$('#ht').classList.toggle('low',s<=5);$('#hbar').style.width=(rem/(CLOCK*1000)*100)+'%'}
   else{$('#ht').textContent='--:--';$('#ht').classList.remove('low')}
-  $('#hsub').textContent=`Clock stimato · ${CLOCK}s per pick (demo) · ESPN non espone la scadenza`;
+  $('#hsub').textContent=ESPN.live?(Client.status==='SCHEDULED'?(ESPN.date?'Data su ESPN: '+new Date(ESPN.date).toLocaleString('it-IT',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'ESPN non ha ancora una data'):`Tempo stimato: ${CLOCK} s a scelta, ESPN non dice quando scade`):`${CLOCK} s a scelta, come nella lega`;
   const nx=ORDER.slice(c.overall,c.overall+3).map(s=>s.teamId===MY?'<b style="color:#3CC7F5">TU</b>':esc(TBY.get(s.teamId).abbr));
   const nm=mine?c.overall:myNextAfter(c.overall);
-  $('#hnext').innerHTML=`Poi: <b>${nx.join(' · ')}</b>${nm?` &nbsp;|&nbsp; ${mine?'<b style="color:#F2D82E">Scegli ora: pulsante “Draft (sim)” nella lista</b>':`Tu tra <b>${nm-c.overall}</b> pick (${pickLabel(nm)})`}`:''}`}
+  $('#hnext').innerHTML=`Poi: <b>${nx.join(' · ')||'fine'}</b>${nm&&!mine?`<br>Tocca a te fra <b>${nm-c.overall}</b> ${nm-c.overall===1?'scelta':'scelte'} (${pickLabel(nm)})`:''}`}
 
 function buildBoard(){
   let h='<div class="bh">R</div>';
@@ -88,8 +69,8 @@ function renderBoard(){
     UI.cellKey.set(o,key);
     const el=document.getElementById('c'+o),mec=ORDER[o-1].teamId===MY;
     let cls='cell'+(mec?' mec':'');
-    if(pk){cls+=' f p-'+pk.position;el.innerHTML=`<span class="cn">${pickLabel(o)}</span><span class="cp">${esc(shortName(pk.playerName))}</span><span class="cm">${pk.position} · ${pk.nflTeam}</span>`;el.title=`${pickLabel(o)} ${pk.teamName} — ${pk.playerName}`}
-    else if(o===cur){cls+=' cur';el.innerHTML=`<span class="cn">${pickLabel(o)}</span><span class="cp">ON THE CLOCK</span><span class="cm"></span>`;el.title=''}
+    if(pk){cls+=' f p-'+pk.position;el.innerHTML=`<span class="cn">${pickLabel(o)}</span><span class="cp">${esc(shortName(pk.playerName))}</span><span class="cm">${pk.position} · ${pk.nflTeam}${pk.hand?' · a mano':''}</span>`;el.title=`${pickLabel(o)} ${pk.teamName} — ${pk.playerName}`}
+    else if(o===cur){cls+=' cur';el.innerHTML=`<span class="cn">${pickLabel(o)}</span><span class="cp">${mec?'tocca a te':'sta scegliendo'}</span><span class="cm"></span>`;el.title=''}
     else{el.innerHTML=`<span class="cn">${pickLabel(o)}</span>`;el.title=''}
     if(Client.flash.has(o)){cls+=' flash';setTimeout(()=>el.classList.remove('flash'),1500)}
     el.className=cls}
@@ -101,15 +82,15 @@ function scrollToCurrent(force){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   UI.progScroll=now();
   b.scrollTo({top:Math.max(0,el.offsetTop-90),left:Math.max(0,el.offsetLeft-b.clientWidth/2+50),behavior:reduce||force?'auto':'smooth'})}
-function setLock(v){UI.lock=v;$('#btn-lock').textContent='Auto-scroll: '+(v?'bloccato':'on');$('#btn-lock').classList.toggle('on',v);$('#jump').hidden=!v;if(!v)scrollToCurrent(true)}
+function setLock(v){UI.lock=v;$('#btn-lock').textContent='Segui la scelta: '+(v?'no':'sì');$('#btn-lock').classList.toggle('on',v);$('#jump').hidden=!v;if(!v)scrollToCurrent(true)}
 
 function renderTicker(){
   const list=[...Client.picks.values()].sort((a,b)=>b.overall-a.overall).slice(0,10);
   const lp=Client.lastPickInfo;
   $('#ticker').innerHTML=list.map(pk=>{const ap=Client.applied.get(pk.overall);
     const fresh=lp&&lp.overall===pk.overall&&now()-lp.at<1500;
-    const lat=ap&&ap.made?`rilevata +${((pk.detectedAt-ap.made)/1000).toFixed(1)}s dalla pick ESPN · UI +${ap.at-ap.emitted}ms`:(pk.source==='PROVIDER_RESYNC'?'recuperata via resync':'da snapshot');
-    return`<li class="${fresh?'new':''} ${pk.teamId===MY?'me':''}"><time>${fmtHMS(pk.detectedAt)}</time><b>Pick ${pk.overall}</b> — <b class="t">${esc(pk.teamName)}</b> seleziona <b>${esc(pk.playerName)}</b> <span class="pos pos-${pk.position}">${pk.position}</span><small>${lat}</small></li>`}).join('')||'<li>Nessuna pick ancora.</li>';
+    const lat=ap&&ap.made?`${((pk.detectedAt-ap.made)/1000).toFixed(1)} s dopo la scelta`:pk.source==='A_MANO'?'segnata a mano':pk.source==='PROVIDER_RESYNC'?'recuperata':'';
+    return`<li class="${fresh?'new':''} ${pk.teamId===MY?'me':''}"><time>${fmtHMS(pk.detectedAt)}</time><b>Pick ${pk.overall}</b> — <b class="t">${esc(pk.teamName)}</b> seleziona <b>${esc(pk.playerName)}</b> <span class="pos pos-${pk.position}">${pk.position}</span><small>${lat}</small></li>`}).join('')||'<li>Nessuna scelta ancora.</li>';
   const lpk=lp&&Client.picks.get(lp.overall);
   if(lpk){const el=$('#lastpick');el.innerHTML=`Ultima: <b>${pickLabel(lpk.overall)}</b> ${esc(lpk.teamName)} → <b>${esc(lpk.playerName)}</b> <span class="pos pos-${lpk.position}">${lpk.position}</span>`;
     if(now()-lp.at<300){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}}}
@@ -120,51 +101,26 @@ function renderRoster(){
   sel.value=UI.rosterTeam;
   const pl=rosterOf(UI.rosterTeam),used=new Set();
   const slots=[['QB',['QB']],['RB',['RB']],['RB',['RB']],['RB/WR',['RB','WR']],['WR',['WR']],['WR',['WR']],['TE',['TE']],['D/ST',['DST']],['K',['K']]];
-  const rows=slots.map(([l,el])=>{const p=pl.find(x=>!used.has(x.id)&&el.includes(x.pos));if(p)used.add(p.id);return[l,p,false]});
+  const nb=window.DWR_DV&&window.DWR_DV().src==='next';                 // con la lista del prossimo anno i bye non si sanno ancora
+  const got={};slots.map((s,i)=>i).sort((a,b)=>slots[a][1].length-slots[b][1].length||a-b).forEach(i=>{const p=pl.find(x=>!used.has(x.id)&&slots[i][1].includes(x.pos));if(p){used.add(p.id);got[i]=p}});   // il FLEX si riempie per ultimo
+  const rows=slots.map(([l],i)=>[l,got[i],false]);
   const bench=pl.filter(p=>!used.has(p.id));for(let i=0;i<6;i++)rows.push(['BE',bench[i],true]);
-  const byes={};rows.slice(0,9).forEach(([,p])=>{if(p&&p.bye)byes[p.bye]=(byes[p.bye]||0)+1});
+  const byes={};rows.slice(0,9).forEach(([,p])=>{if(p&&p.bye&&!nb)byes[p.bye]=(byes[p.bye]||0)+1});
   const warn=Object.entries(byes).filter(([,n])=>n>=3).map(([w,n])=>`Bye week ${w}: ${n} titolari`).join(' · ');
-  $('#roster').innerHTML=`<div style="font-size:12px;color:#8593A2;margin-bottom:4px">${pl.length}/15 giocatori</div><table class="rs">${rows.map(([l,p,be])=>`<tr class="${be?'be':''}"><td>${l}</td>${p?`<td><span class="pos pos-${p.pos}">${p.pos}</span> ${esc(p.name)} <span class="bye">${p.nfl}${p.bye?' · bye '+p.bye:''}</span></td>`:'<td class="e">—</td>'}</tr>`).join('')}</table>${warn?`<div class="warnline">⚠ ${warn}</div>`:''}`}
+  $('#roster').innerHTML=`<div style="font-size:12px;color:#8593A2;margin-bottom:4px">${pl.length}/15 giocatori</div><table class="rs">${rows.map(([l,p,be])=>`<tr class="${be?'be':''}"><td>${l}</td>${p?`<td><span class="pos pos-${p.pos}">${p.pos}</span> ${esc(p.name)} <span class="bye">${p.nfl}${p.bye&&!nb?' · bye '+p.bye:''}</span></td>`:'<td class="e">—</td>'}</tr>`).join('')}</table>${warn?`<div class="warnline">⚠ ${warn}</div>`:''}`}
 
-function renderNeeds(){
-  const cur=Client.current?Client.current.overall:TOTAL+1,next=myNextAfter(cur-1);
-  const before=new Set(ORDER.filter(s=>s.overall>=cur&&next&&s.overall<next&&s.teamId!==MY).map(s=>s.teamId));
-  const P=['QB','RB','WR','TE','K','DST'];
-  let h='<tr><th>Team</th>'+P.map(p=>`<th>${p}</th>`).join('')+'</tr>';
-  const noQB=[];
-  PICK_ORDER.forEach(tid=>{const r=rosterOf(tid),t=TBY.get(tid);
-    const cells=P.map(p=>{const n=r.filter(x=>x.pos===p).length;const z=n===0&&['QB','TE'].includes(p)&&Client.picks.size>=30;return`<td class="${z?'z':''}">${n||'·'}</td>`}).join('');
-    if(before.has(tid)&&!r.some(x=>x.pos==='QB'))noQB.push(t.abbr);
-    h+=`<tr class="${before.has(tid)?'bf':''} ${tid===MY?'me':''}"><td title="${esc(t.name)}">${esc(t.name)}</td>${cells}</tr>`});
-  $('#needs').innerHTML=h;
-  const last=[...Client.picks.values()].sort((a,b)=>b.overall-a.overall).slice(0,8);
-  const cnt={};last.forEach(p=>cnt[p.position]=(cnt[p.position]||0)+1);
-  const run=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
-  let ins=[];
-  if(next&&Client.current)ins.push(`<div>Prima della tua prossima pick (${pickLabel(next)}) scelgono <b>${before.size}</b> team.</div>`);
-  if(noQB.length>=2)ins.push(`<div>${noQB.length} di loro non hanno un QB (${noQB.join(', ')}): rischio run sui QB.</div>`);
-  if(run&&run[1]>=4)ins.push(`<div>Run in corso: <b>${run[0]}</b> in ${run[1]} delle ultime 8 pick.</div>`);
-  $('#insight').innerHTML=ins.join('')||'<div>Nessun segnale rilevante.</div>'}
-
-function renderRecs(){
-  const r=computeRecs(),c=Client.current;
-  if(!c){$('#recs').innerHTML='<div style="color:#8593A2">Draft completata.</div>';return}
-  const next=myNextAfter(c.overall);
-  $('#recs').innerHTML=r.map((x,i)=>{const p=x.p,tags=[`VORP ${p.vorp>=0?'+':''}${p.vorp}`,`VONA ${x.vona>=0?'+':''}${x.vona}`,next?`${Math.round(x.s*100)}% disponibile a ${pickLabel(next)}`:'ultima pick',x.need>=1?'riempie starter':x.need>=0.8?'FLEX':'panchina'];if(p.inj)tags.push('infortunio '+p.inj);
-    return`<div class="rec"><span class="i">${i+1}</span><span class="n"><span class="pos pos-${p.pos}">${p.pos}</span> ${esc(p.name)} <span style="color:#8593A2;font-weight:400">${p.nfl}</span></span><span class="s">${Math.round(x.score)}</span><div class="tags">${tags.map(t=>`<span>${t}</span>`).join('')}</div></div>`}).join('')}
-
-const COLS=[['',''],['Rk','rank',1],['Giocatore','name'],['Pos','pos'],['NFL','nfl'],['Bye','bye',1],['ADP','adp',1],['Proj','proj',1],['VORP','vorp',1],['Disp. tua pick','surv',1],['','']];
+const COLS=[['',''],['Rk','rank',1],['Giocatore','name'],['Pos','pos'],['NFL','nfl'],['Bye','bye',1],['A partita','ppg',1],['Punti','proj',1],['Valore','vorp',1],['Torna da te','surv',1],['','']];
 function renderPlayers(){
-  const f=UI.f,dm=Client.draftedMap(),c=Client.current,cur=c?c.overall:TOTAL,next=c?myNextAfter(cur):null,myTurn=c&&c.teamId===MY&&ESPN.status==='IN_PROGRESS';
+  const f=UI.f,dm=Client.draftedMap(),c=Client.current,cur=c?c.overall:TOTAL,next=c?myNextAfter(cur):null,myTurn=c&&c.teamId===MY&&ESPN.status==='IN_PROGRESS',V=window.DWR_DV?window.DWR_DV():null,src=V?V.list:PLAYERS,LK=window.DWR_LOOK;
   $('#phead').innerHTML=COLS.map(([l,k,n])=>`<th data-k="${k}" class="${n?'num':''} ${k&&f.sort===k?'s'+(f.dir>0?' asc':''):''}">${l}</th>`).join('');
-  let list=PLAYERS.filter(p=>(f.pos==='ALL'||p.pos===f.pos||(f.pos==='FLEX'&&['RB','WR','TE'].includes(p.pos)))&&(!f.nfl||p.nfl===f.nfl)&&(!f.q||p.name.toLowerCase().includes(f.q))&&(!f.avail||!dm.has(p.id)||Client.leaving.has(p.id))&&(!f.watch||UI.watch.has(p.id)));
-  list.forEach(p=>{p._s=dm.has(p.id)?0:surv(p,cur,next)});
+  let list=src.filter(p=>(f.pos==='ALL'||p.pos===f.pos||(f.pos==='FLEX'&&['RB','WR','TE'].includes(p.pos)))&&(!f.nfl||p.nfl===f.nfl)&&(!f.q||p.name.toLowerCase().includes(f.q))&&(!f.avail||!dm.has(p.id)||Client.leaving.has(p.id))&&(!f.watch||UI.watch.has(p.id)));
+  list.forEach(p=>{p._s=dm.has(p.id)?0:LK&&LK.has(p.id)?LK.get(p.id):next?(p.mkt>cur+30?1:surv(p,cur,next)):0});
   const k=f.sort==='surv'?'_s':f.sort;
-  list.sort((a,b)=>{let x=a[k],y=b[k];if(k==='adp'){x=x||999;y=y||999}if(k==='bye'){x=x||99;y=y||99}return(typeof x==='string'?x.localeCompare(y):x-y)*f.dir});
-  $('#pcount').textContent=`${list.length} mostrati · ${PLAYERS.length-dm.size} disponibili`;
+  list.sort((a,b)=>{let x=a[k],y=b[k];if(k==='bye'){x=x||99;y=y||99}return(typeof x==='string'?x.localeCompare(y):x-y)*f.dir});
+  $('#pcount').textContent=`${list.length} mostrati · ${V?V.short:''}`;
   $('#pbody').innerHTML=list.map(p=>{const pk=dm.get(p.id),gone=Client.leaving.has(p.id);const s=Math.round(p._s*100);
-    const act=pk?`<span style="font-size:11px">${esc(TBY.get(pk.teamId).abbr)} ${pickLabel(pk.overall)}</span>`:myTurn?`<button class="dbtn" data-pick="${p.id}">Draft (sim)</button>`:'';
-    return`<tr data-id="${p.id}" class="${pk?'dr':''} ${gone?'gone':''}"><td><button class="star ${UI.watch.has(p.id)?'on':''}" data-star="${p.id}" aria-label="Watchlist">★</button></td><td class="num">${p.rank<999?p.rank:'—'}</td><td><b>${esc(p.name)}</b>${window.DWR_MEMO?window.DWR_MEMO(p.id):''}${p.inj?`<span class="inj">${p.inj}</span>`:''}</td><td><span class="pos pos-${p.pos}">${p.pos}</span></td><td>${p.nfl}</td><td class="num">${p.bye||'—'}</td><td class="num">${p.adp||'—'}</td><td class="num">${p.proj||'—'}</td><td class="num ${p.vorp<0?'vorp-neg':''}">${p.vorp>0?'+':''}${p.vorp}</td><td class="num">${pk?'—':`<span class="pbar"><i class="${s<25?'lo':s<60?'mid':''}" style="width:${s}%"></i></span>${s}%`}</td><td>${act}</td></tr>`}).join('')}
+    const act=pk?`<span style="font-size:11px">${esc(TBY.get(pk.teamId).abbr)} ${pickLabel(pk.overall)}</span>`:ESPN.live&&c&&ESPN.status==='IN_PROGRESS'?`<button class="dbtn" data-pick="${p.id}" title="Se ESPN è in ritardo: segna che l'ha preso ${esc(TBY.get(c.teamId).name)}">Preso: ${esc(TBY.get(c.teamId).abbr)}</button>`:!ESPN.live&&myTurn?`<button class="dbtn" data-pick="${p.id}">Scegli</button>`:'';
+    return`<tr data-id="${p.id}" class="${pk?'dr':''} ${gone?'gone':''}"><td><button class="star ${UI.watch.has(p.id)?'on':''}" data-star="${p.id}" aria-label="Watchlist">★</button></td><td class="num">${p.rank<999?p.rank:'—'}</td><td><b data-pid="${p.id}" style="cursor:pointer">${esc(p.name)}</b>${window.DWR_MEMO?window.DWR_MEMO(p.id):''}${p.inj?`<span class="inj">${p.inj}</span>`:''}</td><td><span class="pos pos-${p.pos}">${p.pos}</span></td><td>${p.nfl}</td><td class="num">${p.bye||'—'}</td><td class="num">${p.ppg?p.ppg.toFixed(1):'—'}</td><td class="num">${p.proj?Math.round(p.proj):'—'}</td><td class="num ${p.vorp<0?'vorp-neg':''}">${p.vorp>0?'+':''}${p.vorp}</td><td class="num">${pk?'—':`<span class="pbar"><i class="${s<25?'lo':s<60?'mid':''}" style="width:${s}%"></i></span>${s}%`}</td><td>${act}</td></tr>`}).join('')}
 
 function renderLog(){
   const f=UI.logF;
@@ -196,11 +152,11 @@ function initControls(){
   $('#jump').addEventListener('click',()=>setLock(false));
   const b=$('#board');['wheel','touchmove'].forEach(ev=>b.addEventListener(ev,()=>{if(!UI.lock)setLock(true)},{passive:true}));
   b.addEventListener('keydown',()=>{if(!UI.lock)setLock(true)});
-  $('#btn-reconnect').addEventListener('click',()=>{log('client','MANUAL_RECONNECT','resync completo richiesto dall\'utente','info');if(Client.connected){Client.loadSnapshot('manual resync')}else{Client.attempt=0;Client.connect()}});
-  $('#sim-pause').addEventListener('click',()=>{ESPN.setPaused(!ESPN.paused);$('#sim-pause').textContent=ESPN.paused?'Riprendi draft':'Pausa draft';$('#sim-pause').classList.toggle('on',ESPN.paused);log('espn','ESPN_DRAFT_'+(ESPN.paused?'PAUSED':'RESUMED'),'[ESPN] draft '+(ESPN.paused?'in pausa':'ripresa'),'espn');UI.dirty('hdr')});
-  $('#sim-reset').addEventListener('click',()=>boot(0));
-  $('#sim-replay').addEventListener('click',()=>{ESPN.replay=!ESPN.replay;const b=$('#sim-replay');b.classList.toggle('on',ESPN.replay);b.textContent=ESPN.replay?'Replay 2026: ON':'Replay draft 2026';
-    log('espn','ESPN_MODE',ESPN.replay?'[demo] rigioco le 60 pick reali del 09/09/2026':'[demo] pick simulate da modello ADP','espn');boot(0)});
+  $('#btn-reconnect').addEventListener('click',()=>{log('client','MANUAL_RECONNECT','riallineamento chiesto da te','info');if(ESPN.live&&SYNC.running){SYNC.failures=Math.min(SYNC.failures,1);SYNC.stopped=false;SYNC.gen++;schedule(0)}if(Client.connected){Client.loadSnapshot('manual resync')}else{Client.attempt=0;Client.connect()}});
+  $('#sim-pause').addEventListener('click',()=>{ESPN.setPaused(!ESPN.paused);$('#sim-pause').textContent=ESPN.paused?'Riprendi':'Pausa';$('#sim-pause').classList.toggle('on',ESPN.paused);log('espn','ESPN_DRAFT_'+(ESPN.paused?'PAUSED':'RESUMED'),'[ESPN] draft '+(ESPN.paused?'in pausa':'ripresa'),'espn');UI.dirty('hdr')});
+  
+  $('#sim-replay').addEventListener('click',()=>{ESPN.replay=!ESPN.replay;const b=$('#sim-replay');b.classList.toggle('on',ESPN.replay);if(ESPN.replay)setOrder([3,1,2,4]);
+    log('espn','ESPN_MODE',ESPN.replay?'[prova] rigioco le 60 scelte vere del 09/09/2026':'[prova] avversari simulati','espn');practice()});
   $('#sim-auto').addEventListener('change',e=>{ESPN.autoMe=e.target.checked});
   $('#sim-delay').addEventListener('input',e=>{ESPN.delay=+e.target.value;$('#sim-dv').textContent=e.target.value});
   $('#sim-mode').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;ESPN.mode=bt.dataset.m;
@@ -230,23 +186,34 @@ function initControls(){
     else if(e.key==='l'||e.key==='L')setLock(!UI.lock);
     else if(e.key==='c'||e.key==='C')scrollToCurrent(false);
     else if(e.key==='r'||e.key==='R')$('#btn-reconnect').click();
-    else if(e.key===' '){e.preventDefault();$('#sim-pause').click()}})}
+    else if(e.key===' '&&!ESPN.live){e.preventDefault();$('#sim-pause').click()}})}
 
 /* ================= boot ================= */
+/* due modi: prova (avversari simulati) e dal vivo (ESPN vero) */
+function modeUI(){const l=ESPN.live;document.body.classList.toggle('dr-live',l);
+  $('#sim-replay').classList.toggle('on',ESPN.replay);$('#sim-pause').textContent=ESPN.paused&&!ESPN.autoPaused?'Riprendi':'Pausa';UI.dirty('all')}
+function practice(order){ESPN.live=false;ESPN.err='';CLOCK=120;try{localStorage.removeItem('dwr-live')}catch(e){}
+  if(order){ESPN.replay=false;setOrder(order)}
+  if(ESPN.paused&&!ESPN.autoPaused)ESPN.setPaused(false);boot(0);modeUI()}
+function goLive(season){ESPN.replay=false;ESPN.paused=false;ESPN.autoPaused=false;ESPN.live=true;ESPN.season=+season;ESPN.body=null;ESPN.err='';ESPN.date=0;ESPN.loadBody();ESPN.loadMan();
+  try{localStorage.setItem('dwr-live',season+':'+now())}catch(e){}
+  boot(0);modeUI()}
 function boot(prefill){
+  SYNC.gen++;Client.lastSyncAt=0;
   clearTimeout(SYNC.timer);clearTimeout(Client.rt);
   ESPN.picks=[];ESPN.status='IN_PROGRESS';ESPN.etag++;ESPN.gapOnce=false;
   const t0=now();
   for(let o=1;o<=prefill;o++){const tid=ORDER[o-1].teamId,p=botChoice(tid,o,tid===MY);ESPN.push(tid,p.id,false,t0-(prefill-o+1)*4200)}
   ESPN.clockStart=now();ESPN.nextAt=now()+ESPN.delay*1000;
   DB.picks=new Map();DB.seq=0;DB.ver=0;DB.status='SCHEDULED';DB.current=null;DB.clock=null;STREAM.length=0;
-  Object.assign(SYNC,{running:true,fp:'',failures:0,gapRetries:0,removal:null,stopped:false,health:'LIVE',circuit:'CLOSED',lastChangeAt:now()});
+  SYNC.lastSuccessAt=0;Object.assign(SYNC,{running:true,fp:'',failures:0,gapRetries:0,removal:null,stopped:false,health:'LIVE',circuit:'CLOSED',lastChangeAt:now()});
   Object.assign(Client,{picks:new Map(),lastSeq:0,buffer:new Map(),applied:new Map(),lastPickInfo:null,connected:false});
   Net.connected=false;Net.held=null;
   Object.keys(M).forEach(k=>M[k]=0);LOG.length=0;
   buildBoard();
   log('sync','WORKER_BOOT','worker: lease Redis acquisito su draft drf_demo_2026 → primo poll ESPN (view=mDraftDetail)','ok');
   poll().then(()=>{Net.connected=true;Client.connected=true;Client.loadSnapshot('bootstrap SSR');log('client','SSE_OPEN','EventSource aperto · Last-Event-ID: '+Client.lastSeq,'ok');UI.dirty('all')})}
+window.DWR_DRAFT={practice,goLive,setOrder,order:()=>PICK_ORDER.slice(),unmark:()=>ESPN.unmark(),modeUI};
 
 /* ================= page chrome =================
    Quattro blocchi: Draft (il giorno del draft), Stagione (ogni settimana), Archivio (chi ricordare),
@@ -349,7 +316,9 @@ function initSettings(){
 }
 initDoc();initControls();initSettings();
 ESPN.setPaused(true,true);
-boot(8);   // apre con la 3.01 al tuo team: sei on the clock
+let lv=null;try{lv=(localStorage.getItem('dwr-live')||'').split(':')}catch(e){}
+if(lv&&lv[0]&&now()-(+lv[1]||0)<12*36e5)goLive(lv[0]);      // pagina ricaricata a draft in corso: si ricollega da sola
+else boot(0);
 setInterval(()=>{if(UI.visible)ESPN.tick(now());},100);
 setInterval(()=>{if(UI.visible)UI.dirty('hdr')},250);
 const DRAFT_AT=1788984000000;          // draftSettings.date della lega (ESPN)

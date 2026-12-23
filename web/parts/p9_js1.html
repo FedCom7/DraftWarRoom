@@ -20,7 +20,7 @@ const PLAYERS=SEED.map(r=>({id:r[0],name:r[1],pos:r[2],nfl:r[3],rank:r[4],adp:r[
   tgtpg26:r[23],carpg26:r[24],snap26:r[25],own:r[26]||0,pct:r[27],g26:r[28]}));
 const PBY=new Map(PLAYERS.map(p=>[p.id,p]));
 /* impostazioni reali della lega Topina (leagueId 1948241900, verificate il 20/09/2026) */
-const N=4,ROUNDS=15,TOTAL=N*ROUNDS,CLOCK=120;
+const N=4,ROUNDS=15,TOTAL=N*ROUNDS;let CLOCK=120;
 const TEAMS=[
  {id:1,name:'Oscurus',abbr:'OSC'},{id:2,name:'lasers',abbr:'LAS'},
  {id:3,name:'Sommo',abbr:'SOM'},{id:4,name:'Capi dei Pianeti',abbr:'CDP'}];
@@ -30,6 +30,12 @@ const REAL_PICKS=[[1,3,4429795],[2,1,4430807],[3,2,4426515],[4,4,4362628],[5,4,3
 const TBY=new Map(TEAMS.map(t=>[t.id,t]));
 function slotFor(o){const r=Math.ceil(o/N),i=(o-1)%N;const idx=r%2?i:N-1-i;return{overall:o,round:r,pickInRound:i+1,teamId:PICK_ORDER[idx]}}
 const ORDER=Array.from({length:TOTAL},(_,k)=>slotFor(k+1));
+/* l'ordine può cambiare: lo dice ESPN quando sei collegato, o lo scegli tu nella prova */
+function setOrder(a){
+  if(!Array.isArray(a)||a.length!==N||!a.every(t=>TBY.has(t))||a.join()===PICK_ORDER.join())return false;
+  PICK_ORDER.splice(0,N,...a);ORDER.splice(0,TOTAL,...Array.from({length:TOTAL},(_,k)=>slotFor(k+1)));
+  if(window.DWR2)window.DWR2.MY_PICKS.splice(0,99,...ORDER.filter(s=>s.teamId===MY).map(s=>s.overall));
+  buildBoard();return true}
 const pickLabel=o=>{const s=ORDER[o-1];return s.round+'.'+String(s.pickInRound).padStart(2,'0')};
 const shortName=n=>{const p=n.split(' ');return p.length>1&&!/D\/ST$/.test(n)?p[0][0]+'. '+p.slice(1).join(' '):n};
 
@@ -46,6 +52,43 @@ function log(cat,type,text,level){LOG.push({t:now(),cat,type,text,level});if(LOG
 
 /* ================= ESPN (simulato) ================= */
 const ESPN={status:'IN_PROGRESS',picks:[],replay:false,paused:false,autoPaused:false,pausedAt:0,mode:'ok',delay:3,autoMe:false,clockStart:now(),nextAt:now()+3000,gapOnce:false,etag:1,
+  /* --- collegamento vero: legge il draft della lega da ESPN; le scelte segnate a mano riempiono i ritardi --- */
+  live:false,season:0,man:[],body:null,err:'',
+  manKey(){return'dwr-man:'+this.season},
+  loadBody(){                                       // se la pagina si ricarica mentre ESPN è muto, si riparte da quello che si sapeva
+    try{this.body=JSON.parse(localStorage.getItem('dwr-body:'+this.season)||'null')}catch(e){this.body=null}
+    const ds=this.body&&this.body.settings.draftSettings;if(ds){if(ds.timePerSelection)CLOCK=ds.timePerSelection;setOrder(ds.pickOrder)}},
+  saveMan(){try{localStorage.setItem(this.manKey(),JSON.stringify(this.man))}catch(e){}},
+  loadMan(){try{this.man=JSON.parse(localStorage.getItem(this.manKey())||'[]')}catch(e){this.man=[]}},
+  merged(){
+    const b=this.body||{draftDetail:{picks:[]},settings:{}},dd=b.draftDetail||{},picks=(dd.picks||[]).filter(p=>p.playerId&&p.playerId!==-1).sort((x,y)=>x.overallPickNumber-y.overallPickNumber);
+    let n=picks.length?picks[picks.length-1].overallPickNumber:0;const seen=new Set(picks.map(p=>p.playerId));
+    const keep=this.man.filter(m=>m.o>n&&!seen.has(m.id));
+    if(keep.length!==this.man.length){this.man=keep;this.saveMan()}
+    keep.forEach(m=>{if(n>=TOTAL)return;n++;m.o=n;const s=ORDER[n-1];picks.push({overallPickNumber:n,roundId:s.round,roundPickNumber:s.pickInRound,teamId:s.teamId,playerId:m.id,autoDraftTypeId:0,byHand:true})});
+    const done=!!dd.drafted&&!dd.inProgress||n>=TOTAL;this.status=done?'COMPLETED':'IN_PROGRESS';
+    return{draftDetail:{drafted:done,inProgress:!done&&(!!dd.inProgress||n>0),picks},settings:{draftSettings:{timePerSelection:CLOCK}}}},
+  async getLive(){
+    const t0=now(),q=`view=mDraftDetail&view=mSettings`,ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
+    const direct=`https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${this.season}/segments/0/leagues/1948241900?${q}`;
+    try{
+      let r=null;
+      if(window.DWR_SERVER){try{r=await fetch('/api/draft?season='+this.season,{cache:'no-store',signal:ctl.signal});if(r.status===404&&!/json/.test(r.headers.get('content-type')||''))r=null}catch(e){r=null}}
+      if(!r)r=await fetch(direct,{cache:'no-store',signal:ctl.signal});
+      if(!r.ok)throw{code:'HTTP_'+r.status,status:r.status,retryAfter:8,ms:now()-t0};
+      const b=await r.json();if(!b||!b.draftDetail)throw{code:'RISPOSTA_SENZA_DRAFT',status:0,ms:now()-t0};
+      const ds=((b.settings||{}).draftSettings)||{};this.body={draftDetail:b.draftDetail,settings:{draftSettings:ds}};this.err='';try{localStorage.setItem('dwr-body:'+this.season,JSON.stringify(this.body))}catch(e){}
+      if(ds.timePerSelection)CLOCK=ds.timePerSelection;
+      if(ds.date)this.date=ds.date;
+      setOrder(ds.pickOrder);
+      return{status:200,ms:now()-t0,body:this.merged()};
+    }catch(e){const z=e&&e.code&&typeof e.code==='string'?e:{code:e&&e.name==='AbortError'?'TIMEOUT':'RETE',status:0,ms:now()-t0};this.err=z.code;throw z}
+    finally{clearTimeout(tm)}},
+  mark(pid){                                        // «questo l'hanno preso»: vale finché ESPN non dice la sua
+    if(!this.live||this.status==='COMPLETED'||Client.picks.size>=TOTAL||Client.draftedMap().has(pid)||this.man.some(m=>m.id===pid))return;
+    this.man.push({id:pid,o:DB.picks.size+1});this.saveMan();this.pushMan()},
+  unmark(){if(this.man.length){this.man.pop();this.saveMan();this.pushMan()}},
+  pushMan(){const s=normalize(this.merged()),fp=fpOf(s);if(fp!==SYNC.fp){SYNC.removal=fp;commit(s,fp,false)}},
   taken(){return new Set(this.picks.map(p=>p.playerId))},
   available(){const t=this.taken();return PLAYERS.filter(p=>!t.has(p.id))},
   rosterOf(team){return this.picks.filter(p=>p.teamId===team).map(p=>PBY.get(p.playerId))},
@@ -55,19 +98,19 @@ const ESPN={status:'IN_PROGRESS',picks:[],replay:false,paused:false,autoPaused:f
     this.etag++;this.clockStart=t;this.nextAt=t+this.delay*1000*(0.45+rnd()*0.9);
     if(o===TOTAL)this.status='COMPLETED';
     return o},
-  setPaused(v,auto){if(v===this.paused)return;this.paused=v;this.autoPaused=v&&!!auto;
+  setPaused(v,auto){if(v===this.paused||(this.live&&v))return;this.paused=v;this.autoPaused=v&&!!auto;
     if(v){this.pausedAt=now()}else{const d=now()-this.pausedAt;this.clockStart+=d;this.nextAt+=d}},
   tick(t){
-    if(this.status!=='IN_PROGRESS'||this.paused)return;
+    if(this.live||this.status!=='IN_PROGRESS'||this.paused)return;
     const o=this.picks.length+1,s=ORDER[o-1];
-    if(s.teamId===MY&&!this.autoMe){
-      if(t-this.clockStart>=CLOCK*1000){const p=this.choose(MY,o);this.push(MY,p.id,true);logEspn(o,true)}
-      return}
+    if(s.teamId===MY&&!this.autoMe)return;      // in prova il tempo scade ma la scelta resta tua
     if(t>=this.nextAt){const p=this.choose(s.teamId,o);this.push(s.teamId,p.id,s.teamId===MY);logEspn(o,s.teamId===MY)}},
   choose(teamId,o){
     if(this.replay){const r=REAL_PICKS[o-1];if(r&&r[1]===teamId&&!this.taken().has(r[2]))return PBY.get(r[2])}
+    if(window.DWR_BOT){const id=window.DWR_BOT(teamId,o);if(id!=null&&PBY.has(id)&&!this.taken().has(id))return PBY.get(id)}
     return botChoice(teamId,o,teamId===MY)},
   userPick(pid){
+    if(this.live)return this.mark(pid);
     if(this.status!=='IN_PROGRESS')return;
     const o=this.picks.length+1;if(ORDER[o-1].teamId!==MY||this.taken().has(pid))return;
     this.push(MY,pid,false);logEspn(o,false)},
@@ -75,6 +118,7 @@ const ESPN={status:'IN_PROGRESS',picks:[],replay:false,paused:false,autoPaused:f
     if(!this.picks.length)return;const p=this.picks.pop();this.status='IN_PROGRESS';this.etag++;this.clockStart=now();this.nextAt=now()+this.delay*1000;
     log('espn','ESPN_COMMISSIONER_UNDO',`[ESPN] il commissioner annulla la pick ${p.overallPickNumber} (${PBY.get(p.playerId).name})`,'espn')},
   get(){
+    if(this.live)return this.getLive();
     return new Promise((res,rej)=>{
       const lat=70+rnd()*180;
       if(this.mode==='timeout'){setTimeout(()=>rej({code:'TIMEOUT',status:0,ms:4000}),4000);return}
@@ -109,8 +153,14 @@ function botChoice(teamId,o,auto){
 function normalize(body){
   const dd=body.draftDetail;
   const status=dd.drafted&&!dd.inProgress?'COMPLETED':dd.inProgress?'IN_PROGRESS':'SCHEDULED';
-  const picks=dd.picks.filter(p=>p.playerId&&p.playerId!==-1)
-    .map(p=>({overall:p.overallPickNumber,round:p.roundId,pickInRound:p.roundPickNumber,teamId:p.teamId,playerId:p.playerId,auto:p.autoDraftTypeId>0}))
+  const picks=dd.picks.filter(p=>p.playerId&&p.playerId!==-1);
+  picks.forEach(p=>{if(!PBY.has(p.playerId)){          // fuori dalla lista: si cerca nel pool completo, altrimenti un segnaposto
+    const q=((window.DWR3||{}).POOL||[]).find(x=>x.id===p.playerId);
+    PBY.set(p.playerId,q||{id:p.playerId,name:'Giocatore '+p.playerId,pos:'?',nfl:'—',rank:999,adp:0,proj:0,vorp:0,bye:null,inj:''})}});
+  return normalize2(dd,status,picks,body)}
+function normalize2(dd,status,raw,body){
+  const picks=raw
+    .map(p=>({overall:p.overallPickNumber,round:p.roundId,pickInRound:p.roundPickNumber,teamId:p.teamId,playerId:p.playerId,auto:p.autoDraftTypeId>0,hand:!!p.byHand}))
     .sort((a,b)=>a.overall-b.overall);
   return{status,picks,secondsPerPick:body.settings.draftSettings.timePerSelection}}
 function findGaps(picks){const g=[];let e=1;for(const p of picks){while(e<p.overall){g.push(e);e++}e=p.overall+1}return g}
@@ -118,10 +168,10 @@ function findGaps(picks){const g=[];let e=1;for(const p of picks){while(e<p.over
 /* ================= Server: DB + Sync Engine + outbox/stream ================= */
 const DB={picks:new Map(),seq:0,ver:0,status:'SCHEDULED',current:null,clock:null};
 const STREAM=[],STREAM_MAX=400;
-const SYNC={running:true,timer:null,lastSuccessAt:0,lastAttemptAt:0,failures:0,interval:2000,fp:'',lastChangeAt:now(),health:'LIVE',circuit:'CLOSED',removal:null,gapRetries:0,gapMissing:[],lastDur:0,stopped:false};
+const SYNC={gen:0,running:true,timer:null,lastSuccessAt:0,lastAttemptAt:0,failures:0,interval:2000,fp:'',lastChangeAt:now(),health:'LIVE',circuit:'CLOSED',removal:null,gapRetries:0,gapMissing:[],lastDur:0,stopped:false};
 
 function viewPick(p){const pl=PBY.get(p.playerId),tm=TBY.get(p.teamId);
-  return{overall:p.overall,round:p.round,pickInRound:p.pickInRound,teamId:p.teamId,teamName:tm.name,playerId:p.playerId,playerName:pl.name,position:pl.pos,nflTeam:pl.nfl,isAutoPick:p.auto,revision:p.revision||1,detectedAt:p.detectedAt,source:p.source}}
+  return{overall:p.overall,round:p.round,pickInRound:p.pickInRound,teamId:p.teamId,teamName:tm.name,playerId:p.playerId,playerName:pl.name,position:pl.pos,nflTeam:pl.nfl,isAutoPick:p.auto,hand:!!p.hand,revision:p.revision||1,detectedAt:p.detectedAt,source:p.source}}
 function publish(type,payload,eph){
   const env={id:uuid(),type,draftId:'drf_demo_2026',seq:eph?null:++DB.seq,stateVersion:DB.ver,emittedAt:now(),ephemeral:!!eph,payload};
   if(!eph){STREAM.push(env);if(STREAM.length>STREAM_MAX)STREAM.shift();M.events++;log('dom',type,`seq ${env.seq} · ${describe(env)}`,'dom')}
@@ -142,12 +192,14 @@ function describe(e){const p=e.payload;switch(e.type){
   case'SYNC_ERROR':return`${p.code} · circuit OPEN · retry tra ${(p.retryInMs/1000).toFixed(1)}s`;
   default:return''}}
 
+const fpOf=s=>s.status+'|'+s.picks.map(p=>p.overall+':'+p.playerId+(p.hand?'m':'')).join(',');
 function schedule(ms){clearTimeout(SYNC.timer);SYNC.nextAt=now()+ms;SYNC.timer=setTimeout(poll,ms)}
 async function poll(){
   if(!SYNC.running)return;
   SYNC.lastAttemptAt=now();M.polls++;
-  let r;
-  try{r=await ESPN.get()}catch(e){return onFail(e)}
+  let r;const gen=SYNC.gen;
+  try{r=await ESPN.get()}catch(e){if(gen===SYNC.gen)onFail(e);return}
+  if(gen!==SYNC.gen)return;                           // nel frattempo si è passati da prova a dal vivo, o viceversa
   if(!SYNC.running)return;
   SYNC.lastDur=Math.round(r.ms);
   const snap=normalize(r.body);
@@ -161,7 +213,7 @@ async function poll(){
   let resync=false;
   if(SYNC.gapRetries>0&&!gaps.length){log('sync','GAP_RECOVERED',`pick ${SYNC.gapMissing.join(', ')} recuperata con resync (${SYNC.gapRetries} tentativo/i): committo in ordine`,'ok');SYNC.gapRetries=0;resync=true}
   markSuccess();
-  const fp=snap.status+'|'+snap.picks.map(p=>p.overall+':'+p.playerId).join(',');
+  const fp=fpOf(snap);
   let changed=false;
   if(fp!==SYNC.fp){
     const res=commit(snap,fp,resync);
@@ -182,6 +234,7 @@ function markSuccess(){
 function onFail(e){
   if(!SYNC.running)return;
   SYNC.failures++;M.errors++;
+  if(ESPN.live&&!DB.current&&DB.status!=='COMPLETED')ESPN.pushMan();      // ESPN muto dall'inizio: si può comunque segnare a mano
   const wait=e.status===429?e.retryAfter*1000:Math.min(30000,1000*2**(SYNC.failures-1))*(0.8+rnd()*0.4);
   log('sync','SYNC_FAIL',`${e.code}${e.status?' ('+e.status+')':''} · tentativo ${SYNC.failures} · ${e.status===429?'Retry-After':'backoff'} ${(wait/1000).toFixed(1)}s`,'err');
   if(SYNC.failures===2){SYNC.health='DEGRADED';publish('SYNC_DEGRADED',{reason:e.code,consecutiveFailures:SYNC.failures,lastSuccessfulSyncAt:SYNC.lastSuccessAt},true)}
@@ -202,17 +255,17 @@ function commit(snap,fp,resync){
   for(const p of snap.picks){
     const prev=DB.picks.get(p.overall);
     if(!prev){
-      const pick={...p,detectedAt:t,source:resync?'PROVIDER_RESYNC':'PROVIDER_POLL',revision:1};DB.picks.set(p.overall,pick);M.picks++;
-      const made=ESPN.picks[p.overall-1];
+      const pick={...p,detectedAt:t,source:p.hand?'A_MANO':resync?'PROVIDER_RESYNC':'PROVIDER_POLL',revision:1};DB.picks.set(p.overall,pick);M.picks++;
+      const made=ESPN.live?null:ESPN.picks[p.overall-1];
       publish('DRAFT_PICK_CREATED',{pick:viewPick(pick),debug:{providerMadeAt:made?made._madeAt:null}});
       publish('PLAYER_DRAFTED',{playerId:p.playerId,teamId:p.teamId,overallPick:p.overall});
       publish('TEAM_UPDATED',{teamId:p.teamId,rosterCount:rosterCount(p.teamId)})}
-    else if(prev.playerId!==p.playerId){
-      const pick={...prev,playerId:p.playerId,revision:prev.revision+1};DB.picks.set(p.overall,pick);
+    else if(prev.playerId!==p.playerId||!!prev.hand!==!!p.hand){
+      const pick={...prev,teamId:p.teamId,hand:p.hand,playerId:p.playerId,revision:prev.revision+1};DB.picks.set(p.overall,pick);
       publish('DRAFT_PICK_UPDATED',{pick:viewPick(pick),previousPlayerId:prev.playerId,revision:pick.revision})}}
-  DB.status=snap.status;
+  const began=DB.status!==snap.status;DB.status=snap.status;
   const cur=DB.status==='COMPLETED'?null:ORDER[DB.picks.size];
-  if(DB.picks.size!==prevCount||!DB.clock)DB.clock=cur?{startedAt:t,expiresAt:t+CLOCK*1000,source:'ESTIMATED'}:null;
+  if(DB.picks.size!==prevCount||!DB.clock||began)DB.clock=cur?{startedAt:t,expiresAt:t+CLOCK*1000,source:'ESTIMATED'}:null;
   DB.current=cur;
   publish('DRAFT_STATE_UPDATED',{status:DB.status,current:cur,clock:DB.clock,picksMade:DB.picks.size});
   if(DB.status==='COMPLETED')publish('DRAFT_COMPLETED',{totalPicks:DB.picks.size,completedAt:new Date(t).toISOString()});

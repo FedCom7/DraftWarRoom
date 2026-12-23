@@ -1,1 +1,264 @@
-<script></script>
+<script>
+/* Blocco Draft: motore delle scelte, Sala live, Il mio piano, Simulatore.
+   Gli avversari scelgono come hanno scelto finora (DWR_MOCK, da pD_js); i valori vengono da pZ_values. */
+(()=>{
+'use strict';
+const D=window.DWR,A=window.DWR2,G=window.DWRG,MK=window.DWR_MOCK,DR=window.DWR_DRAFT;if(!D||!G||!MK||!DR)return;
+const {PBY,Client,ESPN,ORDER,TBY,MY,N,ROUNDS,TOTAL,UI,pickLabel,esc}=D,{R}=A,{f0,f1,ME,GREY,Y,DN,POSC}=G;
+const $=(s,r=document)=>r.querySelector(s),last=window.DWR_LAST,note=window.DWR_NOTE,DV=window.DWR_DV;
+const P4=['QB','RB','WR','TE'],P6=[...P4,'DST','K'],PL=q=>q==='DST'?'D/ST':q,pct=v=>v==null?'—':v>=.995?'100%':v>0&&v<.005?'<1%':Math.round(v*100)+'%';
+const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0,nmT=t=>(TBY.get(t)||{}).name||'#'+t;
+const TARGET=q=>({QB:1,RB:2,WR:2,TE:1,K:1,DST:1})[q],TIT=9,SLOTS=[['QB','QB'],['RB1','RB'],['RB2','RB'],['WR1','WR'],['WR2','WR'],['FLEX','F'],['TE','TE'],['D/ST','DST'],['K','K']];
+
+/* ---------- quanto aggiunge un giocatore alla tua squadra ----------
+   Valore = punti in più di chi troveresti libero. Un titolare conta per intero, una riserva RB/WR per un terzo. */
+const cnt=(ros,q)=>{let n=0;for(const p of ros)if(p.pos===q)n++;return n};
+function lineup(ros){
+  let s=0;const b={QB:[],RB:[],WR:[],TE:[],K:[],DST:[]};for(const p of ros)if(b[p.pos])b[p.pos].push(Math.max(0,p.vorp||0));
+  for(const q in b){b[q].sort((x,y)=>y-x);for(let i=0;i<TARGET(q);i++)s+=b[q][i]||0}
+  return s+Math.max(b.RB[2]||0,b.WR[2]||0);
+}
+function holes(ros){return P6.map(q=>[q,Math.max(0,TARGET(q)-cnt(ros,q))]).filter(x=>x[1])}
+function gain(ros,p,round){
+  const c=cnt(ros,p.pos),kd=p.pos==='K'||p.pos==='DST';
+  if(kd&&c>=1)return -99;
+  const miss=holes(ros).reduce((s,x)=>s+x[1],0),leftR=ROUNDS-ros.length;
+  if(miss>=leftR&&c>=TARGET(p.pos))return -80;                 // restano solo le scelte per finire la formazione
+  if(kd&&round<ROUNDS-1&&miss<leftR)return -60;
+  if(p.pos==='QB'&&c>=2||p.pos==='TE'&&c>=2)return -50;
+  const d=lineup(ros.concat(p))-lineup(ros),rest=Math.max(0,p.vorp)-d;
+  return d+rest*(p.pos==='RB'||p.pos==='WR'?.33:.12)+p.vorp*.05+(kd?20:0);
+}
+/* la scelta di un avversario; negli ultimi giri si assicura kicker e difesa */
+function rival(tid,left,ros,round){
+  const need=['DST','K'].filter(q=>!cnt(ros,q));
+  if(need.length>=ROUNDS-ros.length){const p=left.find(x=>need.includes(x.pos));if(p)return p}
+  return MK.rivalPick(tid,left,ros,round);
+}
+const drop=(a,p)=>{const i=a.indexOf(p);if(i>=0)a.splice(i,1)};
+window.DWR_BOT=(tid,o)=>{const t=ESPN.taken(),left=DV().list.filter(p=>!t.has(p.id)),ros=ESPN.picks.filter(p=>p.teamId===tid).map(p=>dv(p.playerId)),r=ORDER[o-1].round;
+  const p=tid===MY?left.slice(0,50).concat(left.filter(x=>x.pos==='K'||x.pos==='DST').slice(0,4)).map(q=>[gain(ros,q,r),q]).sort((a,b)=>b[0]-a[0])[0][1]:rival(tid,left,ros,r);return p?p.id:null};
+const dv=id=>DV().by.get(id)||Object.assign({vorp:0,proj:0,ppg:0,mkt:999,tier:9},PBY.get(id)||{id,name:'#'+id,pos:'?'});
+
+/* ---------- sguardo avanti dallo stato attuale: chi resta alla tua prossima scelta ---------- */
+let LK={key:'',v:null};
+function look(){
+  const cur=Client.current;if(!cur)return null;
+  const key=cur.overall+'|'+[...Client.picks.values()].map(p=>p.overall+':'+p.playerId).join()+ORDER.slice(0,4).map(s=>s.teamId)+Object.keys((window.TOPINA||{}).notes||{}).length;
+  if(LK.key===key)return LK.v;
+  const dm=Client.draftedMap(),left0=DV().list.filter(p=>!dm.has(p.id)),ros={};[1,2,3,4].forEach(t=>ros[t]=[]);
+  [...Client.picks.values()].sort((a,b)=>a.overall-b.overall).forEach(p=>(ros[p.teamId]||[]).push(dv(p.playerId)));
+  const o=cur.overall,mine=cur.teamId===MY,nx=ORDER.find(s=>s.overall>o&&s.teamId===MY),at=mine?o:nx?nx.overall:null,next=nx?nx.overall:null,me=ros[MY];
+  const runs=260,surv=new Map(left0.map(p=>[p.id,0])),W=left0.slice(0,60).concat(left0.slice(60).filter(p=>p.pos==='K'||p.pos==='DST'||p.pos==='TE'||p.pos==='QB')),worlds=[],nextPick={};
+  if(next)for(let k=0;k<runs;k++){const left=left0.slice(),r={};[1,2,3,4].forEach(t=>r[t]=ros[t].slice());
+    for(let i=mine?o+1:o;i<next;i++){const s=ORDER[i-1];if(s.teamId===MY)continue;const p=rival(s.teamId,left,r[s.teamId],s.round);if(!p)continue;r[s.teamId].push(p);drop(left,p);
+      if(i===(mine?o+1:o)){nextPick[p.id]=(nextPick[p.id]||0)+1}}
+    const set=new Set(left.map(p=>p.id));left.forEach(p=>surv.set(p.id,surv.get(p.id)+1));worlds.push(set)}
+  const S=new Map([...surv].map(([id,n])=>[id,next?n/runs:0]));
+  /* valore del migliore di ogni ruolo: adesso e alla prossima scelta */
+  const role=P4.map(q=>{const a=left0.filter(p=>p.pos===q).sort((x,y)=>y.vorp-x.vorp),now=a[0];
+    const e=worlds.length&&a.length?avg(worlds.map(w=>{const p=a.find(z=>w.has(z.id));return p?p.vorp:0})):null;return{q,now,then:e,cost:now&&e!=null?now.vorp-e:0,open:cnt(me,q)<TARGET(q)}});
+  const round=ORDER[(at||o)-1].round,ok=W.filter(p=>note(p.id).flag!=='avoid');let rec=[];
+  if(at&&me.length<ROUNDS){
+    if(mine){
+      const c=ok.map(p=>({p,g:gain(me,p,round)})).sort((a,b)=>b.g-a.g).slice(0,14),r2=next?ORDER[next-1].round:0;
+      c.forEach(x=>{x.t=x.g;if(!next)return;const m2=me.concat(x.p),g2=ok.filter(q=>q!==x.p).map(q=>[gain(m2,q,r2),q.id]).sort((a,b)=>b[0]-a[0]);
+        x.t+=avg(worlds.map(w=>{for(const z of g2)if(w.has(z[1]))return z[0];return 0}))});
+      rec=c.sort((a,b)=>Math.abs(b.t-a.t)>1?b.t-a.t:b.g-a.g).slice(0,3)      // a parità di totale, prima quello che vale di più adesso
+        .map(x=>Object.assign(x,{s:S.get(x.p.id)}));
+    }else{                                                     // non tocca a te: chi sceglieresti nei finali più probabili
+      const c=ok.map(p=>({p,g:gain(me,p,round)})).sort((a,b)=>b.g-a.g),hit={};
+      worlds.forEach(w=>{const x=c.find(z=>w.has(z.p.id));if(x)hit[x.p.id]=(hit[x.p.id]||0)+1});
+      const sc=x=>(hit[x.p.id]||0)*1e3+x.g*(S.get(x.p.id)||0);       // prima chi vince più spesso, poi le alternative che arrivano
+      rec=c.slice(0,20).sort((a,b)=>sc(b)-sc(a)).slice(0,3).map(x=>({p:x.p,g:x.g,s:S.get(x.p.id),h:(hit[x.p.id]||0)/runs}));
+    }}
+  window.DWR_LOOK=S;
+  const v={o,mine,at,next,S,role,rec,ros,me,left:left0,nextPick:Object.entries(nextPick).map(([id,n])=>[dv(+id),n/runs]).sort((a,b)=>b[1]-a[1]),round};
+  LK={key,v};return v;
+}
+
+/* ---------- SALA LIVE ---------- */
+const FL={fragile:'Salta spesso partite',giovane:'Giovane: può ancora crescere','in crescita':'Il suo ruolo sta crescendo','finale forte':'Ha chiuso forte la stagione','età':'A questa età il ruolo di solito cala','sotto gli attesi':'Ha reso meno delle sue occasioni: può salire','sopra gli attesi':'Ha reso più delle sue occasioni: può scendere',salto:'Salto di qualità rispetto all\'anno prima'};
+function why(x,L){
+  const p=x.p,o=[],c=cnt(L.me,p.pos),flex=Math.max(0,cnt(L.me,'RB')-2)+Math.max(0,cnt(L.me,'WR')-2),ro=L.role.find(r=>r.q===p.pos);
+  o.push(c<TARGET(p.pos)?`Riempie un posto da titolare: ${PL(p.pos)}`:(p.pos==='RB'||p.pos==='WR')&&!flex?'Va nel FLEX':x.g>12?'Migliora i titolari':'Riserva');
+  if(L.mine&&L.next===L.o+1)o.push('Hai due scelte di fila: puoi prenderne due di questi');
+  else if(L.mine&&L.next&&ro&&ro.then!=null){if(ro.now===p&&ro.cost>=4)o.push(`Se aspetti, il prossimo ${p.pos} vale ${f0(ro.cost)} punti in meno`);else if(ro.cost<4)o.push(`Fra i ${p.pos} si può aspettare: perdi ${f0(Math.max(0,ro.cost))} punti`)}
+  const same=L.left.filter(q=>q.pos===p.pos&&q.tier===p.tier);if(p.tier<9&&P4.includes(p.pos))o.push(same.length===1?`È l'ultimo del tier ${p.tier}`:`Tier ${p.tier}: ne restano ${same.length}`);
+  const fl=(p.flags||[]).map(f=>FL[f]).filter(Boolean);if(fl.length&&o.length<4)o.push(fl[0]);
+  return o.slice(0,4);
+}
+function cards(L){
+  const el=$('#recs');
+  if(!L){$('#rm-h').textContent=Client.status==='COMPLETED'?'Come è andata':'Tre nomi per te';el.innerHTML=Client.status==='COMPLETED'?summary():'<p class="cn">In attesa della prima lettura.</p>';return}
+  $('#rm-h').textContent=L.mine?'Scegli fra questi tre':L.at?`Alla tua scelta ${pickLabel(L.at)} probabilmente sceglierai fra`:'Hai finito le scelte';
+  if(!L.rec.length){el.innerHTML='<p class="cn">Non hai altre scelte.</p>';return}
+  const top=L.rec[0];
+  el.innerHTML=L.rec.map((x,i)=>{const p=x.p,n=note(p.id);
+    return`<article class="rcard${i?'':' best'}" style="--pc:${POSC[p.pos]||GREY}"><h4 data-pid="${p.id}">${esc(p.name)}</h4><div class="mt">${PL(p.pos)}${p.posRank||''} · ${esc(p.nfl||'')}${p.age?' · '+Math.round(p.age)+' anni':''}${n.flag==='target'?' · <b style="color:var(--k-y)">✓ tuo obiettivo</b>':''}</div>
+      <div class="nn"><div><b>${f1(p.ppg)}</b><span>a partita</span></div><div><b>${L.next||!L.mine?pct(x.s):'—'}</b><span>${L.mine?'torna da te':'ti arriva'}</span></div><div><b>${L.mine?(i?(top.t-x.t<1?'pari':'−'+f0(top.t-x.t)):'1°'):pct(x.h)}</b><span>${L.mine?(i?(top.t-x.t<1?'col primo':'punti dal primo'):'consiglio'):'è il migliore'}</span></div></div>
+      <ul>${why(x,L).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${n.note?`<p class="nota">La tua nota: ${esc(n.note)}</p>`:''}
+      ${L.mine?(ESPN.live?`<button class="dbtn" data-rpick="${p.id}" title="La scelta si fa su ESPN. Questo serve solo se ESPN è in ritardo a comunicarla.">Segna: l'ho preso</button>`:`<button class="dbtn" data-rpick="${p.id}">Scegli ${esc(last(p.name))}</button>`):''}</article>`}).join('');
+}
+function summary(){
+  const r=[1,2,3,4].map(t=>({t,v:lineup(D.rosterOf(t).map(p=>dv(p.id)))})).sort((a,b)=>b.v-a.v),k=r.findIndex(x=>x.t===MY)+1;
+  return`<div style="grid-column:1/-1"><p class="cn" style="margin:0 0 6px">Con i valori di oggi (${DV().short}) la tua formazione è la <b style="color:var(--k-ink)">${k}ª su 4</b>. In orizzontale, punti sopra i giocatori che si trovano liberi.</p>${G.rows(Math.max(260,$('#recs').clientWidth-26),{lw:150,items:r.map(x=>({lab:nmT(x.t),on:x.t===MY,bar:[x.v,window.DWRC.TEAMCOL[x.t]],val:f0(x.v)}))})}</div>`;
+}
+const none=(id,q,a)=>G.fig('#'+id,{key:id,q,a,draw:()=>''});
+function room(){
+  if($('#view-console').hidden)return;
+  window.DWR_LOADNOTES(()=>{LK.key='';UI.dirty('all')});
+  bar();
+  const L=look();if(!L)window.DWR_LOOK=null;cards(L);
+  if(!L){['rm-role','rm-gone','rm-need','rm-tier'].forEach(k=>{const e=$('#'+k);e.className='';e.innerHTML=''})}
+  else{
+    const ro=L.role.filter(r=>r.now),op=ro.filter(r=>r.open),w=(op.length?op:ro).slice().sort((a,b)=>b.cost-a.cost)[0],nl=L.next?pickLabel(L.next):'';
+    if(L.next)G.fig('#rm-role',{key:'rm-role',q:!w?'Ruoli esauriti':w.cost>=8?`Il ruolo che non aspetta è <b>${w.q}</b>: perdi ${f0(w.cost)} punti`:'Nessun ruolo ha fretta: <b>prendi il migliore</b>',a:`Valore del migliore libero adesso e di quello che ti aspetta alla ${nl}. Più lungo il tratto, più costa rimandare.`,legend:[[ME,'adesso'],[GREY,'alla '+nl]],
+      draw:W=>G.rows(W,{lw:92,rw:44,rh:38,items:ro.map(r=>({lab:r.q,sub:last(r.now.name),pos:r.q,pid:r.now.id,dim:!r.open&&(r.q==='QB'||r.q==='TE'),link:1,dots:[{v:r.then,c:GREY},{v:r.now.vorp,c:ME,r:6}],val:r.cost>=.5?'−'+f0(r.cost):'0',tip:`${r.q}|adesso ${r.now.name}: ${f0(r.now.vorp)}|alla ${nl}: ${f0(r.then)}|${r.open?'ti manca un titolare':'titolari già presi'}`})),xl:'punti sopra un libero'}),
+      table:()=>`<thead><tr><th>Ruolo</th><th>Migliore</th><th class="num">Adesso</th><th class="num">Alla ${nl}</th><th class="num">Costo</th></tr></thead><tbody>${ro.map(r=>`<tr><td>${r.q}</td><td data-pid="${r.now.id}">${esc(r.now.name)}</td><td class="num">${f0(r.now.vorp)}</td><td class="num">${f0(r.then)}</td><td class="num">${f0(r.cost)}</td></tr>`).join('')}</tbody>`});
+    else none('rm-role','È la tua ultima scelta','Dopo questa non c\'è più niente da aspettare.');
+    const gone=L.left.filter(p=>p.mkt).map(p=>({p,g:1-(L.S.get(p.id)||0)})).filter(x=>x.g>.02).sort((a,b)=>b.g-a.g||a.p.mkt-b.p.mkt).slice(0,8),sure=gone.filter(x=>x.g>=.7);
+    if(L.next&&gone.length)G.fig('#rm-gone',{key:'rm-gone',q:sure.length?`Prima della ${nl} spariscono quasi di sicuro <b>${esc(sure.slice(0,2).map(x=>last(x.p.name)).join(' e '))}</b>`:`Prima della ${nl} quasi nessuno è spacciato`,a:'Quante volte su 100 qualcuno lo prende prima del tuo prossimo turno, se non lo prendi tu. Gli avversari scelgono secondo le loro abitudini.',
+      draw:W=>G.rows(W,{lw:Math.min(140,W*.38),rw:46,rh:24,min:0,max:100,fmt:v=>v+'%',items:gone.map(x=>({lab:last(x.p.name),pos:x.p.pos,pid:x.p.id,bar:[x.g*100,POSC[x.p.pos]],val:pct(x.g),tip:`${x.p.name} · ${x.p.pos}|sparisce ${pct(x.g)}`}))}),
+      table:()=>`<thead><tr><th>Giocatore</th><th>Ruolo</th><th class="num">Sparisce</th></tr></thead><tbody>${gone.map(x=>`<tr><td data-pid="${x.p.id}">${esc(x.p.name)}</td><td>${x.p.pos}</td><td class="num">${pct(x.g)}</td></tr>`).join('')}</tbody>`});
+    else none('rm-gone',L.next?'Hai <b>due scelte di fila</b>':'Nessuno sceglie prima di te',L.next?`Nessuno può toglierti niente fra la ${pickLabel(L.mine?L.o:L.at)} e la ${nl}.`:'Non hai altre scelte dopo questa.');
+    const seq=ORDER.slice(0,N).map(s=>s.teamId),bef=new Set(ORDER.filter(s=>s.overall>=L.o&&(!L.next||s.overall<L.next)&&s.teamId!==MY).map(s=>s.teamId)),np=L.nextPick[0],who=ORDER[(L.mine?L.o+1:L.o)-1];
+    const hb=[...bef].map(t=>[t,holes(L.ros[t]).filter(h=>P4.includes(h[0]))]).filter(x=>x[1].length);
+    G.fig('#rm-need',{key:'rm-need',q:np&&who&&who.teamId!==MY&&np[1]>=.3?`${esc(nmT(who.teamId))} probabilmente prende <b>${esc(last(np[0].name))}</b> (${pct(np[1])})`:hb.length?`A ${esc(nmT(hb[0][0]))} manca ancora <b>${hb[0][1].map(h=>PL(h[0])).join(', ')}</b>`:'Chi ha cosa, ruolo per ruolo',a:'Giocatori già presi per ruolo. In rosso i ruoli dove mancano titolari, ► chi sceglie prima di te.',
+      draw:()=>G.heat({hl:118,cw:34,cols:P6.map(PL),lo:0,hi:6,rows:seq.map(t=>({lab:nmT(t),html:`${bef.has(t)?'► ':''}${t===MY?'<b style="color:var(--k-me)">'+esc(nmT(t))+'</b>':esc(nmT(t))}`,cells:P6.map(q=>{const n=cnt(L.ros[t],q),m=n<TARGET(q)&&(P4.includes(q)||L.round>=12);return{v:n,txt:String(n||'·'),bg:m?`rgb(226 96 80/${n?.28:.45})`:undefined,tip:`${nmT(t)} · ${PL(q)}|${L.ros[t].filter(p=>p.pos===q).map(p=>p.name).join(', ')||'nessuno'}|titolari ${TARGET(q)}`}})}))}),
+      table:()=>`<thead><tr><th>Squadra</th>${P6.map(q=>`<th class="num">${PL(q)}</th>`).join('')}<th>Mancano</th></tr></thead><tbody>${seq.map(t=>`<tr class="${t===MY?'mine':''}"><td>${esc(nmT(t))}</td>${P6.map(q=>`<td class="num">${cnt(L.ros[t],q)}</td>`).join('')}<td>${holes(L.ros[t]).map(h=>PL(h[0])+(h[1]>1?' ×'+h[1]:'')).join(', ')||'niente'}</td></tr>`).join('')}</tbody>`});
+    const TT=[1,2,3,4,5,6],all=(q,t)=>DV().byPos[q].filter(p=>p.tier===t),lf=(q,t)=>L.left.filter(p=>p.pos===q&&p.tier===t),low=P4.map(q=>{const t=TT.find(t=>lf(q,t).length);return{q,t,n:t?lf(q,t).length:0,f:t?all(q,t).length:0}}).filter(x=>x.t&&x.f>x.n&&x.n<=2).sort((a,b)=>a.t-b.t||a.n-b.n)[0];
+    G.fig('#rm-tier',{key:'rm-tier',q:low?`${low.q}: nel tier ${low.t} ${low.n===1?'<b>ne resta uno</b>':`<b>ne restano ${low.n}</b>`}`:'Nessun tier sta per finire',a:'Quanti giocatori di pari livello restano, ruolo per ruolo. Quando un tier si svuota, quello dopo vale parecchio meno.',
+      draw:()=>G.heat({hl:44,cw:62,cols:TT.map(t=>'Tier '+t),lo:0,hi:1,rows:P4.map(q=>({lab:q,cells:TT.map(t=>{const a=all(q,t),b=lf(q,t);return a.length?{v:b.length/a.length,txt:`${b.length} di ${a.length}`,tip:`${q}, tier ${t}|${b.slice(0,8).map(p=>p.name).join(', ')||'finito'}`}:null})}))}),
+      table:()=>`<thead><tr><th>Ruolo</th><th>Tier</th><th>Liberi</th></tr></thead><tbody>${P4.flatMap(q=>TT.filter(t=>lf(q,t).length).map(t=>`<tr><td>${q}</td><td>${t}</td><td style="white-space:normal">${lf(q,t).map(p=>`<span data-pid="${p.id}">${esc(p.name)}</span>`).join(', ')}</td></tr>`)).join('')}</tbody>`,clip:16});
+  }
+  const pk=[...Client.picks.values()].sort((a,b)=>a.overall-b.overall),l8=pk.slice(-8),c8=P6.map(q=>[q,l8.filter(p=>p.position===q).length]).sort((a,b)=>b[1]-a[1])[0];
+  if(pk.length)G.fig('#rm-runs',{key:'rm-runs',q:pk.length>=6&&c8[1]>=4?`Corsa ai <b>${PL(c8[0])}</b>: ${c8[1]} nelle ultime ${l8.length} scelte`:'Nessuna corsa a un ruolo in questo momento',a:'Ogni punto è una scelta, nell\'ordine del draft. Punti fitti sulla stessa riga: tutti stanno prendendo quel ruolo.',legend:[[ME,'le tue'],[GREY,'gli altri']],
+    draw:W=>G.rows(W,{lw:52,rw:34,rh:28,min:1,max:Math.max(20,pk.length),items:P6.map(q=>{const a=pk.filter(p=>p.position===q);return{lab:PL(q),pos:q,dots:a.map(p=>({v:p.overall,c:p.teamId===MY?ME:GREY,r:4.5})),val:a.length,tip:`${PL(q)}|${a.slice(-6).map(p=>p.overall+'. '+p.playerName).join('|')||'nessuno'}`}}),xl:'numero della scelta'}),
+    table:()=>`<thead><tr><th class="num">N.</th><th>Squadra</th><th>Giocatore</th><th>Ruolo</th></tr></thead><tbody>${pk.slice().reverse().map(p=>`<tr class="${p.teamId===MY?'mine':''}"><td class="num">${p.overall}</td><td>${esc(p.teamName)}</td><td data-pid="${p.playerId}">${esc(p.playerName)}</td><td>${PL(p.position)}</td></tr>`).join('')}</tbody>`,clip:12});
+  else none('rm-runs','Le scelte appariranno qui','Una riga per ruolo, un punto per ogni scelta.');
+}
+const SY=+(window.TOPINA||{}).season;
+function bar(){
+  const o=DR.order(),sl=o.indexOf(MY)+1;
+  document.querySelectorAll('#rm-mode button').forEach(b=>b.classList.toggle('on',(b.dataset.dm==='live')===ESPN.live));
+  $('#rm-slot').innerHTML=[1,2,3,4].map(i=>`<button data-slot="${i}" class="${i===sl?'on':''}">${i}°</button>`).join('');
+  $('#rm-season').innerHTML=[SY,SY+1].map(y=>`<button data-ly="${y}" class="${ESPN.season===y?'on':''}">${y}</button>`).join('');
+  $('#rm-unmark').hidden=!ESPN.man.length;
+  $('#rm-src').textContent=ESPN.live&&/40[0-9]/.test(ESPN.err)?`La lega ${ESPN.season} non c'è (ancora) su ESPN: compare quando viene rinnovata.`:DV().label;
+}
+/* i tre avversari nei posti rimasti: l'ordine vero si sa solo da ESPN, qui si mescola */
+function orderFor(slot,mix){const o=[1,2,4];if(mix!==false)for(let i=2;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}o.splice(slot-1,0,MY);return o}
+document.addEventListener('click',e=>{
+  const v=e.target.closest('#view-console');if(!v)return;
+  const b=e.target.closest('[data-dm],[data-slot],[data-ly],[data-rpick],#rm-unmark,#sim-reset');if(!b)return;
+  if(b.dataset.dm==='prova'){if(ESPN.live)DR.practice()}
+  else if(b.dataset.dm==='live'){if(!ESPN.live)DR.goLive(SY)}
+  else if(b.dataset.slot)DR.practice(orderFor(+b.dataset.slot));
+  else if(b.dataset.ly)DR.goLive(+b.dataset.ly);
+  else if(b.dataset.rpick)ESPN.userPick(+b.dataset.rpick);
+  else if(b.id==='rm-unmark')DR.unmark();
+  else if(b.id==='sim-reset')DR.practice()});
+window.DWR_ROOM=()=>{try{room()}catch(e){console.error('sala',e)}};
+
+/* ---------- draft intero simulato ---------- */
+const slotOf=(o,i)=>{const r=Math.ceil(i/N),k=(i-1)%N;return o[r%2?k:N-1-k]};
+const picksOf=slot=>Array.from({length:ROUNDS},(_,r)=>r%2?(r+1)*N-slot+1:r*N+slot);
+/* quanto sbaglia una previsione: scarto fra resa e attesa delle scelte vere della lega */
+const ERR=(()=>{const a=(((window.DWR_AN||{}).errors||{}).picks||[]).filter(p=>P4.includes(p[4])).map(p=>p[6]);return a.length>50?Math.sqrt(avg(a.map(x=>x*x))):80})();
+const gs=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+function sim(order,mine,watch){
+  const left=DV().list.slice(),ros={1:[],2:[],3:[],4:[]};
+  for(let i=1;i<=TOTAL;i++){const t=slotOf(order,i),r=Math.ceil(i/N);
+    if(t===MY&&watch)watch(r,left,ros[MY]);
+    const p=t===MY?mine(left,ros[MY],r):rival(t,left,ros[t],r);ros[t].push(p);drop(left,p)}
+  return ros;
+}
+function best(left,ros,r){let b=null,g=-1e9;const kd=r>=ROUNDS-2;for(let i=0,n=0;i<left.length;i++){const p=left[i],k=p.pos==='K'||p.pos==='DST';if(k?!kd:n++>34)continue;if(note(p.id).flag==='avoid')continue;const v=gain(ros,p,r);if(v>g){g=v;b=p}}return b||left[0]}
+/* un «me» qualsiasi, per misurare chi arriva: sceglie bene ma non sempre lo stesso */
+function loose(left,ros,r){const c=[];for(let i=0;i<left.length&&c.length<12;i++){const p=left[i];if((p.pos==='K'||p.pos==='DST')&&r<ROUNDS-1)continue;c.push([gain(ros,p,r)+Math.random()*28,p])}if(r>=ROUNDS-1)return best(left,ros,r);return c.sort((a,b)=>b[0]-a[0])[0][1]}
+
+/* ---------- IL MIO PIANO ---------- */
+const S={slot:0,pos:'ALL',star:false},PC=new Map();
+function plan(slot){
+  const key=slot+DV().src;if(PC.has(key))return PC.get(key);
+  const n=300,ok=new Map(),tot=new Map(),val={},road=Array.from({length:ROUNDS},()=>({})),names=Array.from({length:ROUNDS},()=>({}));P4.forEach(q=>val[q]=new Array(ROUNDS).fill(0));
+  const top=DV().list.filter(p=>P4.includes(p.pos)).slice(0,70),inc=(m,id,r)=>{let a=m.get(id);if(!a)m.set(id,a=new Array(ROUNDS).fill(0));a[r-1]++};
+  for(let k=0;k<n;k++){
+    sim(orderFor(slot),loose,(r,left,me)=>{const L=new Set(left.map(p=>p.id)),m=new Set(me.map(p=>p.id));top.forEach(p=>{if(m.has(p.id))return;inc(tot,p.id,r);if(L.has(p.id))inc(ok,p.id,r)});
+      P4.forEach(q=>{let b=0;for(const p of left)if(p.pos===q&&p.vorp>b)b=p.vorp;val[q][r-1]+=b/n})});
+    if(k<160)sim(orderFor(slot),best)[MY].forEach((p,i)=>{road[i][p.pos]=(road[i][p.pos]||0)+1;names[i][p.id]=(names[i][p.id]||0)+1})}
+  const v={pk:picksOf(slot),val,road:road.map((r,i)=>({r:i+1,q:P6.map(p=>[p,(r[p]||0)/160]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),n:Object.entries(names[i]).map(([id,c])=>[dv(+id),c/160]).sort((a,b)=>b[1]-a[1]).slice(0,4)})),
+    p:(id,r)=>{const t=(tot.get(id)||[])[r-1]||0;return t<15?null:((ok.get(id)||[])[r-1]||0)/t}};
+  PC.set(key,v);return v;
+}
+function renderPlan(){
+  window.DWR_LOADNOTES(()=>{PC.clear();if(!$('#view-dplan').hidden)renderPlan()});
+  if(!S.slot)S.slot=DR.order().indexOf(MY)+1;
+  $('#dn-slot').innerHTML=[1,2,3,4].map(i=>`<button data-ds="${i}" class="${S.slot===i?'on':''}">${i}°</button>`).join('');
+  $('#dn-pos').innerHTML=['ALL',...P4].map(p=>`<button data-dp="${p}" class="${S.pos===p?'on':''}">${p==='ALL'?'Tutti i ruoli':p}</button>`).join('');
+  $('#dn-src').textContent=DV().label;
+  const V=plan(S.slot),lab=i=>`${i+1}ª · ${V.pk[i]}`,tg=p=>note(p.id).flag==='target',RN=10;
+  let L=DV().list.filter(p=>P4.includes(p.pos)&&(S.pos==='ALL'||p.pos===S.pos)&&note(p.id).flag!=='avoid');const mine=L.filter(tg);if(S.star)L=mine;L=L.slice(0,S.pos==='ALL'?36:24);
+  const r1=DV().list.filter(p=>P4.includes(p.pos)).slice(0,8).map(p=>[p,V.p(p.id,1)]).filter(x=>x[1]!=null),far=r1.filter(x=>x[1]>=.5).sort((a,b)=>b[0].vorp-a[0].vorp)[0];
+  G.fig('#dn-heat',{key:'dn-heat',q:S.star&&!mine.length?'Non hai ancora segnato obiettivi':far?`Dal ${S.slot}° posto alla prima scelta arriva <b>${esc(last(far[0].name))}</b>${far[1]<.995?` ${pct(far[1]).replace('%','')} volte su 100`:''}`:'Chi arriva a ogni tua scelta',
+    a:S.star&&!mine.length?'Vai in Archivio, Fuoriclasse, e premi ✓ sui giocatori che vuoi: qui vedrai a che giro prenderli.':`Quante volte su 100 è ancora libero quando tocca a te, in 300 draft simulati contro i tre avversari. È il loro comportamento abituale: un 100 vuol dire molto probabile, non certo. In colonna il giro e il numero della scelta. ✓ è un tuo obiettivo.`,
+    draw:()=>L.length?G.heat({hl:176,cw:62,cols:V.pk.slice(0,RN).map((_,i)=>lab(i)),lo:0,hi:1,rows:L.map(p=>({lab:p.name,pid:p.id,html:`<span class="pos pos-${p.pos}">${p.pos}</span> ${tg(p)?'<b style="color:var(--k-y)">✓</b> ':''}${esc(p.name)}`,cells:V.pk.slice(0,RN).map((_,i)=>{const v=V.p(p.id,i+1);return v==null?null:{v,txt:v<.005?'':Math.round(v*100)+'',tip:`${p.name}|${i+1}° giro, scelta ${V.pk[i]}|libero ${pct(v)}`}})}))}):'',
+    table:()=>`<thead><tr><th>Giocatore</th><th class="num">Valore</th><th>Ultimo giro sicuro</th>${V.pk.slice(0,RN).map((_,i)=>`<th class="num">${i+1}°</th>`).join('')}</tr></thead><tbody>${L.map(p=>{let s=0;for(let i=1;i<=RN;i++)if((V.p(p.id,i)||0)>=.75)s=i;return`<tr><td data-pid="${p.id}"><span class="pos pos-${p.pos}">${p.pos}</span> ${esc(p.name)}</td><td class="num">${f0(p.vorp)}</td><td>${s?s+'° giro':'mai'}</td>${V.pk.slice(0,RN).map((_,i)=>`<td class="num">${pct(V.p(p.id,i+1))}</td>`).join('')}</tr>`}).join('')}</tbody>`,clip:24});
+  const drop1=P4.map(q=>[q,V.val[q][0]-V.val[q][3]]).sort((a,b)=>b[1]-a[1]),fl=P4.map(q=>[q,V.val[q][0]-V.val[q][5]]).sort((a,b)=>a[1]-b[1])[0];
+  G.fig('#dn-when',{key:'dn-when',q:`<b>${drop1[0][0]}</b> cala più in fretta; <b>${fl[0]}</b> può aspettare`,a:'Quanto vale il migliore che trovi ancora libero a ogni tuo giro, per ruolo. Dove la linea scende, rimandare costa; dove è piatta, no.',
+    draw:W=>G.lines(W,{min:0,right:36,h:280,xl:'giro',series:P4.map(q=>({lab:q,c:POSC[q],pts:V.val[q].slice(0,12).map((v,i)=>[i+1,v,`scelta ${V.pk[i]}`])}))}),
+    table:()=>`<thead><tr><th>Giro</th><th class="num">Scelta</th>${P4.map(q=>`<th class="num">${q}</th>`).join('')}</tr></thead><tbody>${V.pk.map((k,i)=>`<tr><td>${i+1}°</td><td class="num">${k}</td>${P4.map(q=>`<td class="num">${f0(V.val[q][i])}</td>`).join('')}</tr>`).join('')}</tbody>`});
+  const rd=V.road.slice(0,12);
+  G.fig('#dn-road',{key:'dn-road',q:`Il percorso più frequente: <b>${rd.slice(0,5).map(r=>r.q[0][0]).join(', ')}</b>`,a:'Che ruolo conviene a ogni giro se scegli sempre chi aggiunge più punti alla tua formazione. Sotto il giro, il nome che capita più spesso.',legend:P6.map(q=>[POSC[q],PL(q),'bx']),
+    draw:W=>G.rows(W,{lw:Math.min(150,W*.34),rw:10,rh:32,min:0,max:100,fmt:v=>v+'%',items:rd.map(r=>{let s=0;return{lab:`${r.r}° giro`,sub:r.n[0]?`${last(r.n[0][0].name)} ${pct(r.n[0][1])}`:'',seg:r.q.map(([q,v])=>{const z=[s,s+v*100,POSC[q],`${r.r}° giro, ${PL(q)}|${pct(v)} delle volte|${r.n.filter(x=>x[0].pos===q).map(x=>x[0].name).join(', ')}`];s=z[1];return z})}})}),
+    table:()=>`<thead><tr><th>Giro</th><th>Ruolo</th><th>Nomi più frequenti</th></tr></thead><tbody>${V.road.map(r=>`<tr><td>${r.r}°</td><td>${r.q.slice(0,3).map(x=>PL(x[0])+' '+pct(x[1])).join(', ')}</td><td style="white-space:normal">${r.n.map(x=>`<span data-pid="${x[0].id}">${esc(x[0].name)}</span> ${pct(x[1])}`).join(', ')}</td></tr>`).join('')}</tbody>`,
+    foot:'È una traccia, non una regola: in sala i consigli si rifanno a ogni scelta.'});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('#view-dplan [data-ds],#view-dplan [data-dp]');if(!b)return;if(b.dataset.ds)S.slot=+b.dataset.ds;else S.pos=b.dataset.dp;renderPlan()});
+$('#dn-star').onchange=e=>{S.star=e.target.checked;renderPlan()};
+
+/* ---------- SIMULATORE ---------- */
+const Q={slot:0,busy:0},SC=new Map(),ST=[['best','Chi aggiunge di più',best],...Object.entries(MK.STRATS).map(([k,l])=>[k,l,(left,ros,r)=>{const L=r>=ROUNDS-1?left:left.slice(0,45);return MK.myChoice(k,L,ros,r)||left[0]}]),['mkt','Il primo della lista',(left,ros,r)=>rival0(left,ros,r)]];
+function rival0(left,ros,r){return left.find(p=>gain(ros,p,r)>-40)||left[0]}
+const score=ros=>{const v=[1,2,3,4].map(t=>[t,lineup(ros[t])]),me=v.find(x=>x[0]===MY)[1],o=v.filter(x=>x[0]!==MY).map(x=>x[1]);
+  /* e se le previsioni sbagliano come al solito? Otto stagioni possibili per ogni draft */
+  let w=0;for(let k=0;k<8;k++){const z=[1,2,3,4].map(t=>lineup(ros[t].map(p=>P4.includes(p.pos)?{pos:p.pos,vorp:p.vorp+gs()*ERR}:p))),m=z[MY-1];if(m>=Math.max(...z))w++}
+  return{d:me-avg(o),top:w/8}};
+const stat=a=>{const d=a.map(x=>x.d).sort((x,y)=>x-y);return{m:avg(d),lo:d[Math.floor(d.length*.1)],hi:d[Math.floor(d.length*.9)],top:avg(a.map(x=>x.top)),n:d.length,se:Math.sqrt(avg(d.map(x=>(x-avg(d))**2))/d.length)}};
+function runSims(){
+  const slot=Q.slot,key=slot+DV().src,n=120,res={strat:[],first:[]},my=++Q.busy;
+  const tk=[...ST.map(s=>()=>{const a=[];for(let i=0;i<n;i++)a.push(score(sim(orderFor(slot),s[2])));res.strat.push(Object.assign({id:s[0],lab:s[1]},stat(a)))})];
+  const V=plan(slot),c=DV().list.filter(p=>P4.includes(p.pos)&&note(p.id).flag!=='avoid').slice(0,10).filter(p=>(V.p(p.id,1)||0)>=.12).sort((a,b)=>b.vorp-a.vorp).slice(0,6);
+  c.forEach(p=>tk.push(()=>{const a=[];let t=0;while(a.length<100&&t++<900){let had=true;const ros=sim(orderFor(slot),(left,me,r)=>{if(r===1){if(left.includes(p))return p;had=false}return had?best(left,me,r):left[0]});if(had)a.push(score(ros))}if(a.length>20)res.first.push(Object.assign({p,av:V.p(p.id,1)},stat(a)))}));
+  let i=0;const step=()=>{if(my!==Q.busy)return;if(i<tk.length){$('#ds-info').textContent=`Simulo ${i+1} di ${tk.length}…`;tk[i++]();setTimeout(step,0)}else{SC.set(key,res);renderSim()}};setTimeout(step,20);
+}
+function renderSim(){
+  if(!Q.slot)Q.slot=DR.order().indexOf(MY)+1;
+  $('#ds-slot').innerHTML=[1,2,3,4].map(i=>`<button data-qs="${i}" class="${Q.slot===i?'on':''}">${i}°</button>`).join('');
+  $('#ds-prac').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><div style="flex:1;min-width:240px"><h3>Fai tu un draft di prova dal ${Q.slot}° posto</h3><p class="cn" style="margin:4px 0 0">Apre la sala con gli stessi grafici e consigli del giorno vero: tre avversari simulati, 120 secondi a scelta.</p></div><button class="dbtn" id="ds-go" style="padding:9px 16px;font-size:14px">Inizia la prova</button></div>`;
+  const r=SC.get(Q.slot+DV().src);
+  if(!r){['ds-strat','ds-spread','ds-first'].forEach(k=>none(k,'Simulo i draft…','Qualche secondo.'));runSims();return}
+  $('#ds-info').textContent=DV().short+' · 120 draft per strategia';
+  const s=r.strat.slice().sort((a,b)=>b.m-a.m),top=s[0],tie=s.filter(x=>top.m-x.m<1.65*Math.hypot(top.se,x.se)),col=x=>tie.includes(x)?ME:GREY;
+  G.fig('#ds-strat',{key:'ds-strat',q:tie.length>1?`<b>${esc(top.lab)}</b> è davanti, ma ${tie.length-1===1?'un\'altra strategia è alla pari':tie.length-1+' strategie sono alla pari'}`:`<b>${esc(top.lab)}</b> rende più delle altre`,a:'Punti in stagione della tua formazione rispetto alla media dei tre avversari. Il punto è la media, la barra dove cadono 8 draft su 10. In azzurro quelle che il conto non distingue dalla prima.',
+    draw:W=>G.rows(W,{lw:Math.min(170,W*.38),rh:32,rw:50,free:1,items:s.map(x=>({lab:x.lab,rng:[x.lo,x.hi,col(x)],dots:[{v:x.m,c:col(x)}],val:G.sg(x.m,0),tip:`${x.lab}|media ${G.sg(x.m,0)} punti|8 volte su 10 fra ${f0(x.lo)} e ${f0(x.hi)}`})),xl:'punti in più degli avversari'}),
+    table:()=>`<thead><tr><th>Strategia</th><th class="num">Media</th><th class="num">Fra</th><th class="num">e</th><th class="num">Formazione migliore</th></tr></thead><tbody>${s.map(x=>`<tr><td>${esc(x.lab)}</td><td class="num">${G.sg(x.m,0)}</td><td class="num">${f0(x.lo)}</td><td class="num">${f0(x.hi)}</td><td class="num">${pct(x.top)}</td></tr>`).join('')}</tbody>`,
+    foot:'Questo conto prende i valori per esatti, quindi è ottimista. Negli otto anni di storia nessuna strategia ha battuto con sicurezza l\'ordine di mercato: vedi <a href="#prep" data-goto="prep">Prepara il draft</a>.'});
+  const z=r.strat.slice().sort((a,b)=>b.top-a.top);
+  G.fig('#ds-spread',{key:'ds-spread',q:`A fine stagione la formazione migliore è tua <b>${pct(z[0].top).replace('%','')} volte su 100</b>`,a:`Qui le previsioni possono sbagliare quanto hanno sbagliato davvero: ${f0(ERR)} punti a giocatore, nelle draft della lega dal 2019. A caso sarebbe 25; differenze di 5 o 6 non dicono niente.`,
+    draw:W=>G.rows(W,{lw:Math.min(170,W*.38),rh:32,min:0,max:100,fmt:v=>v+'%',refs:[[25,'a caso']],items:z.map(x=>({lab:x.lab,bar:[x.top*100,ME],val:pct(x.top)}))}),
+    table:()=>`<thead><tr><th>Strategia</th><th class="num">Prima delle quattro</th></tr></thead><tbody>${z.map(x=>`<tr><td>${esc(x.lab)}</td><td class="num">${pct(x.top)}</td></tr>`).join('')}</tbody>`});
+  const f=r.first.slice().sort((a,b)=>b.m-a.m),t2=f[0]?f.filter(x=>f[0].m-x.m<1.65*Math.hypot(f[0].se,x.se)):[];
+  if(f.length)G.fig('#ds-first',{key:'ds-first',q:t2.length>1?`Prima scelta: <b>${t2.slice(0,3).map(x=>esc(last(x.p.name))).join(', ')}</b> alla pari`:`Prima scelta: <b>${esc(last(f[0].p.name))}</b>`,a:`Cosa succede al resto del draft se dal ${Q.slot}° posto cominci con ciascuno di loro. Ci sono solo quelli che ti arrivano almeno 12 volte su 100.`,
+    draw:W=>G.rows(W,{lw:Math.min(210,W*.38),rh:36,rw:50,free:1,items:f.map(x=>({lab:x.p.name,sub:`${x.p.pos} · ti arriva ${pct(x.av)}`,pos:x.p.pos,pid:x.p.id,rng:[x.lo,x.hi,t2.includes(x)?ME:GREY],dots:[{v:x.m,c:t2.includes(x)?ME:GREY}],val:G.sg(x.m,0)})),xl:'punti in più degli avversari'}),
+    table:()=>`<thead><tr><th>Prima scelta</th><th class="num">Ti arriva</th><th class="num">Media</th><th class="num">Fra</th><th class="num">e</th></tr></thead><tbody>${f.map(x=>`<tr><td data-pid="${x.p.id}">${esc(x.p.name)}</td><td class="num">${pct(x.av)}</td><td class="num">${G.sg(x.m,0)}</td><td class="num">${f0(x.lo)}</td><td class="num">${f0(x.hi)}</td></tr>`).join('')}</tbody>`});
+  else{$('#ds-first').className='';$('#ds-first').innerHTML=''}
+}
+document.addEventListener('click',e=>{const v=e.target.closest('#view-dsim');if(!v)return;const b=e.target.closest('[data-qs],#ds-run,#ds-go');if(!b)return;
+  if(b.dataset.qs){Q.slot=+b.dataset.qs;renderSim()}else if(b.id==='ds-run'){SC.delete(Q.slot+DV().src);renderSim()}else{if(ESPN.live&&ESPN.status!=='COMPLETED'&&!confirm('Sei collegato al draft vero: passo alla prova?'))return;DR.practice(orderFor(Q.slot));window.DWR_SETVIEW('console')}});
+R.dplan=renderPlan;R.dsim=renderSim;
+const cur=(location.hash||'').slice(1);if((cur==='dplan'||cur==='dsim')&&window.DWR_VIEW)window.DWR_VIEW(cur);
+UI.dirty('all');
+})();
+</script>

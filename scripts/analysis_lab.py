@@ -8,6 +8,7 @@ più, per gli errori, la stagione in corso.
             reparto sposta lo scarto delle partite; vittorie per numero di titolari da 25+ punti
   steady    costanti contro ballerini a parità di media, da sfavorito, alla pari e da favorito
   repeat    quanto media, costanza e partite da 25+ si ripetono l'anno dopo
+  stars     quanti dei migliori di una stagione lo restano la stagione dopo
   strategy  draft simulati a 4 squadre su ogni stagione: stessi avversari (ADP con rumore), cambia
             solo la regola nei primi giri. Il punteggio usa la formazione scelta prima di sapere
             i punti e i liberi disponibili (il terzo migliore del ruolo, perché gli altri competono)
@@ -26,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENDOR = os.path.join(ROOT, "data", "vendor")
 RAW = os.path.join(ROOT, "data", "raw")
 CACHE = os.path.join(ROOT, "data", "build", "analysis_model.json")
-VERSION = 3
+VERSION = 4
 YEARS = list(range(2019, 2026))
 OWNER = {"riccardo97com": 1, "lasers": 2, "FedCom": 3, "Capi dei Pianeti": 4}
 POS4 = ("QB", "RB", "WR", "TE")
@@ -197,6 +198,31 @@ def nfl_blocks(Y):
     for e in (-30, -20, -10, 0, 10, 20, 30):
         out["edge"].append([e] + [r1(sum(a + e > b for a, b in zip(res[g], opp)) / len(opp), 3) for g in ("steady", "wild")])
     return rep, out
+
+
+def stars_block(Y):
+    """Quanti fenomeni di una stagione lo sono anche quella dopo (almeno 8 partite in tutte e due)."""
+    TOP = {"QB": 5, "RB": 10, "WR": 10, "TE": 4}
+    rank = {}
+    for y in YEARS:
+        for pos in POS4:
+            L = sorted(((S.mean(v.values()), k) for k, v in Y[y].items() if k.endswith("|" + pos) and len(v) >= 8), reverse=True)
+            for i, (m, k) in enumerate(L):
+                rank[(y, k)] = (i + 1, m)
+    out, pairs = {}, []
+    for pos, n in TOP.items():
+        c = [0, 0, 0, 0]                          # di nuovo fra i primi, ancora titolare, sotto, assente
+        d = []
+        for (y, k), (r, m) in rank.items():
+            if r > n or not k.endswith("|" + pos) or y == YEARS[-1]:
+                continue
+            nx = rank.get((y + 1, k))
+            c[3 if nx is None else 0 if nx[0] <= n else 1 if nx[0] <= REPL[pos] * 2 else 2] += 1
+            if nx:
+                d.append(nx[1] - m)
+                pairs.append([y, k.split("|")[0].title(), pos, r1(m, 1), r1(nx[1], 1)])
+        out[pos] = {"top": n, "n": sum(c), "again": c[0], "start": c[1], "below": c[2], "gone": c[3], "d": r1(S.mean(d), 1)}
+    return {"pos": out, "pairs": pairs}
 
 
 # ---------------------------------------------------------------- draft
@@ -447,7 +473,7 @@ def build():
     Y = {y: nfl_year(y) for y in YEARS}
     G = league_games()
     rep, steady = nfl_blocks(Y)
-    c = {"version": VERSION, "years": YEARS, "wins": wins_block(G), "repeat": rep, "steady": steady,
+    c = {"version": VERSION, "years": YEARS, "wins": wins_block(G), "repeat": rep, "steady": steady, "stars": stars_block(Y),
          "strategy": strategy_block(Y), "hits": hits_block(Y), "errors": errors_block(Y, G)}
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "w", encoding="utf-8") as f:
@@ -465,7 +491,7 @@ if __name__ == "__main__":
     w = r["wins"]
     print({k: v for k, v in w.items() if k != "seasons"})
     print({k: {a: b for a, b in v.items() if a != "cloud"} for k, v in r["repeat"].items()})
-    print(r["steady"])
+    print(r["steady"], r["stars"]["pos"])
     for s in r["strategy"]["rows"]:
         print(f"{s['label']:26} vince {s['win']:.3f}  Δ {s['d']:+.3f} ±{s['se']:.3f}  meglio {s['better']}/7  punti {s['pts']}  slot {s['slot']}")
     for h in sorted(r["hits"]["rows"], key=lambda h: (h["pos"], r["hits"]["zones"].index(h["z"]))):

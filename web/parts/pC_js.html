@@ -44,9 +44,12 @@ const isGone=(p,on)=>on&&draftedSet().has(p.id);
 const pool=on=>{const dm=draftedSet();return on?PLAYERS.filter(p=>!dm.has(p.id)):PLAYERS};
 const posPool=(pos,on)=>{const dm=draftedSet();return byPos[pos].filter(p=>!on||!dm.has(p.id))};
 
+/* nel blocco Draft valgono i valori del draft (pZ_values), non le proiezioni sul resto della stagione */
+const DV=()=>window.DWR_DV();
+const dvPool=(pos,on)=>{const dm=draftedSet();return DV().byPos[pos].filter(p=>!on||!dm.has(p.id))};
 /* ---------- metriche per reparto ---------- */
 function posInfo(pos,onlyAvail){
-  const list=posPool(pos,onlyAvail),base=BASE[pos];
+  const list=dvPool(pos,onlyAvail),base=DV().base[pos];
   const above=list.filter(p=>p.proj>base).length;
   const best=list[0]||null;
   let cliffAt=null,cliffVal=0;
@@ -73,6 +76,7 @@ function chips(el,list,cur,cb){
 }
 function usageLine(p){
   const o=[];
+  if(p.last)o.push(`<b>${n1(p.last)} a partita</b> quest'anno`);
   if(p.ppg25)o.push(`<span class="${p.ppg25>=MED[p.pos].ppg25?'up':''}">${n1(p.ppg25)} ppg '25</span>`);
   if(p.pos==='RB'&&p.car)o.push(`${p.car} corse`);
   if(['WR','TE','RB'].includes(p.pos)&&p.tsh)o.push(`${n1(p.tsh)}% target`);
@@ -86,7 +90,7 @@ function usageLine(p){
 function renderValue(){
   const positions=S.pos==='ALL'?ALLP:[S.pos];
   const dm=draftedSet();
-  $('#vb-info').textContent=`${PLAYERS.length} giocatori · ${PLAYERS.length-dm.size} liberi nella demo · tier ricalcolati sulle proiezioni`;
+  $('#vb-info').textContent=`${DV().list.length} giocatori · ${DV().label}`;
   $('#vb-strip').innerHTML=positions.map(pos=>{
     const i=posInfo(pos,true);
     return`<div class="sc p-${pos}"><h4>${pos}</h4>
@@ -96,10 +100,10 @@ function renderValue(){
       <div class="kv"><span>migliore libero</span><b>${i.best?sv(i.best.vorp):'—'}</b></div>
       <div class="verd">${verdictFor(i)}</div></div>`}).join('');
   $('#vb-cols').innerHTML=positions.map(pos=>{
-    let list=byPos[pos].filter(p=>(!S.q||p.name.toLowerCase().includes(S.q))&&(!S.vbAvail||!dm.has(p.id)));
+    let list=DV().byPos[pos].filter(p=>(!S.q||p.name.toLowerCase().includes(S.q))&&(!S.vbAvail||!dm.has(p.id)));
     list=list.slice(0,pos==='QB'||pos==='TE'?18:pos==='K'||pos==='DST'?10:26);
     const max=Math.max(...list.map(p=>p.proj),1);
-    let h=`<div class="tcol"><h3><span class="pos pos-${pos}">${pos}</span>${pos==='DST'?'D/ST':pos} <small>${list.length} mostrati · repl ${n0(BASE[pos])} pt</small></h3>`;
+    let h=`<div class="tcol"><h3><span class="pos pos-${pos}">${pos}</span>${pos==='DST'?'D/ST':pos} <small>${list.length} mostrati · repl ${n0(DV().base[pos])} pt</small></h3>`;
     let cur=-1;
     list.forEach(p=>{
       if(p.tier!==cur){
@@ -132,7 +136,7 @@ function tip(wrap,html,x,y){
 }
 function curveChart(){
   const W=580,H=300,L=40,R=18,T=12,B=28,maxR=24;
-  const lists={};MAIN.forEach(p=>lists[p]=posPool(p,S.scAvail).slice(0,maxR));
+  const lists={};MAIN.forEach(p=>lists[p]=dvPool(p,S.scAvail).slice(0,maxR));
   const maxY=Math.max(...MAIN.flatMap(p=>lists[p].map(x=>x.proj)),1);
   const x=r=>L+(r-1)/(maxR-1)*(W-L-R), y=v=>H-B-v/maxY*(H-B-T);
   let g='';
@@ -180,7 +184,7 @@ function needW(pos,roster,round){
 /* simulazione sequenziale: gli avversari pescano dalla cima del mercato, tu scegli e il giocatore esce dal pool */
 function planData(){
   const dm=draftedSet();
-  let left=market.filter(p=>!S.scAvail||!dm.has(p.id));
+  let left=DV().list.filter(p=>!S.scAvail||!dm.has(p.id));
   const roster=[],rows=[];let prev=0;
   MY_PICKS.forEach((ov,idx)=>{
     left=left.slice(Math.max(0,ov-prev-1));

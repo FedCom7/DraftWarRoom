@@ -1,1 +1,112 @@
-<script></script>
+<style>
+.console .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px}
+.console .fcard{background:var(--k-p);border:1px solid var(--k-line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;border-top:3px solid var(--pc)}
+.console .fcard .top{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:10px 12px 0;align-items:end}
+.console .fcard img{width:96px;height:70px;object-fit:cover;object-position:top;border-radius:8px 8px 0 0;background:var(--k-p2);display:block}
+.console .fcard h4{margin:0;font:700 21px/1.05 var(--display);color:var(--k-ink);cursor:pointer}
+.console .fcard .mt{font-size:11.5px;color:var(--k-muted);margin:2px 0 6px}
+.console .fcard .st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px;border-top:1px solid var(--k-line)}
+.console .fcard .st b{display:block;font:700 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--k-ink)}
+.console .fcard .st span{font-size:10.5px;color:var(--k-muted)}
+.console .fcard .sp2{padding:0 12px}.console .fcard .sp2 svg{width:100%;height:34px;display:block}
+.console .fcard p{margin:8px 12px;font-size:12.5px;line-height:1.45;color:var(--k-ink)}
+.console .fcard .nt{margin-top:auto;display:flex;gap:6px;padding:8px 12px 10px;border-top:1px solid var(--k-line)}
+.console .fcard .nt input{flex:1;min-width:0;font-size:12.5px}
+.console .fcard .nt button{padding:3px 8px;font-size:12px}
+.console .fcard .nt button.on{background:var(--k-y);color:#111;border-color:var(--k-y)}
+</style>
+<script>
+/* Archivio · Fuoriclasse: le figurine della stagione, con la nota per il prossimo draft */
+(()=>{
+'use strict';
+const D=window.DWR,A=window.DWR2,G=window.DWRG,C=window.DWRC,TOP=window.TOPINA;if(!D||!G)return;
+const {TBY,MY,esc}=D,{R}=A,{f0,f1,sg,ME,GREY,Y}=G,POOL=(window.DWR3||{}).POOL||[];
+const $=(s,r=document)=>r.querySelector(s),last=window.DWR_LAST,avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
+const AN=window.DWR_AN||{},nmT=t=>(TBY.get(t)||{}).name||('#'+t);
+const S={g:'top',pos:'ALL',q:'',y:null,n:18};
+const GR=[['top','Fenomeni'],['up','In salita'],['wv','Sorprese dai waiver'],['down','In calo'],['no','Da evitare'],['me','Le mie note'],['ALL','Tutti']];
+const years=()=>[+TOP.season,...Object.keys(TOP.reviewHist||{}).map(Number)].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>b-a);
+const src=y=>y===+TOP.season?Object.assign({notes:TOP.notes||{}},TOP.review):Object.assign({notes:{}},(TOP.reviewHist||{})[y]);
+const NTS=()=>S.y===+TOP.season?(TOP.notes||(TOP.notes={})):src(S.y).notes;
+const ORD=['','primo','secondo','terzo','quarto','quinto','sesto','settimo','ottavo'];
+/* una riga per giocatore: la lista per il prossimo draft più quello che è successo in lega */
+function build(){
+  const V=src(S.y),nx=((V.next||{}).rows)||[],by=new Map();
+  (V.players||[]).concat((V.free||[]).map(f=>Object.assign({free:1},f))).forEach(p=>by.set(p.id,p));
+  const ids=new Set([...nx.map(r=>r.id),...by.keys()]),W=S.y===+TOP.season?TOP.weekly||{}:{};
+  const L=[...ids].map(id=>{const r=nx.find(x=>x.id===id)||{},p=by.get(id)||{},now=POOL.find(x=>x.id===id)||{},nm=r.name||p.name;if(!nm||['K','DST'].includes(r.pos||p.pos))return null;
+    let v=(W[id]||[]).filter(q=>(q[1]||0)!==0||(q[13]||0)>0).map(q=>q[1]||0);if(!v.length&&p.byWeek)v=Object.values(p.byWeek).map(q=>q[2]).filter(q=>q>0);
+    const m=r.ppg26!=null?r.ppg26:v.length?avg(v):p.avg||0,tg=p.tags||[],fl=r.flags||[],n=NTS()[id]||{};
+    return{id,nm,pos:r.pos||p.pos,nfl:r.nfl||p.nfl,age:r.age,rk:r.rank||999,m,v,g:v.length||p.games||0,b25:v.filter(q=>q>=25).length,b30:v.filter(q=>q>=30).length,r,p,tg,fl,n,nowNfl:now.nfl,inj:now.inj,own:p.team}}).filter(Boolean);
+  ['QB','RB','WR','TE'].forEach(q=>L.filter(x=>x.pos===q&&x.g>=8).sort((a,b)=>b.m-a.m).forEach((x,i)=>x.pr=i+1));
+  L.forEach(x=>{const r=x.r;x.grp=new Set(['ALL']);
+    if(x.pr&&x.pr<=({QB:3,RB:6,WR:6,TE:2})[x.pos]||x.tg.includes('fuoriclasse'))x.grp.add('top');
+    if((x.fl.includes('salto')||x.fl.includes('finale forte')||x.fl.includes('in crescita'))&&!(r.af<.93)&&x.m>=9)x.grp.add('up');
+    if(x.tg.includes('waiver')||(x.p.acq&&x.p.acq.type&&(x.p.above||0)>20))x.grp.add('wv');
+    if((r.last!=null&&r.ppg26-r.last>=3.5&&x.m>=11)||(r.af!=null&&r.af<.93&&x.m>=11)||(r.ppg25!=null&&r.g25>=8&&r.ppg25-r.ppg26>=5&&r.ppg25>=14))x.grp.add('down');
+    if(x.tg.includes('delusione')||x.n.flag==='avoid')x.grp.add('no');
+    if(x.n.star||x.n.note||x.n.flag)x.grp.add('me')});
+  return L;
+}
+/* perché è forte (o no), con due numeri al massimo */
+function why(x){
+  const r=x.r,o=[],P={QB:'QB',RB:'running back',WR:'ricevitore',TE:'tight end'}[x.pos];
+  if(x.pr&&x.pr<=8)o.push([10,`${ORD[x.pr][0].toUpperCase()+ORD[x.pr].slice(1)} ${P} della stagione per punti a partita`]);
+  if(r.fpoe!=null&&r.xfp!=null){
+    if(r.fpoe>=4)o.push([8,`fa ${f1(r.fpoe)} punti più delle sue occasioni: parte del rendimento può rientrare`]);
+    else if(r.fpoe<=-2)o.push([8,`le occasioni valgono ${f1(r.xfp)}, più di quanto ha fatto: può salire`]);
+    else if(x.m>=14)o.push([6,`${f1(r.xfp)} punti arrivano dalle sole occasioni: è ripetibile`])}
+  if(r.last!=null&&r.ppg26!=null){const d=r.last-r.ppg26;if(d>=3)o.push([7,`nelle ultime sei è salito a ${f1(r.last)}`]);else if(d<=-3.5)o.push([9,`nelle ultime sei è sceso a ${f1(r.last)}`])}
+  if(r.ppg25!=null&&r.g25>=8&&r.ppg26!=null){const d=r.ppg26-r.ppg25;if(d>=5)o.push([7,`${sg(d)} a partita rispetto all'anno prima`]);else if(d<=-5)o.push([9,`${sg(d)} a partita rispetto all'anno prima`])}
+  if(r.af!=null&&r.af<.93&&r.age)o.push([8,`a ${Math.round(r.age)} anni il ruolo di solito cala`]);
+  if(x.tg.includes('delusione'))o.push([9,`scelto al ${x.p.pick}° posto, ha reso ${f0(Math.abs(x.p.res||0))} punti meno del solito per quella scelta${x.g&&x.g<=11?` (${x.g} partite giocate)`:''}`]);
+  if(x.p.acq&&x.p.acq.week)o.push([5,`preso ${x.p.acq.type==='WAIVER'?'dal waiver':'da svincolato'} alla giornata ${x.p.acq.week}`]);
+  if(!o.length)o.push([1,x.g<8?`solo ${x.g} partite giocate`:'rendimento nella media del ruolo']);
+  const t=o.sort((a,b)=>b[0]-a[0]).slice(0,2).map(z=>z[1]).join('; ');return t[0].toUpperCase()+t.slice(1)+'.';
+}
+let loaded=false;
+function load(){if(loaded||!window.DWR_SERVER)return;loaded=true;
+  fetch('/api/notes?season='+TOP.season,{cache:'no-store'}).then(r=>r.json()).then(n=>{TOP.notes=n||{};if(!$('#view-album').hidden)render()}).catch(()=>{loaded=false})}
+async function save(id,patch){
+  const N=NTS();N[id]=Object.assign({star:false,note:''},N[id],patch);
+  try{const r=await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({season:S.y,pid:id},N[id]))});if(!r.ok)throw 0}
+  catch(e){alert('Nota non salvata: il server locale non risponde. Avvia il sito da Project Manager e riprova.')}
+}
+function render(){
+  load();if(S.y==null)S.y=years()[0];
+  const L=build(),live=!!window.DWR_SERVER,ys=years();
+  $('#al-g').innerHTML=(ys.length>1?ys.map(y=>`<button data-y="${y}" class="${y===S.y?'on':''}">${y}</button>`).join('')+'<span style="width:8px"></span>':'')+GR.map(([k,l])=>`<button data-g="${k}" aria-pressed="${S.g===k}" class="${S.g===k?'on':''}">${l} <small>${L.filter(x=>x.grp.has(k)).length}</small></button>`).join('');
+  $('#al-pos').innerHTML=['ALL','QB','RB','WR','TE'].map(p=>`<button data-p="${p}" class="${S.pos===p?'on':''}">${p==='ALL'?'Tutti i ruoli':p}</button>`).join('');
+  let r=L.filter(x=>(S.q?x.nm.toLowerCase().includes(S.q):x.grp.has(S.g))&&(S.pos==='ALL'||x.pos===S.pos)).sort((a,b)=>S.g==='top'?b.m-a.m:a.rk-b.rk||b.m-a.m);
+  $('#al-n').textContent=`${r.length} giocatori · stagione ${S.y}`;
+  const mx=Math.max(30,...L.flatMap(x=>x.v));
+  $('#al-cards').innerHTML=r.slice(0,S.n).map(x=>{const mv=x.nowNfl&&x.nfl&&x.nowNfl!==x.nfl&&S.y!==+TOP.season;
+    return`<article class="fcard" style="--pc:${G.POSC[x.pos]}"><div class="top"><img loading="lazy" src="img/players/${x.id}.webp" alt="" onerror="this.onerror=null;this.src='https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${x.id}.png&w=240&h=175&scale=crop'">
+      <div><h4 data-pid="${x.id}">${esc(x.nm)}</h4><div class="mt">${x.pos} · ${esc(x.nfl||'')}${mv?` → <b style="color:var(--k-y)">${esc(x.nowNfl)}</b>`:''}${x.age?' · '+Math.round(x.age)+' anni':''}${x.own?' · '+esc(nmT(x.own)):x.p.free?' · mai preso':''}${x.inj&&S.y!==+TOP.season?' · '+esc(x.inj):''}</div></div></div>
+      <div class="st"><div><b>${f1(x.m)}</b><span>a partita</span></div><div><b>${x.b25}<small style="font-size:13px;color:var(--k-muted)">/${x.g}</small></b><span>da 25 o più</span></div><div><b>${x.b30}</b><span>da 30 o più</span></div></div>
+      <div class="sp2" title="${x.v.map(f1).join(' · ')}">${G.spark(x.v,{w:260,h:34,max:mx,hi:25,c:G.POSC[x.pos]})}</div><p>${why(x)}</p>
+      <div class="nt"><button data-sv="target" data-id="${x.id}" class="${x.n.flag==='target'?'on':''}" title="da prendere" ${live?'':'disabled'}>✓</button><button data-sv="avoid" data-id="${x.id}" class="${x.n.flag==='avoid'?'on':''}" title="da evitare" ${live?'':'disabled'}>✗</button><input data-anote="${x.id}" value="${esc(x.n.note||'')}" placeholder="${live?'Nota per il draft':'le note si scrivono dal sito locale'}" aria-label="Nota su ${esc(x.nm)}" ${live?'':'disabled'}></div></article>`}).join('')
+    +(r.length>S.n?`<button class="clipbtn" data-more="1" style="align-self:center">Mostra altri ${r.length-S.n}</button>`:'')||'<p class="cn">Nessun giocatore in questo gruppo.</p>';
+  /* quest'anno contro la previsione per il prossimo */
+  const P=L.filter(x=>x.r.pg!=null&&x.r.rank<=60&&x.m>0&&x.g>=8&&(S.pos==='ALL'||x.pos===S.pos)),up=P.filter(x=>x.r.rank<=40).sort((a,b)=>(b.r.pg-b.m)-(a.r.pg-a.m))[0],dn=P.slice().sort((a,b)=>(a.r.pg-a.m)-(b.r.pg-b.m))[0];
+  if(P.length>3)G.fig('#al-map',{key:'al-map',q:`<b>${esc(last(up.nm))}</b> può salire, <b>${esc(last(dn.nm))}</b> è destinato a scendere`,a:`I primi 60 della lista ${S.y+1}. A destra chi ha fatto di più nel ${S.y}, in alto chi è previsto meglio. Sopra la linea sale, sotto scende: quasi tutti tornano un po' verso la media.`,legend:['QB','RB','WR','TE'].map(p=>[G.POSC[p],p]),
+    draw:w=>G.scatter(w,{h:360,line:v=>v,pts:P.map(x=>({x:x.m,y:x.r.pg,c:G.POSC[x.pos],lab:last(x.nm),pr:x.r.rank<=12||x===up||x===dn?2:0,pid:x.id,tip:`${x.nm} · ${x.pos}|${S.y}: ${f1(x.m)} a partita|${S.y+1}: ${f1(x.r.pg)} previsti|lista: ${x.r.rank}°`})),xl:`punti a partita nel ${S.y}`,yl:`previsti nel ${S.y+1}`}),
+    table:()=>`<thead><tr><th>Giocatore</th><th class="num">Lista</th><th class="num">${S.y}</th><th class="num">${S.y+1}</th><th class="num">Differenza</th></tr></thead><tbody>${P.slice().sort((a,b)=>a.r.rank-b.r.rank).map(x=>`<tr><td><span class="pos pos-${x.pos}">${x.pos}</span> <span data-pid="${x.id}">${esc(x.nm)}</span></td><td class="num">${x.r.rank}°</td><td class="num">${f1(x.m)}</td><td class="num">${f1(x.r.pg)}</td><td class="num">${sg(x.r.pg-x.m)}</td></tr>`).join('')}</tbody>`,clip:20});
+  else{$('#al-map').className='';$('#al-map').innerHTML=''}
+  const T=(AN.stars||{}).pos;
+  if(T){const a=Object.values(T).reduce((s,o)=>s+o.again,0),n=Object.values(T).reduce((s,o)=>s+o.n,0),K=['QB','RB','WR','TE'];
+    G.fig('#al-rep',{key:'al-rep',q:`Meno di un fenomeno su due si ripete: <b>${a} su ${n}</b>`,a:'Che fine fanno l\'anno dopo i migliori di ogni ruolo (primi 5 QB, 10 RB, 10 WR, 4 TE), 2019-2025. Comprali per quello che faranno, non per la figurina.',legend:[[ME,'di nuovo fra i migliori','bx'],['#2B7FA3','ancora da titolare','bx'],[GREY,'sotto','bx'],['#38434F','assente o quasi','bx']],
+      draw:w=>G.rows(w,{min:0,max:100,lw:60,rw:100,fmt:v=>v+'%',items:K.map(p=>{const o=T[p],c=[[o.again,ME],[o.start,'#2B7FA3'],[o.below,GREY],[o.gone,'#38434F']];let s=0;return{lab:p,pos:p,seg:c.map(([v,k])=>{const q=[s,s+v/o.n*100,k];s=q[1];return q}),val:`${sg(o.d)} punti`,tip:`${p}|${o.again} su ${o.n} di nuovo fra i primi ${o.top}|${o.start} ancora da titolare|${o.below} sotto, ${o.gone} assenti|in media ${sg(o.d)} a partita`}})}),
+      table:()=>`<thead><tr><th>Ruolo</th><th class="num">Casi</th><th class="num">Di nuovo fra i migliori</th><th class="num">Da titolare</th><th class="num">Sotto</th><th class="num">Assente</th><th class="num">Cambio medio</th></tr></thead><tbody>${K.map(p=>{const o=T[p];return`<tr><td>${p}</td><td class="num">${o.n}</td><td class="num">${o.again}</td><td class="num">${o.start}</td><td class="num">${o.below}</td><td class="num">${o.gone}</td><td class="num">${sg(o.d)}</td></tr>`}).join('')}</tbody>`})}
+}
+document.addEventListener('click',e=>{const v=e.target.closest('#view-album');if(!v)return;
+  const b=e.target.closest('[data-g],[data-p],[data-y],[data-sv],[data-more]');if(!b)return;
+  if(b.dataset.g){S.g=b.dataset.g;S.n=18}else if(b.dataset.p)S.pos=b.dataset.p;else if(b.dataset.y){S.y=+b.dataset.y}else if(b.dataset.more)S.n+=18;
+  else{const id=+b.dataset.id,f=b.classList.contains('on')?'':b.dataset.sv;save(id,{flag:f})}
+  render()});
+document.addEventListener('change',e=>{if(e.target.matches('[data-anote]'))save(+e.target.dataset.anote,{note:e.target.value.trim()})});
+$('#al-q').addEventListener('input',e=>{S.q=e.target.value.trim().toLowerCase();render()});
+R.album=render;
+if((location.hash||'').slice(1)==='album'&&window.DWR_VIEW)window.DWR_VIEW('album');
+})();
+</script>
