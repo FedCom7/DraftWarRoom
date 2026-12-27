@@ -1,0 +1,180 @@
+<script>
+/* ===== LIVE, CALENDARIO TOPINA, LA SFIDA IN CIMA, PARTITE E DIFESE =====
+   Numeri dal motore (DWR_ENG) e dal laboratorio NFL (DWR_LAB): qui solo le viste. */
+(()=>{
+'use strict';
+const D=window.DWR,A=window.DWR2,M=window.DWR3,C=window.DWRC,G=window.DWRG,E=window.DWR_ENG,L=window.DWR_LAB,TOP=window.TOPINA;
+if(!D||!M||!G||!E||!L)return;
+const {TBY,MY,esc,Phi}=D,{R}=A,{POOL}=M,{f0,f1,pc,sg,ME,Y,GREY,DN,T}=G,{fx,GRID,MUTED,INK}=C;
+const $=s=>document.querySelector(s),last=window.DWR_LAST,avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null,sum=a=>a.reduce((s,v)=>s+(v||0),0);
+const BY=new Map(POOL.map(p=>[p.id,p])),nmT=t=>(TBY.get(t)||{}).name||('#'+t),abT=t=>(TBY.get(t)||{}).abbr||('#'+t),colT=t=>C.TEAMCOL[t]||GREY;
+const LG=()=>TOP.lg||{},GAMES=()=>LG().games||[],T4=()=>E.TEAMS().slice().sort((a,b)=>(a===MY?-1:b===MY?1:a-b));
+const cap=s=>s[0].toUpperCase()+s.slice(1),when=d=>d?d.toLocaleString('it-IT',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const clear=id=>{const e=$(id);if(e){e.className='';e.innerHTML=''}};
+const chips=(k,list,cur)=>`<div class="fg-c chips">${list.map(([v,l])=>`<button data-act="${k}:${v}" class="${v===cur?'on':''}" aria-pressed="${v===cur}">${esc(l)}</button>`).join('')}</div>`;
+/* i titolari su ESPN nella giornata in corso, con lo stato della loro partita */
+const starters=t=>((LG().lineups||{})[String(t)]||[]).filter(r=>r.starter&&r.slot!=='IR').map(r=>{const p=BY.get(r.id);return p?{r,p,d:E.dist(p,E.W0()),g:E.stateOf(p.nfl)}:null}).filter(Boolean);
+const stOf=x=>x.d.lock==='post'?'post':x.d.lock==='in'?'in':'pre';
+const act=t=>sum(starters(t).map(x=>x.r.act)),cntS=(t,s)=>starters(t).filter(x=>stOf(x)===s).length;
+
+/* ================= LA SFIDA ================= */
+/* probabilità lungo la giornata. Passato: ricostruito dai punti minuto per minuto. Futuro: di quanto può
+   spostarsi dopo ogni fascia oraria (in media resta dov'è, si apre la forchetta). */
+function winPath(X,now,main){
+  const W=X.w,me=(X.espn||X.best).idx.map(i=>X.ctx.it[i].p),op=main.line.L,row=(LG().lineups||{}),pr={};
+  Object.values(row).forEach(a=>(a||[]).forEach(r=>pr[r.id]=r));
+  const pl=[...me.map(p=>[p,1]),...op.map(p=>[p,-1])].map(([p,s])=>{const d=E.dist(p,W),r=pr[p.id]||{},g=E.stateOf(p.nfl),k=E.kickOf(p.nfl,W);
+    let mu=d.mu,sd=d.sd,f=0;
+    if(d.lock==='post'){mu=r.proj||0;sd=(E.CV[p.pos]||.6)*mu;f=1}
+    else if(d.lock==='in'){const rem=d.rem==null?1:d.rem;f=1-rem;mu=rem>.02?(d.mu0-(d.act||0))/rem:r.proj||0;sd=rem>.02?d.sd0/Math.sqrt(rem):0}
+    const cv=((TOP.curves||{})[String(p.id)]||{})[String(W)]||[],a=d.act||0,ce=cv.length?cv[cv.length-1][1]:0;
+    const at=q=>{if(q>=f&&f<1&&q>0)q=f;if(!cv.length)return a*(f?q/f:0);let c=0;for(const e of cv){if(e[0]<=q*3600)c=e[1];else break}return c+(a-ce)*(f?Math.min(1,q/f):0)};
+    return{p,s,mu,sd,f,at,k:k?+k:9e15,st:d.lock||'pre',left:d.v}});
+  const K=[...new Set(pl.map(x=>x.k))].sort((a,b)=>a-b),z0=now.P>0&&now.P<1?((p)=>{let a=-8,b=8;for(let i=0;i<50;i++){const m=(a+b)/2;Phi(m)<p?a=m:b=m}return(a+b)/2})(now.P):null;
+  const m0=now.mu-main.mu,V0=sum(pl.map(x=>x.left)),V=z0!=null&&Math.abs(z0)>.05&&m0/z0>0?(m0/z0)**2:Math.max(1,V0),c=V0>0?V/V0:1;
+  const past=[],slots=[];let i=0;
+  const P=(k,q)=>{let m=0,v=0;pl.forEach(x=>{const f=x.k<k?x.f:x.k===k?Math.min(q,x.f):0;m+=x.s*(x.at(f)+x.mu*(1-f));v+=x.sd*x.sd*(1-f)});return Phi(m/Math.sqrt(Math.max(.5,v*c)))};
+  K.forEach((k,j)=>{const S=pl.filter(x=>x.k===k),mx=Math.max(...S.map(x=>x.f));slots.push({k,S,st:S.some(x=>x.st==='in')?'in':S.every(x=>x.st==='post')?'post':'pre'});
+    if(mx>0){if(!past.length)past.push([j,P(k,0)]);for(let q=1;q<=12;q++)if(q/12<=mx+.001)past.push([j+q/12,P(k,q/12)]);i=j+mx}});
+  if(past.length)past[past.length-1][1]=now.P;
+  /* forchetta: varianza che si scioglie fascia per fascia */
+  const cone=[[i,now.P,now.P]];let S2=0;
+  slots.forEach((s,j)=>{const v=sum(s.S.map(x=>x.left))*c;if(v<=0)return;S2+=v;const r=Math.sqrt(Math.max(.01,V-S2));cone.push([j+1,Phi((m0-1.2816*Math.sqrt(S2))/r),Phi((m0+1.2816*Math.sqrt(S2))/r)])});
+  return{slots,past,cone,now:i,P:now.P};
+}
+function pathSvg(W,H0){
+  const o=H0,n=o.slots.length,H=210,Lm=38,Rm=12,Tp=12,B=38,X=v=>Lm+v/n*(W-Lm-Rm),Yy=v=>Tp+(1-v)*(H-Tp-B);
+  let s=[0,.25,.5,.75,1].map(v=>`<line x1="${Lm}" y1="${fx(Yy(v))}" x2="${W-Rm}" y2="${fx(Yy(v))}" stroke="${v===.5?MUTED:GRID}" ${v===.5?'stroke-dasharray="6 4"':''}/>${T(Lm-6,Yy(v)+3.5,v*100+'%',{s:10,a:'end'})}`).join('');
+  const st=Math.max(1,Math.ceil(n*46/(W-Lm-Rm)));
+  o.slots.forEach((q,j)=>{const d=new Date(q.k),nm=L0=>L0.map(x=>last(x.p.name)).join(', ');
+    s+=`<line x1="${fx(X(j))}" y1="${Tp}" x2="${fx(X(j))}" y2="${H-B}" stroke="${GRID}"/>`;
+    if(j%st===0&&q.k<8e15)s+=T(X(j)+3,H-B+14,d.toLocaleDateString('it-IT',{weekday:'short'}),{s:10})+T(X(j)+3,H-B+27,d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}),{s:10});
+    const e=o.cone.find(z=>z[0]===j+1);
+    s+=`<rect x="${fx(X(j))}" y="${Tp}" width="${fx(X(j+1)-X(j))}" height="${H-Tp-B}" fill="transparent" ${G.tip(when(d),'tuoi: '+(nm(q.S.filter(x=>x.s>0))||'nessuno'),'suoi: '+(nm(q.S.filter(x=>x.s<0))||'nessuno'),e&&q.st!=='post'?`dopo: fra ${pc(e[1])} e ${pc(e[2])}, 8 volte su 10`:(z=>z?'alla fine: '+pc(z[1]):'')(o.past.filter(z=>z[0]<=j+1).pop()))}/>`});
+  if(o.cone.length>1){const u=o.cone.map(c=>fx(X(c[0]))+','+fx(Yy(c[2]))),d=o.cone.slice().reverse().map(c=>fx(X(c[0]))+','+fx(Yy(c[1])));
+    s+=`<path d="M${u.join('L')}L${d.join('L')}Z" fill="${ME}" fill-opacity=".16" pointer-events="none"/><line x1="${fx(X(o.now))}" y1="${fx(Yy(o.P))}" x2="${W-Rm}" y2="${fx(Yy(o.P))}" stroke="${ME}" stroke-width="2" stroke-dasharray="4 4" pointer-events="none"/>`}
+  if(o.past.length)s+=`<path d="M${o.past.map(p=>fx(X(p[0]))+','+fx(Yy(p[1]))).join('L')}" fill="none" stroke="${ME}" stroke-width="2.4" stroke-linejoin="round" pointer-events="none"/>`;
+  s+=`<circle cx="${fx(X(o.now))}" cy="${fx(Yy(o.P))}" r="5.5" fill="${ME}" stroke="${C.SURF}" stroke-width="2"/>`+T(Math.min(W-Rm-60,X(o.now)+9),Yy(o.P)-9,'ora '+pc(o.P),{c:INK,s:12,w:600});
+  return C.svg(W,H,s,'Probabilità di vittoria lungo la giornata');
+}
+const KEYT={1:'oscurus',2:'lasers',3:'sommo',4:'capi'};
+const met=(a,b)=>GAMES().filter(g=>g.w<E.W0()&&(g.hp||g.ap)&&((g.h===a&&g.a===b)||(g.a===a&&g.h===b))).map(g=>({w:g.w,m:g.h===a?g.hp:g.ap,o:g.h===a?g.ap:g.hp}));
+window.DWR_VS=(X,now,main)=>{
+  const el=$('#wk-vs');if(!el)return;if(!X){el.hidden=true;return}el.hidden=false;
+  const op=main.t,ST=TOP.standings||{},rec=LG().rec||{},side=(t,mu,r)=>{const p=cntS(t,'pre'),i=cntS(t,'in'),z=ST[t]||{},c=rec[t]||{},be=((LG().lineups||{})[String(t)]||[]).filter(x=>!x.starter&&x.slot!=='IR'),b=sum(be.map(x=>x.act));
+    const txt=`<div><h3>${esc(nmT(t))}</h3><small>${z.seed?z.seed+'ª, ':''}${c.w||0}-${c.l||0}, ${f0(c.pf)} punti in stagione</small><small>${i?`<b style="color:var(--live)">${i} in campo</b>, `:''}${p?`${p} da giocare`:i?'nessuno da giocare':'ha finito'}${b?`, panchina ${f1(b)}`:''}</small></div>`,n=`<div><span class="n">${f1(act(t))}</span><small>a fine giornata <b style="color:var(--k-ink)">${f1(mu)}</b></small></div>`;
+    return`<div class="vs-s${r?' r':''}">${r?n+txt:txt+n}</div>`};
+  const d=now.mu-main.mu,H=(TOP.hist||{}).h2h||[],h=H.find(x=>[x.a,x.b].includes(KEYT[MY])&&[x.a,x.b].includes(KEYT[op])),hm=h&&(h.a===KEYT[MY]?[h.aw,h.bw]:[h.bw,h.aw]);
+  if(!el.querySelector('#vs-path'))el.innerHTML='<div id="vs-top"></div><div class="vs-g"><div id="vs-path"></div><div id="vs-met"></div></div>';
+  $('#vs-top').innerHTML=`<div class="vs-t">${side(MY,now.mu)}<div class="vs-m">${cap(E.PHASE(X.w))}, giornata ${X.w}<b>${d>=0?'+':'−'}${f1(Math.abs(d))}</b>scarto atteso</div>${side(op,main.mu,1)}</div>
+    <div class="vs-b"><i style="flex:${now.P};background:${colT(MY)}"></i><i style="flex:${1-now.P};background:${colT(op)}"></i></div><div class="vs-l"><span>vinci <b>${pc(now.P)}</b></span><span><b>${pc(1-now.P)}</b> vince ${esc(nmT(op))}</span></div>`;
+  const o=winPath(X,now,main),nx=o.slots.findIndex(s=>s.st!=='post'),e=nx>=0&&o.cone.find(c=>c[0]===nx+1),big=o.cone.slice(1).map((c,i)=>({c,w:(c[2]-c[1])-(o.cone[i][2]-o.cone[i][1])})).sort((a,b)=>b.w-a.w)[0],bs=big&&o.slots[big.c[0]-1],s0=o.past[0],mv=s0?now.P-s0[1]:0;
+  G.fig('#vs-path',{key:'vs-path',q:s0&&Math.abs(mv)>=.03?`Dall'inizio ${mv>0?'hai guadagnato':'hai perso'} <b>${f0(Math.abs(mv)*100)} punti</b> di vittoria`:bs?`Si decide soprattutto <b>${when(new Date(bs.k))}</b>`:`Vinci <b>${pc(now.P)}</b>`,
+    a:(o.past.length?'Linea piena: com\'è andata finora, ricostruita dai punti minuto per minuto. ':'')+(o.cone.length>1?'Fascia: dove può arrivare dopo ogni gruppo di partite, 8 volte su 10.':''),
+    draw:W=>pathSvg(W,o),
+    table:()=>`<thead><tr><th>Quando</th><th>Tuoi</th><th>Suoi</th><th class="num">Vittoria dopo</th></tr></thead><tbody>${o.slots.map((s,j)=>{const c=o.cone.find(z=>z[0]===j+1),p=o.past.filter(z=>z[0]<=j+1).pop(),n=a=>s.S.filter(x=>x.s===a).map(x=>esc(last(x.p.name))).join(', ')||'—';return`<tr><td>${when(new Date(s.k))}${s.st==='post'?' <small>finita</small>':s.st==='in'?' <small>in corso</small>':''}</td><td style="white-space:normal">${n(1)}</td><td style="white-space:normal">${n(-1)}</td><td class="num">${s.st==='post'?(p?pc(p[1]):'—'):c?`${pc(c[1])} – ${pc(c[2])}`:'—'}</td></tr>`}).join('')}</tbody>`});
+  const m=met(MY,op),w=m.filter(x=>x.m>x.o).length;
+  G.fig('#vs-met',{key:'vs-met',q:m.length?`Quest'anno <b>${w}-${m.length-w}</b> con ${esc(nmT(op))}`:`Primo scontro dell'anno con ${esc(nmT(op))}`,a:hm?`Dal 2019 al 2025: ${hm[0]} vittorie tue, ${hm[1]} sue.`:'',legend:m.length?[[colT(MY),'tu'],[colT(op),abT(op)]]:null,
+    draw:W=>m.length?G.rows(W,{free:1,lw:40,rw:44,rh:26,items:m.map(x=>({lab:'g'+x.w,link:1,dots:[{v:x.o,c:colT(op)},{v:x.m,c:colT(MY)}],val:sg(x.m-x.o),tip:`Giornata ${x.w}|${f1(x.m)} – ${f1(x.o)}`}))}):'',
+    table:()=>`<thead><tr><th>Giornata</th><th class="num">Tu</th><th class="num">${esc(abT(op))}</th><th class="num">Scarto</th></tr></thead><tbody>${m.map(x=>`<tr><td>${x.w}</td><td class="num">${f1(x.m)}</td><td class="num">${f1(x.o)}</td><td class="num">${sg(x.m-x.o)}</td></tr>`).join('')}</tbody>`});
+};
+
+/* ================= LIVE: chi deve ancora giocare ================= */
+/* totale di fine giornata: punti fatti più quelli ancora attesi, come nel resto della pagina */
+window.DWR_FINAL=t=>sum(starters(t).map(x=>x.d.lock==='post'?0:x.d.lock==='in'?Math.max(0,x.d.mu-(x.d.act||0)):x.d.mu))+act(t);
+function live(){
+  if(R.teamslive)R.teamslive();
+  const W=E.W0();if(W>E.LASTW){clear('#lv-left');clear('#lv-slot');return}
+  const S=T4().map(t=>{const s=starters(t),rem=x=>x.d.lock==='post'?0:x.d.lock==='in'?Math.max(0,x.d.mu-(x.d.act||0)):x.d.mu;return{t,s,a:act(t),i:sum(s.filter(x=>stOf(x)==='in').map(rem)),p:sum(s.filter(x=>stOf(x)==='pre').map(rem)),np:cntS(t,'pre'),ni:cntS(t,'in')}});
+  const mx=S.slice().sort((a,b)=>(b.i+b.p)-(a.i+a.p))[0];
+  G.fig('#lv-left',{key:'lv-left',q:mx.i+mx.p>0?`Chi ha più punti da fare: <b>${esc(nmT(mx.t))}</b>, ${f1(mx.i+mx.p)}`:'Giornata finita per tutti',a:'Punti già fatti e punti ancora attesi dai titolari su ESPN.',legend:[[ME,'fatti','bx'],['#2C8FB5','attesi da chi è in campo','bx'],[GREY,'attesi da chi deve giocare','bx']],
+    draw:w=>G.rows(w,{lw:Math.min(130,w*.36),rw:44,items:S.map(x=>({lab:nmT(x.t),sub:x.ni||x.np?[x.ni?x.ni+' in campo':'',x.np?x.np+' da giocare':''].filter(Boolean).join(', '):'finito',on:x.t===MY,seg:[[0,x.a,ME],[x.a,x.a+x.i,'#2C8FB5'],[x.a+x.i,x.a+x.i+x.p,GREY]].filter(q=>q[1]-q[0]>.05),val:f1(x.a+x.i+x.p),tip:`${nmT(x.t)}|fatti ${f1(x.a)}|in campo ${f1(x.i)}|da giocare ${f1(x.p)}`}))}),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Fatti</th><th class="num">In campo</th><th class="num">Da giocare</th><th class="num">Alla fine</th></tr></thead><tbody>${S.map(x=>`<tr class="${x.t===MY?'mine':''}"><td>${esc(nmT(x.t))}</td><td class="num">${f1(x.a)}</td><td class="num">${f1(x.i)}</td><td class="num">${f1(x.p)}</td><td class="num">${f1(x.a+x.i+x.p)}</td></tr>`).join('')}</tbody>`});
+  const K=new Map();S.forEach(x=>x.s.forEach(z=>{const k=E.kickOf(z.p.nfl,W),v=k?+k:9e15;(K.get(v)||K.set(v,[]).get(v)).push({t:x.t,z})}));const ks=[...K.keys()].sort((a,b)=>a-b),lab=k=>k>8e15?'—':when(new Date(k)),nxt=ks.find(k=>K.get(k).some(q=>stOf(q.z)==='pre'));
+  const cell=(k,t)=>K.get(k).filter(q=>q.t===t);
+  G.fig('#lv-slot',{key:'lv-slot',q:nxt?`Prossime partite: <b>${lab(nxt)}</b>`:'Tutte le partite sono iniziate',a:'Quanti titolari ha ogni squadra in ogni fascia, ora italiana. Passa sopra per i nomi.',
+    draw:w=>G.heat({hl:w<420?84:104,cw:44,cols:T4().map(abT),lo:0,hi:5,rows:ks.map(k=>({lab:lab(k),html:`${lab(k)}${K.get(k).some(q=>stOf(q.z)==='in')?' <span class="livedot"></span>':''}`,cells:T4().map(t=>{const q=cell(k,t);return q.length?{v:q.length,tip:`${nmT(t)}, ${lab(k)}|${q.map(z=>last(z.z.p.name)+' '+(z.z.r.act!=null?f1(z.z.r.act)+' fatti':f1(z.z.d.mu)+' attesi')).join('|')}`}:null})}))}),
+    table:()=>`<thead><tr><th>Quando</th>${T4().map(t=>`<th>${esc(abT(t))}</th>`).join('')}</tr></thead><tbody>${ks.map(k=>`<tr><td>${lab(k)}</td>${T4().map(t=>`<td style="white-space:normal">${cell(k,t).map(q=>esc(last(q.z.p.name))).join(', ')||'—'}</td>`).join('')}</tr>`).join('')}</tbody>`});
+}
+
+/* ================= CALENDARIO TOPINA ================= */
+const rosterW=(t,w)=>w<E.W0()?(((LG().byWeek||{})[String(w)]||{})[String(t)]||[]).map(r=>({p:BY.get(r.id),st:r.starter})).filter(x=>x.p):E.roster(t).map(p=>({p,st:false}));
+function season(){
+  const W=Math.min(E.W0(),E.LASTW+1),ts=T4(),ws=[];for(let w=1;w<=E.LASTW;w++)ws.push(w);
+  const OL=new Map(ts.map(t=>[t,new Map((W<=E.LASTW?E.outlook(t):[]).map(r=>[r.w,r]))])),od=E.odds()||{};
+  const cell=(t,w)=>{const g=GAMES().find(g=>g.w===w&&(g.h===t||g.a===t));
+    if(w<W&&g&&(g.hp||g.ap)){const m=g.h===t?g.hp:g.ap,o=g.h===t?g.ap:g.hp,op=g.h===t?g.a:g.h;return{w,op,m,o,d:m-o}}
+    const r=OL.get(t).get(w);return r&&r.opp?{w,op:r.opp,P:r.prob,mix:r.mix,tot:r.tot,ot:r.ot}:{w}};
+  const CE=new Map(ts.map(t=>[t,ws.map(w=>cell(t,w))])),me=CE.get(MY),rec=(LG().rec||{})[MY]||{},nx=me.find(c=>c.P!=null);
+  const pl=ts.flatMap(t=>CE.get(t).filter(c=>c.d!=null).map(c=>({t,...c}))),hi=pl.slice().sort((a,b)=>b.m-a.m)[0],cl=pl.filter(x=>x.d>0).sort((a,b)=>a.d-b.d)[0];
+  G.fig('#sc-cal',{key:'sc-cal',q:nx?`Sei ${rec.w||0}-${rec.l||0}: ora ${E.PHASE(nx.w)==='regular season'?'giornata '+nx.w:E.PHASE(nx.w)} con <b>${esc(nmT(nx.op))}</b>, vinci ${pc(nx.P)}`:`Hai chiuso <b>${rec.w||0}-${rec.l||0}</b>`,
+    a:'Avversario e risultato di ogni giornata. Blu vinta, rossa persa, più intensa se lo scarto è largo. Dalla giornata in corso la probabilità di vittoria; in finale vale se ci arriva.',
+    draw:w=>`<div style="overflow-x:auto"><table class="hmap cal" style="--hl:${w<600?74:118}px;min-width:${ws.length*56+110}px"><thead><tr><th></th>${ws.map(x=>`<th>${E.POW.includes(x)?(x===E.POW[0]?'semi':'finale'):'g'+x}</th>`).join('')}</tr></thead><tbody>${ts.map(t=>`<tr><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colT(t)};margin-right:6px"></i>${esc(w<600?abT(t):nmT(t))}</td>${CE.get(t).map(c=>c.d!=null?`<td style="background:${G.shade(c.d,-60,0,60)}" ${G.tip(`${nmT(t)}, giornata ${c.w}`,`${f1(c.m)} – ${f1(c.o)} con ${nmT(c.op)}`,`scarto ${sg(c.d)}`)}><small>${esc(abT(c.op))}</small><b>${f0(c.m)}–${f0(c.o)}</b></td>`:c.P!=null?`<td class="${c.w===W?'now':''}" style="background:var(--k-p2)" ${G.tip(`${nmT(t)}, giornata ${c.w}`,c.mix?c.mix.map(z=>nmT(z.t)+' '+pc(z.wt)).join('|'):'con '+nmT(c.op),`attesi ${f1(c.tot)} – ${f1(c.ot)}`,c.w===E.POW[1]&&od[t]?`arriva in finale ${pc(od[t].final)}`:'')}><small>${c.mix&&c.mix.length>1?c.mix.map(z=>esc(abT(z.t))).join('/'):esc(abT(c.op))}</small><b>${pc(c.P)}</b></td>`:'<td></td>').join('')}</tr>`).join('')}</tbody></table></div>`,
+    table:()=>`<thead><tr><th>Giornata</th>${ts.map(t=>`<th>${esc(nmT(t))}</th>`).join('')}</tr></thead><tbody>${ws.map((x,i)=>`<tr class="${x===W?'mine':''}"><td>${x}${E.POW.includes(x)?' '+E.PHASE(x):''}</td>${ts.map(t=>{const c=CE.get(t)[i];return`<td>${c.d!=null?`${c.d>0?'V':'P'} ${f1(c.m)} – ${f1(c.o)} <small style="color:var(--k-muted)">${esc(abT(c.op))}</small>`:c.P!=null?`${pc(c.P)} <small style="color:var(--k-muted)">${c.mix&&c.mix.length>1?c.mix.map(z=>esc(abT(z.t))).join(' o '):esc(abT(c.op))}</small>`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`,
+    foot:[hi&&`Punteggio più alto: ${esc(nmT(hi.t))} ${f1(hi.m)}, giornata ${hi.w}.`,cl&&`Vittoria più stretta: ${esc(nmT(cl.t))} di ${f1(cl.d)} su ${esc(nmT(cl.op))}, giornata ${cl.w}.`].filter(Boolean).join(' ')});
+  /* bye */
+  const bw=ws.filter(w=>POOL.some(p=>p.bye===w)),B=new Map(ts.map(t=>[t,bw.map(w=>{const l=rosterW(t,w).filter(x=>x.p.bye===w);return{w,l,n:l.length,pt:sum(l.map(x=>E.stats(x.p).m||0))}})]));
+  const opW=(t,w)=>{const g=GAMES().find(g=>g.w===w&&(g.h===t||g.a===t));return g?(g.h===t?g.a:g.h):null};
+  const fut=bw.filter(w=>w>=W),my=B.get(MY),pool=fut.length?my.filter(b=>b.w>=W):my,wo=pool.slice().sort((a,b)=>b.pt-a.pt)[0],dif=bw.map((w,i)=>{const o=opW(MY,w);return o?{w,o,v:B.get(o)[i].pt-my[i].pt}:null}),gd=dif.filter(x=>x&&(!fut.length||x.w>=W)).sort((a,b)=>b.v-a.v)[0];
+  const bt=(t,b)=>({v:b.n?b.pt:null,txt:b.n||'',tip:`${nmT(t)}, giornata ${b.w}|${b.n?`${b.n} in bye, ${f1(b.pt)} punti di media|`+b.l.slice().sort((x,y)=>(E.stats(y.p).m||0)-(E.stats(x.p).m||0)).map(x=>x.p.name+' '+f1(E.stats(x.p).m)).join('|'):'nessuno in bye'}`});
+  G.fig('#sc-bye',{key:'sc-bye',q:!wo||!wo.n?'Nessun bye pesante':fut.length?`Il tuo bye più pesante è la <b>giornata ${wo.w}</b>: ${wo.n} fuori`:`I bye sono finiti. Il tuo più pesante: <b>giornata ${wo.w}</b>, ${wo.n} fuori`,
+    a:'Quanti giocatori della rosa di quella giornata erano in bye: più rosso, più punti mancavano. Ultima riga: chi stava meglio nella tua sfida, in punti.',
+    draw:w=>G.heat({hl:w<500?70:112,cw:36,cols:bw.map(x=>'g'+x),lo:-70,mid:0,hi:70,rows:ts.map(t=>({lab:nmT(t),html:esc(w<500?abT(t):nmT(t)),cells:B.get(t).map(b=>{const c=bt(t,b);return Object.assign(c,{v:b.n?-b.pt:null})})})).concat([{lab:'La tua sfida',cells:dif.map(x=>x?{v:x.v,txt:Math.abs(x.v)<1?'0':sg(x.v,0),tip:`Giornata ${x.w} con ${nmT(x.o)}|${x.v>=0?'a te mancavano meno punti':'a lui mancavano meno punti'}: ${sg(x.v)}`}:null)}])}),
+    table:()=>`<thead><tr><th>Giornata</th>${ts.map(t=>`<th>${esc(nmT(t))}</th>`).join('')}<th>La tua sfida</th></tr></thead><tbody>${bw.map((w,i)=>`<tr><td>${w}</td>${ts.map(t=>{const b=B.get(t)[i];return`<td style="white-space:normal">${b.n?b.l.map(x=>esc(last(x.p.name))).join(', '):'—'}</td>`}).join('')}<td>${dif[i]?sg(dif[i].v)+' con '+esc(abT(dif[i].o)):'—'}</td></tr>`).join('')}</tbody>`,
+    foot:gd&&gd.v>5?`La giornata più favorevole ${fut.length?'è':'è stata'} la ${gd.w}, con ${esc(nmT(gd.o))}: a lui ${fut.length?'mancano':'mancavano'} ${f1(gd.v)} punti più che a te.`:''});
+  /* giornate che restano: quanto è attrezzata ogni squadra */
+  const nw=ws.filter(w=>w>=W).slice(0,3);
+  if(!nw.length)clear('#sc-left');else{
+    const I=nw.flatMap(w=>ts.map(t=>{const ln=E.teamLine(t,w),mu=t===MY&&E.res().weeks[w]?E.res().weeks[w].best.mu:ln.mu,out=E.roster(t).filter(p=>p.bye===w||E.dist(p,w).a<.5&&p.proj>0),ez=avg(ln.L.filter(p=>L.SK.includes(p.pos)).map(p=>{const o=L.oppN(p,w);return o?L.ADJ(o,L.spotOf(p)):null}).filter(v=>v!=null));return{w,t,mu,out,ez}})).sort((a,b)=>a.w-b.w||b.mu-a.mu),ln=nw[nw.length-1],bst=I.filter(x=>x.w===ln)[0],mr=I.filter(x=>x.w===ln).findIndex(x=>x.t===MY)+1;
+    G.fig('#sc-left',{key:'sc-left',q:bst.t===MY?`Giornata ${ln}: la squadra più forte sei <b>tu</b>, ${f1(bst.mu)} attesi`:`Giornata ${ln}: davanti a tutti <b>${esc(nmT(bst.t))}</b>, tu ${mr}°`,a:'Punti attesi con la formazione migliore, quanti sono fuori (bye o infortunio) e quanto concedono le difese che incontra.',
+      draw:w=>G.rows(w,{free:1,min:Math.min(80,...I.map(x=>x.mu-5)),lw:Math.min(190,w*.5),rw:44,items:I.map(x=>({lab:nmT(x.t),sub:`g${x.w} · ${x.out.length} fuori${x.ez==null?'':` · difese ${sg((x.ez-1)*100,0)}%`}`,on:x.t===MY,dots:[{v:x.mu,c:colT(x.t),r:7}],val:f1(x.mu),tip:`${nmT(x.t)}, giornata ${x.w}|${x.out.length?'fuori: '+x.out.map(p=>last(p.name)).join(', '):'tutti disponibili'}`}))}),
+      table:()=>`<thead><tr><th>Giornata</th><th>Squadra</th><th class="num">Attesi</th><th>Fuori</th><th class="num">Difese</th></tr></thead><tbody>${I.map(x=>`<tr class="${x.t===MY?'mine':''}"><td>${x.w}</td><td>${esc(nmT(x.t))}</td><td class="num">${f1(x.mu)}</td><td style="white-space:normal">${x.out.map(p=>esc(last(p.name))).join(', ')||'—'}</td><td class="num">${x.ez==null?'—':sg((x.ez-1)*100,0)+'%'}</td></tr>`).join('')}</tbody>`})}
+  /* scontri diretti dell'anno */
+  const hv=(a,b)=>{const m=met(a,b);return{m,w:m.filter(x=>x.m>x.o).length,d:avg(m.map(x=>x.m-x.o))}},bad=ts.filter(t=>t!==MY).map(t=>({t,...hv(MY,t)})).filter(x=>x.m.length).sort((a,b)=>a.w/a.m.length-b.w/b.m.length)[0];
+  G.fig('#sc-h2h',{key:'sc-h2h',q:bad?`Il più difficile per te: <b>${esc(nmT(bad.t))}</b>, ${bad.w}-${bad.m.length-bad.w}`:'Nessuno scontro giocato',a:'Vittorie e sconfitte fra le squadre in questa stagione: si legge per riga. Il colore è lo scarto medio.',
+    draw:w=>G.heat({hl:w<500?84:130,cw:60,cols:ts.map(abT),lo:-35,mid:0,hi:35,rows:ts.map(a=>({lab:nmT(a),cells:ts.map(b=>{if(a===b)return null;const x=hv(a,b);return x.m.length?{v:x.d,txt:`${x.w}-${x.m.length-x.w}`,tip:`${nmT(a)} con ${nmT(b)}|scarto medio ${sg(x.d)}|${x.m.map(z=>`g${z.w} ${f0(z.m)}–${f0(z.o)}`).join('|')}`}:null})}))}),
+    table:()=>`<thead><tr><th>Squadra</th>${ts.map(t=>`<th>${esc(abT(t))}</th>`).join('')}</tr></thead><tbody>${ts.map(a=>`<tr class="${a===MY?'mine':''}"><td>${esc(nmT(a))}</td>${ts.map(b=>{if(a===b)return'<td>—</td>';const x=hv(a,b);return`<td>${x.m.length?`${x.w}-${x.m.length-x.w} (${sg(x.d)})`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody>`});
+  const l5=ts.map(t=>{const c=CE.get(t).filter(x=>x.d!=null);return{t,c,a:avg(c.map(x=>x.m)),l:avg(c.slice(-4).map(x=>x.m))}}),ho=l5.slice().sort((a,b)=>(b.l||0)-(a.l||0))[0];
+  G.fig('#sc-form',{key:'sc-form',q:ho.l?`La più in forma: <b>${esc(nmT(ho.t))}</b>, ${f1(ho.l)} nelle ultime quattro`:'Nessuna partita giocata',a:'Punti a partita: tutta la stagione e ultime quattro.',legend:[[GREY,'stagione'],[ME,'ultime quattro']],
+    draw:w=>ho.l?G.rows(w,{free:1,lw:Math.min(150,w*.36),rw:48,items:l5.map(x=>({lab:nmT(x.t),on:x.t===MY,link:1,dots:[{v:x.a,c:GREY},{v:x.l,c:ME}],val:sg(x.l-x.a),tip:`${nmT(x.t)}|stagione ${f1(x.a)}|ultime quattro ${f1(x.l)}`}))}):'',
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Stagione</th><th class="num">Ultime 4</th></tr></thead><tbody>${l5.map(x=>`<tr><td>${esc(nmT(x.t))}</td><td class="num">${f1(x.a)}</td><td class="num">${f1(x.l)}</td></tr>`).join('')}</tbody>`});
+}
+
+/* ================= PARTITE E DIFESE ================= */
+let EM='me',ED='WR',EA='me';
+const P4=['QB','RB','WR','TE'],F=()=>TOP.fpa26||{},fs=(t,p)=>((F()[t]||{})[p]||{}).ratio,fl=(t,p)=>{const N=TOP.nfl||{},r=(N.fpaRecent||{})[t],l=(N.fpaRecentLeague||{})[p];return r&&r[p]!=null&&l?r[p]/l:null};
+const wh=p=>`<span data-pid="${p.id}" style="color:${p.own===MY?ME:p.own?'var(--k-muted)':Y}">${esc(last(p.name))}</span>`;
+function env(){
+  const w=E.W0();if(w>18){['#en-map','#en-def','#en-adv','#en-game'].forEach(clear);return}
+  const mu=p=>E.dist(p,w).mu,mine=E.roster(MY),free=POOL.filter(p=>!p.own&&mu(p)>0),top=P4.concat('K','DST').flatMap(q=>free.filter(p=>p.pos===q).sort((a,b)=>mu(b)-mu(a)).slice(0,q==='RB'||q==='WR'?5:3)),st=t=>E.stateOf(t).state;
+  const all=Object.keys(TOP.games||{}).filter(t=>{const g=L.G(t,w);return g&&g.opp}),who=t=>(EM==='fr'?top:EM==='me'?mine:mine.concat(top)).filter(p=>p.nfl===t).sort((a,b)=>mu(b)-mu(a));
+  const T0=all.filter(t=>EM==='all'||who(t).length).map(t=>{const g=L.G(t,w),o=g.opp;return{t,o,g,imp:g.implied,pl:L.OK?L.plays(t,o):null,pr:L.OK?L.TV(t,'proe','o'):null,W:who(t)}}).sort((a,b)=>(b.imp||0)-(a.imp||0));
+  const ap=L.OK?L.tavg('pls','o'):null,cv=(o,p)=>{const v=fs(o,p),l=fl(o,p);return v==null?null:{v,l,x:l==null?v:(v+l)/2}};
+  const best=T0.flatMap(x=>x.W.filter(p=>P4.includes(p.pos)&&st(x.t)!=='post').map(p=>({p,x,c:cv(x.o,p.pos)}))).filter(z=>z.c&&z.x.imp!=null).sort((a,b)=>(b.c.x-1)*3+(b.x.imp-22.5)/22.5-((a.c.x-1)*3+(a.x.imp-22.5)/22.5))[0];
+  const met2=g=>g.indoor?'al chiuso':[g.temp!=null?Math.round((g.temp-32)*5/9)+'°':'',g.sky&&!/^\d+$/.test(String(g.sky))?g.sky:''].filter(Boolean).join(' ')||'all\'aperto';
+  const pct=v=>sg((v-1)*100,0)+'%';
+  G.fig('#en-map',{key:'en-map',q:best?`L'ambiente migliore è di <b>${esc(best.p.name)}</b>: ${best.x.t} attesa a ${f1(best.x.imp)} punti, ${best.x.o} ${pct(best.c.x)} ai ${best.p.pos}`:'Dove conviene schierare',
+    a:'Ogni riga è un attacco. Punti attesi dai bookmaker, quanto concede l\'avversario a ogni ruolo rispetto alla media (metà stagione, metà ultime quattro), giocate previste, quanto lancia più del normale. Blu a favore, rosso contro. Il bordo segna il ruolo dei nomi a destra.',
+    draw:W=>chips('enm',[['me','I miei'],['fr','I migliori liberi'],['all','Tutte le squadre']],EM)+`<div style="overflow-x:auto"><table class="hmap emap" style="--hl:${W<600?92:120}px;min-width:${W<600?760:0}px"><thead><tr><th>Attacco</th><th style="width:62px">Attesi</th><th style="width:58px">Linea</th>${P4.map(p=>`<th style="width:62px">${p}</th>`).join('')}<th style="width:62px">Giocate</th><th style="width:62px">Lancia</th><th style="width:110px">Campo</th><th style="text-align:left;padding-left:8px;width:${W<600?170:'auto'}">${EM==='fr'?'Liberi':'Giocatori'}</th></tr></thead><tbody>${T0.map(x=>`<tr style="${st(x.t)==='post'?'opacity:.45':''}"><td><b data-nfl="${x.t}" style="cursor:pointer">${x.t}</b> <span style="color:var(--k-muted)">${x.g.home===false?'@':''}${x.o}${st(x.t)==='post'?' finita':''}</span></td><td style="background:${G.shade(x.imp,15,22.5,30)}">${f1(x.imp)}</td><td style="background:${x.g.spread==null?'none':G.shade(-x.g.spread,-12,0,12)}">${x.g.spread==null?'—':sg(-x.g.spread)}</td>${P4.map(p=>{const c=cv(x.o,p);return`<td class="${x.W.some(q=>q.pos===p)?'on':''}" style="background:${c?G.shade(c.x,.7,1,1.3):'none'}" ${c?G.tip(`${x.o} contro i ${p}`,`stagione ${pct(c.v)}`,`ultime quattro ${c.l==null?'—':pct(c.l)}`):''}>${c?pct(c.x):'—'}</td>`}).join('')}<td style="background:${x.pl==null||ap==null?'none':G.shade(x.pl-ap,-8,0,8)}">${f0(x.pl)}</td><td style="background:${x.pr==null?'none':G.shade(x.pr,-10,0,10)}">${x.pr==null?'—':sg(x.pr)}</td><td style="color:var(--k-muted);overflow:hidden;text-overflow:ellipsis" title="${C.attr(met2(x.g))}">${esc(met2(x.g))}</td><td class="who">${x.W.map(p=>wh(p)+` <small style="color:var(--k-muted)">${p.pos==='DST'?'D/ST':p.pos} ${f1(mu(p))}</small>`).join(', ')||'—'}</td></tr>`).join('')}</tbody></table></div>`,
+    table:()=>`<thead><tr><th>Attacco</th><th>Contro</th><th class="num">Attesi</th><th class="num">Linea</th>${P4.map(p=>`<th class="num">${p}</th><th class="num">ult. 4</th>`).join('')}<th class="num">Giocate</th><th class="num">Lancia</th><th>Campo</th><th>Giocatori</th></tr></thead><tbody>${T0.map(x=>`<tr><td><b>${x.t}</b></td><td>${x.g.home===false?'@':''}${x.o}</td><td class="num">${f1(x.imp)}</td><td class="num">${x.g.spread==null?'—':sg(-x.g.spread)}</td>${P4.map(p=>{const c=cv(x.o,p);return`<td class="num">${c?pct(c.v):'—'}</td><td class="num">${c&&c.l!=null?pct(c.l):'—'}</td>`}).join('')}<td class="num">${f0(x.pl)}</td><td class="num">${x.pr==null?'—':sg(x.pr)}</td><td>${esc(met2(x.g))}</td><td>${x.W.map(wh).join(', ')||'—'}</td></tr>`).join('')}</tbody>`,clip:20});
+  /* difese che concedono di più e di meno, per ruolo preciso */
+  const SP={QB:['QB'],RB:['RBr','RBp'],WR:['WR1','WR2','WR3'],TE:['TE']},DF=(all.some(t=>st(t)!=='post')?all.filter(t=>st(t)!=='post'):all).map(t=>({t,o:L.G(t,w).opp,c:cv(t,ED)})).filter(x=>x.c).sort((a,b)=>b.c.x-a.c.x),show=DF.length>11?DF.slice(0,6).concat(DF.slice(-5)):DF,pp=x=>POOL.filter(p=>p.nfl===x.o&&p.pos===ED&&mu(p)>4&&(p.own||top.includes(p)||p.proj>25)).sort((a,b)=>mu(b)-mu(a)).slice(0,2);
+  G.fig('#en-def',{key:'en-def',q:DF.length?`Coi ${ED} attacca <b>${DF.slice(0,2).map(x=>x.t).join(' e ')}</b>, evita ${DF.slice(-2).map(x=>x.t).join(' e ')}`:'Dati sulle difese non disponibili',a:`Punti concessi ai ${ED} rispetto alla media: le sei più generose e le cinque più dure fra chi deve ancora giocare. Sotto, chi le affronta.`,
+    draw:W=>chips('end',P4.map(p=>[p,p]),ED)+(show.length?G.rows(W,{rw:44,lw:Math.min(170,W*.46),fmt:v=>(v>0?'+':'')+v+'%',items:show.map(x=>{const q=pp(x);return{lab:`${x.t} con ${x.o}`,sub:q.map(p=>last(p.name)+(p.own===MY?' (tuo)':p.own?'':' (libero)')).join(', ')||'—',on:q.some(p=>p.own===MY),pid:(q[0]||{}).id,bar:[(x.c.x-1)*100,x.c.x>=1?G.UP:DN],val:pct(x.c.x),tip:`Difesa ${x.t}, ${ED}|stagione ${pct(x.c.v)}|ultime quattro ${x.c.l==null?'—':pct(x.c.l)}|${SP[ED].map(s=>{const v=L.ADJ(x.t,s);return v==null?null:L.SPOT[s]+' '+pct(v)}).filter(Boolean).join('|')}`}})}):''),
+    table:()=>`<thead><tr><th>Difesa</th><th>Affronta</th><th class="num">Media</th><th class="num">Stagione</th><th class="num">Ult. 4</th>${SP[ED].map(s=>`<th class="num">${esc(L.SPOT[s])}</th>`).join('')}</tr></thead><tbody>${DF.map(x=>`<tr><td><b>${x.t}</b></td><td>${x.o}</td><td class="num">${pct(x.c.x)}</td><td class="num">${pct(x.c.v)}</td><td class="num">${x.c.l==null?'—':pct(x.c.l)}</td>${SP[ED].map(s=>{const v=L.ADJ(x.t,s);return`<td class="num">${v==null?'—':pct(v)}</td>`}).join('')}</tr>`).join('')}</tbody>`,clip:12});
+  /* tutto quello che pesa, sommato: a chi va bene e a chi va male */
+  const AV=(EA==='me'?mine.filter(p=>mu(p)>0):top).filter(p=>st(p.nfl)!=='post').map(p=>{const e=L.edges(p,w);return{p,e,s:sum(e.map(z=>z[1]*z[2]))}}).sort((a,b)=>b.s-a.s||mu(b.p)-mu(a.p)),AS=AV.length>12?AV.slice(0,8).concat(AV.slice(-4)):AV,a0=AV[0];
+  G.fig('#en-adv',{key:'en-adv',q:a0&&a0.s>0?`${EA==='me'?'Fra i tuoi':'Fra i liberi'} l'incrocio migliore è di <b>${esc(last(a0.p.name))}</b>`:AV.length?'Nessun incrocio davvero favorevole':'Hanno già giocato tutti',a:'Fattori a favore meno fattori contro: difesa al suo posto, punti attesi, ritmo, linea, assenze. Serve per gli spareggi, non sostituisce la stima.',
+    draw:W=>chips('ena',[['me','I miei'],['fr','I migliori liberi']],EA)+(AS.length?G.rows(W,{lw:Math.min(200,W*.54),rw:36,items:AS.map(x=>({lab:last(x.p.name),sub:x.e.length?(x.e[0][1]>0?'▲ ':'▼ ')+x.e[0][0]:'niente di particolare',pos:x.p.pos,pid:x.p.id,bar:[x.s,x.s>=0?G.UP:DN],val:x.s?sg(x.s,0):'0',tip:`${x.p.name} ${E.oppTxt(x.p,w)}|${x.e.map(z=>(z[1]>0?'▲ ':'▼ ')+z[0]).join('|')||'niente di particolare'}|${f1(mu(x.p))} attesi`}))}):''),
+    table:()=>`<thead><tr><th>Giocatore</th><th>Contro</th><th class="num">Attesi</th><th class="num">Saldo</th><th>Cosa pesa</th></tr></thead><tbody>${AV.map(x=>`<tr><td><span data-pid="${x.p.id}">${esc(x.p.name)}</span> ${x.p.pos}</td><td>${esc(E.oppTxt(x.p,w))}</td><td class="num">${f1(mu(x.p))}</td><td class="num">${sg(x.s,0)}</td><td style="white-space:normal;min-width:200px">${x.e.map(z=>(z[1]>0?'▲ ':'▼ ')+esc(z[0])).join('<br>')||'—'}</td></tr>`).join('')}</tbody>`,clip:14});
+  /* le partite: quanti punti e di chi */
+  const seen=new Set(),GS=[];all.forEach(t=>{if(seen.has(t))return;const g=L.G(t,w),o=g.opp;seen.add(t);seen.add(o);const h=g.home===false?o:t,a=h===t?o:t;GS.push({h,a,tot:(L.G(h,w)||g).total,ia:(L.G(a,w)||{}).implied,ih:(L.G(h,w)||{}).implied,n:mine.filter(p=>p.nfl===h||p.nfl===a).length})});GS.sort((x,y)=>(y.tot||0)-(x.tot||0));
+  const weak=t=>{const z=['QB','TE','WR1','WR2','WR3','RBr','RBp'].map(s=>[s,L.ADJ(t,s)]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1])[0];return z?`${L.SPOT[z[0]]} ${pct(z[1])}`:'—'},G1=GS.filter(x=>x.tot!=null&&x.ia!=null&&x.ih!=null),fin=x=>st(x.h)==='post';
+  G.fig('#en-game',{key:'en-game',q:G1.length?`Più punti in <b>${(G1.find(x=>!fin(x))||G1[0]).a} @ ${(G1.find(x=>!fin(x))||G1[0]).h}</b>: ${f1((G1.find(x=>!fin(x))||G1[0]).tot)} attesi`:'Le quote non ci sono ancora',a:'Punti attesi, ospite e casa. In giallo le partite con i tuoi; sbiadite quelle finite.',legend:[['#3E7FC4','ospite','bx'],['#7FB2EA','casa','bx']],
+    draw:W=>G1.length?G.rows(W,{rh:27,lw:Math.min(118,W*.34),rw:40,items:G1.map(x=>({lab:`${x.a} @ ${x.h}`,on:x.n>0,dim:fin(x),seg:[[0,x.ia,'#3E7FC4'],[x.ia,x.ia+x.ih,'#7FB2EA']],val:f1(x.tot),tip:`${x.a} ${f1(x.ia)}, ${x.h} ${f1(x.ih)}|${x.a} concede di più: ${weak(x.a)}|${x.h} concede di più: ${weak(x.h)}${x.n?`|${x.n} ${x.n===1?'tuo':'tuoi'}`:''}`}))}):'',
+    table:()=>`<thead><tr><th>Partita</th><th class="num">Totale</th><th class="num">Ospite</th><th class="num">Casa</th><th>Punto debole ospite</th><th>Punto debole casa</th><th class="num">Tuoi</th></tr></thead><tbody>${GS.map(x=>`<tr><td><b>${x.a}</b> @ <b>${x.h}</b></td><td class="num">${f1(x.tot)}</td><td class="num">${f1(x.ia)}</td><td class="num">${f1(x.ih)}</td><td>${esc(weak(x.a))}</td><td>${esc(weak(x.h))}</td><td class="num">${x.n||''}</td></tr>`).join('')}</tbody>`,clip:16});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="enm:"],[data-act^="end:"],[data-act^="ena:"]');if(!b)return;const[k,v]=b.dataset.act.split(':');if(k==='enm')EM=v;else if(k==='end')ED=v;else EA=v;env()});
+R.live=live;R.season=season;R.env=env;
+})();
+</script>

@@ -38,6 +38,7 @@
 /* ===== kit dei grafici =====
    DWRG.fig(host,{key,q,a,legend,draw,table,foot}): q è la risposta, a la spiegazione breve,
    draw(larghezza) -> html del grafico, table() -> html della tabella (thead+tbody).
+   tools: comandi accanto a Grafico | Tabella; bar: scelte sopra il grafico; extra: html in fondo.
    DWRG.dual('#tabella',{...}): aggiunge il grafico a una tabella che esiste già.
    Le funzioni di disegno restituiscono svg 1:1 (il testo non si gonfia). */
 (()=>{
@@ -67,9 +68,10 @@ function toggleHtml(k,m){return`<span class="fg-t" role="group" aria-label="Vist
 function fig(host,o){
   const el=typeof host==='string'?document.querySelector(host):host;if(!el)return;
   const k=o.key||el.id;FIGS.set(k,{el,o});
+  const fo=document.activeElement;if(fo&&fo.tagName==='SELECT'&&el.contains(fo))return;   // un menu aperto non si chiude col giro del live
   const m=o.table?mode(k):'g';
   el.classList.add('chartcard','fg');
-  el.innerHTML=`<div class="fg-h"><h3>${o.q||''}</h3>${o.table?toggleHtml(k,m):''}</div>${o.a?`<p class="cn">${o.a}</p>`:''}${m==='t'?'':leg(o.legend)}<div class="fg-b ${m==='t'?'tscroll':'chartwrap'}"></div>${o.foot?`<p class="fg-f">${o.foot}</p>`:''}`;
+  el.innerHTML=`<div class="fg-h"><h3>${o.q||''}</h3><div class="fg-r">${o.tools||''}${o.table?toggleHtml(k,m):''}</div></div>${o.a?`<p class="cn">${o.a}</p>`:''}${o.bar||''}${m==='t'?'':leg(o.legend)}<div class="fg-b ${m==='t'?'tscroll':'chartwrap'}"></div>${o.foot?`<p class="fg-f">${o.foot}</p>`:''}${o.extra||''}`;
   const b=el.querySelector('.fg-b');
   if(m==='t'){b.innerHTML=`<table class="antable" id="fgt-${k}" ${o.clip?`data-clip="${o.clip}"`:''}>${o.table()}</table>`;if(window.DWR_CLIP)window.DWR_CLIP()}
   else{const r=o.draw(C.wOf(b,560,260),b);if(typeof r==='string')b.innerHTML=r;if(o.after)o.after(b)}

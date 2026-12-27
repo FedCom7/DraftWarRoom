@@ -95,19 +95,25 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Navigazione: cinque pagine
+## Navigazione: sei pagine
 
 Una riga sola, senza sottopagine. Ogni pagina risponde a una domanda e scorre; il dettaglio di un
 giocatore si apre in una finestra.
 
-- **Schiero**: vittoria e titolo · formazione · dubbi a confronto · avversario.
-- **Waiver**: mosse migliori · radar, kicker e difese, panchina · cosa cercano i rivali · tutti i liberi.
-- **NFL**: partite dal vivo · difese da attaccare, squadre, calendario, chi sale, bollettino.
+- **Live** (pagina iniziale): le due sfide, le quattro formazioni con i punti, la curva dei punti, chi deve
+  ancora giocare · calendario Topina con bye, scontri diretti e forma.
+- **Lineup**: la tua sfida · curva, waiver che contano, posto per posto · percorso verso il titolo ·
+  formazione (anche liberi e avversari) · dubbi a confronto · partite e difese · avversario.
+- **Waivers**: mosse migliori · radar, kicker e difese, panchina · cosa cercano i rivali · tutti i liberi.
+- **NFL**: partite dal vivo · squadre, calendario, chi sale, bollettino.
 - **Draft**: pulsante Sala live · piano · tier e valore (con ✓/✗) · cosa insegnano gli anni passati ·
   simulatore · avversari.
-- **Archivio**: fuoriclasse e note · diario delle mosse · errori · draft riletto · le quattro squadre.
+- **Archive**: fuoriclasse e note · diario delle mosse · errori · draft riletto · classifica e movimenti.
 
-In fondo a ogni pagina il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
+I nomi del menu sono in inglese, il resto in italiano; gli indirizzi non cambiano (`#schiero`, `#waiver`, `#archivio`).
+Live, sfida in testa e Partite e difese stanno in `web/parts/pV_views.html` e `pV_js.html`.
+
+In fondo a Waivers, Draft e Archive il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
 
 Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`) di ogni pagina e le
 schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la

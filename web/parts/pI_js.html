@@ -19,119 +19,9 @@ function proj(team,week){
   return{L,tot:L.rows.reduce((s,r)=>s+(r.x?r.x.pts:0),0)}
 }
 function renderMatchup(){
-  const opp=oppOf(WEEK,MY);
-  if(!opp){$('#mu-strip').innerHTML='<div class="sc"><h4>Nessuna partita</h4><div class="verd">Il calendario della lega non prevede una sfida in questa settimana.</div></div>';return}
-  const me=proj(MY,WEEK),ot=proj(opp,WEEK);
-  /* probabilità dal motore della stagione: punti già fatti, formazione che massimizza la vittoria,
-     oscillazione di ogni giocatore e correlazioni; senza motore, lo scarto tipico della lega */
-  const E=window.DWR_ENG,ER=E&&E.res(),EW=ER&&ER.weeks[WEEK];
-  let margin,sd,p;
-  if(EW&&EW.opps.length===1&&EW.opps[0].t===opp){
-    margin=EW.best.mu-EW.opps[0].mu;sd=Math.sqrt(Math.max(1,EW.best.v+EW.opps[0].v));p=EW.best.P;
-  }else{
-    const teamSd=((TOP.review||{}).outlook||{}).sd||24;          // scarto tipico di un punteggio settimanale in questa lega
-    margin=me.tot-ot.tot;sd=Math.sqrt(2)*teamSd;                  // la differenza fra due punteggi oscilla di √2 volte tanto
-    p=Phi(margin/sd);
-  }
-  const live=!!(EW&&E.anyStarted());
-  const rec=t=>{const r=LG.rec[t]||{};return `${r.w??0}-${r.l??0}`};
-  $('#mu-strip').innerHTML=`
-    <div class="sc"><h4>Settimana ${WEEK}</h4><div class="kv"><span>sfida</span><b>${esc(TBY.get(MY).name)} · ${esc(TBY.get(opp).name)}</b></div>
-      <div class="kv"><span>record</span><b>${rec(MY)} contro ${rec(opp)}</b></div><div class="verd">${live?(margin>=0?'Sei avanti':'Sei dietro')+` di ${n1(Math.abs(margin))} punti attesi a fine giornata, contando quelli già fatti.`:(margin>=0?'Parti avanti':'Parti dietro')+` di ${n1(Math.abs(margin))} punti attesi.`}</div></div>
-    <div class="sc"><h4>Tu</h4><div class="kv"><span>titolari proiettati</span><b>${n1(me.tot)}</b></div>
-      <div class="kv"><span>panchina</span><b>${n1(me.L.bench.reduce((s,b)=>s+b.pts,0))}</b></div>
-      <div class="verd">${me.L.rows.filter(r=>r.x&&r.x.pts===0).length?'Hai slot scoperti o giocatori in bye.':'Formazione al completo.'}</div></div>
-    <div class="sc"><h4>${esc(TBY.get(opp).name)}</h4><div class="kv"><span>titolari proiettati</span><b>${n1(ot.tot)}</b></div>
-      <div class="kv"><span>punti fatti finora</span><b>${(LG.rec[opp]||{}).pf ?? '—'}</b></div>
-      <div class="verd">${ot.L.rows.filter(r=>r.x&&r.x.pts===0).length?'Ha problemi di formazione: qualcuno è fuori o in bye.':'Anche lui schiera tutto.'}</div></div>
-    <div class="sc"><h4>Probabilità</h4><div class="kv"><span>vittoria stimata</span><b>${Math.round(p*100)}%</b></div>
-      <div class="kv"><span>scarto tipico</span><b>±${n0(sd)} pt</b></div>
-      <div class="verd">${p>=0.9||p<=0.1?'Partita quasi decisa.':Math.abs(p-0.5)<0.1?'È sostanzialmente una moneta.':'Il favorito ha un margine reale ma non decisivo.'} Stesso calcolo della pagina Formazione.</div></div>`;
-
-  /* la formazione schierata davvero su ESPN: punteggio live e problemi da sistemare prima del lock */
-  const LU=(LG.lineups||{}), DAY=((TOP.nfl||{}).weekday||{})[String(WEEK)]||{}, GS=TOP.gameState||{};
-  const set=t=>(LU[String(t)]||[]).filter(r=>r.starter);
-  const sum=(a,k)=>a.reduce((s,r)=>s+(r[k]||0),0);
-  const myS=set(MY),opS=set(opp);
-  const pOf=id=>POOL.find(x=>x.id===id);
-  const OUTS=['O','IR','D','SUS'];
-  const issues=myS.map(r=>{const p=pOf(r.id);if(!p)return null;
-    if(p.bye===WEEK)return`${esc(p.name)} (${r.slot}) è in bye`;
-    if(OUTS.includes(r.inj||p.inj))return`${esc(p.name)} (${r.slot}) è ${r.inj||p.inj}`;
-    if(r.proj===0)return`${esc(p.name)} (${r.slot}) ha proiezione zero`;
-    return null}).filter(Boolean);
-  const dayN={Thursday:'giovedì',Friday:'venerdì',Saturday:'sabato',Sunday:'domenica',Monday:'lunedì'};
-  const byDay=t=>{const c={};set(t).forEach(r=>{const p=pOf(r.id);const d=p&&p.bye!==WEEK?DAY[p.nfl]:null;if(d)c[d]=(c[d]||0)+1});return c};
-  const fmtDay=c=>['Thursday','Friday','Saturday','Sunday','Monday'].filter(d=>c[d]).map(d=>`${c[d]} ${dayN[d]}`).join(' · ')||'—';
-  const met=(LG.games||[]).filter(g=>g.w<WEEK&&(g.hp||g.ap)&&((g.h===MY&&g.a===opp)||(g.a===MY&&g.h===opp)));
-  const started=Object.values(GS).some(x=>x.state!=='pre');
-  $('#mu-strip').innerHTML+=`
-    <div class="sc" style="border-top-color:${issues.length?'var(--offline)':'var(--live)'}"><h4>La tua formazione su ESPN</h4>
-      <div class="kv"><span>${started?'punti fatti':'proiezione ESPN'}</span><b>${started?n1(sum(myS,'act'))+' – '+n1(sum(opS,'act')):n1(sum(myS,'proj'))+' – '+n1(sum(opS,'proj'))}</b></div>
-      <div class="verd">${issues.length?'<b style="color:var(--offline)">Da sistemare:</b> '+issues.join('; ')+'.':'Nessun titolare in bye, fuori o a zero.'}</div></div>
-    <div class="sc"><h4>Quando giocano i titolari</h4>
-      <div class="kv"><span>tu</span><b>${fmtDay(byDay(MY))}</b></div>
-      <div class="kv"><span>${esc(TBY.get(opp).abbr)}</span><b>${fmtDay(byDay(opp))}</b></div>
-      <div class="verd">${byDay(MY).Thursday?'I giocatori del giovedì si bloccano all\'inizio della loro partita: decidi prima.':'Nessun tuo titolare gioca il giovedì.'}</div></div>
-    <div class="sc"><h4>Già affrontati nel ${TOP.season}</h4>
-      ${met.length?met.map(g=>{const mine=g.h===MY?g.hp:g.ap,their=g.h===MY?g.ap:g.hp;return`<div class="kv"><span>settimana ${g.w}</span><b style="color:${mine>their?'var(--live)':'var(--offline)'}">${n1(mine)} – ${n1(their)}</b></div>`}).join(''):'<div class="kv"><span>precedenti</span><b>nessuno</b></div>'}
-      <div class="verd">Scontri diretti di sempre nella pagina Storico.</div></div>`;
-  slotChart(me.L.rows,ot.L.rows);
-  distChart(margin,sd,p,opp);
-  raceChart(me.L.rows,ot.L.rows,opp);
-  $('#mu-table').innerHTML=`<thead><tr><th>Slot</th><th>${esc(TBY.get(MY).abbr)}</th><th class="num">Attesi</th><th class="num">Δ</th><th class="num">Attesi</th><th>${esc(TBY.get(opp).abbr)}</th></tr></thead><tbody>`+
-    me.L.rows.map((r,i)=>{
-      const o=ot.L.rows[i],a=r.x?r.x.pts:0,b=o&&o.x?o.x.pts:0,d=a-b;
-      const cell=x=>x&&x.x?`<span data-pid="${x.x.p.id}"><span class="pos pos-${x.x.p.pos}">${x.x.p.pos}</span> ${esc(x.x.p.name)}</span>${x.x.p.inj?` <span class="tag2 bad">${x.x.p.inj}</span>`:''}`:'<span style="color:var(--offline)">scoperto</span>';
-      return`<tr><td><b>${r.lab}</b></td><td>${cell(r)}</td><td class="num">${n1(a)}</td>
-        <td class="num" style="color:${d>3?'var(--live)':d<-3?'var(--offline)':'var(--k-muted)'}">${d>0?'+':''}${n1(d)}</td>
-        <td class="num">${n1(b)}</td><td>${cell(o)}</td></tr>`}).join('')+
-    `<tr><td><b>Totale</b></td><td></td><td class="num"><b>${n1(me.tot)}</b></td><td class="num" style="color:${margin>0?'var(--live)':'var(--offline)'}"><b>${margin>0?'+':''}${n1(margin)}</b></td><td class="num"><b>${n1(ot.tot)}</b></td><td></td></tr></tbody>`;
-
-  const duels=me.L.rows.map((r,i)=>{const o=ot.L.rows[i];return{lab:r.lab,a:r.x,b:o&&o.x,d:(r.x?r.x.pts:0)-(o&&o.x?o.x.pts:0)}})
-    .sort((x,y)=>Math.abs(y.d)-Math.abs(x.d)).slice(0,4);
-  const boom=[...ot.L.rows.filter(r=>r.x).map(r=>r.x)].sort((a,b)=>b.pts-a.pts)[0];
-  const mine=[...me.L.rows.filter(r=>r.x).map(r=>r.x)].sort((a,b)=>b.pts-a.pts)[0];
-  $('#mu-keys').innerHTML=duels.map(x=>`<div class="mrow" style="grid-template-columns:54px 1fr 64px">
-      <span class="l">${x.lab}</span>
-      <span style="font-size:12px">${x.a?esc(x.a.p.name):'—'} <span style="color:var(--k-muted)">contro</span> ${x.b?esc(x.b.p.name):'—'}</span>
-      <span class="v" style="color:${x.d>0?'var(--live)':'var(--offline)'}">${x.d>0?'+':''}${n1(x.d)}</span></div>`).join('')+
-    `<div style="font-size:12px;color:var(--k-muted);margin-top:8px">Il pericolo principale è <b style="color:var(--k-ink)">${boom?esc(boom.p.name):'—'}</b> (${boom?n1(boom.pts):'—'} attesi); la tua risposta è <b style="color:var(--k-me)">${mine?esc(mine.p.name):'—'}</b> (${mine?n1(mine.pts):'—'}).</div>`;
-
-  const ol=M.outlook(MY);
-  $('#mu-sched').innerHTML=`<thead><tr><th>Sett.</th><th>Contro</th><th class="num">Tu</th><th class="num">Lui</th><th class="num">Vittoria</th></tr></thead><tbody>`+
-    ol.map(r=>`<tr class="${r.w===WEEK?'mine':''}"><td>${r.w}${r.po?' <span class="tag2 acc">playoff</span>':''}</td>
-      <td>${r.mix?r.mix.map(m=>`${esc(TBY.get(m.t).abbr)} ${Math.round(m.wt*100)}%`).join(' · '):r.opp?esc(TBY.get(r.opp).name):'da definire'}</td><td class="num">${n1(r.tot)}</td><td class="num" style="color:var(--k-muted)">${r.ot!=null?n1(r.ot):'—'}</td>
-      <td class="num" style="color:${r.prob==null?'var(--k-muted)':r.prob>=0.6?'var(--live)':r.prob<=0.4?'var(--offline)':'var(--k-ink)'}">${r.prob==null?'—':Math.round(r.prob*100)+'%'}</td></tr>`).join('')+'</tbody>';
-}
-
-/* distribuzione dello scarto finale: normale centrata sul margine atteso */
-function distChart(m,sd,p,opp){
-  const C=window.DWRC,el=$('#mu-dist');if(!el||!C)return;
-  const W=C.wOf(el,560),H=210,L=14,R=14,T=26,B=34;
-  const lo=Math.min(-60,m-3*sd),hi=Math.max(60,m+3*sd);
-  const x=v=>L+(v-lo)/(hi-lo)*(W-L-R);
-  const peak=C.npdf(m,m,sd),y=v=>H-B-v/peak*(H-B-T);
-  const pts=[];for(let i=0;i<=120;i++){const v=lo+(hi-lo)*i/120;pts.push([v,C.npdf(v,m,sd)])}
-  const area=(f)=>{const a=pts.filter(([v])=>f(v));if(!a.length)return'';
-    return`M${C.fx(x(a[0][0]))} ${C.fx(y(0))} `+a.map(([v,d])=>`L${C.fx(x(v))} ${C.fx(y(d))}`).join(' ')+` L${C.fx(x(a[a.length-1][0]))} ${C.fx(y(0))} Z`};
-  const cMe=C.TEAMCOL[MY],cOp=C.TEAMCOL[opp]||'#7C8996';
-  let g='';
-  C.niceTicks(lo,hi,6).forEach(v=>{g+=`<line x1="${C.fx(x(v))}" y1="${T}" x2="${C.fx(x(v))}" y2="${H-B}" stroke="${C.GRID}"/><text x="${C.fx(x(v))}" y="${H-B+14}" fill="${C.MUTED}" font-size="9.5" text-anchor="middle">${v>0?'+':''}${v}</text>`});
-  g+=`<path d="${area(v=>v<=0)}" fill="${cOp}" opacity=".55"/><path d="${area(v=>v>=0)}" fill="${cMe}" opacity=".7"/>`;
-  g+=`<path d="${pts.map(([v,d],i)=>`${i?'L':'M'}${C.fx(x(v))} ${C.fx(y(d))}`).join(' ')}" fill="none" stroke="${C.INK}" stroke-width="1.5" opacity=".6"/>`;
-  g+=`<line x1="${C.fx(x(0))}" y1="${T-6}" x2="${C.fx(x(0))}" y2="${H-B}" stroke="${C.INK}" stroke-width="1.5"/>`;
-  g+=`<line x1="${C.fx(x(m))}" y1="${C.fx(y(peak))}" x2="${C.fx(x(m))}" y2="${H-B}" stroke="${C.INK}" stroke-dasharray="3 3" opacity=".7"/>`;
-  g+=`<text x="${C.fx(x(m))}" y="${T-10}" fill="${C.INK}" font-size="10.5" text-anchor="middle">margine atteso ${m>0?'+':''}${n1(m)}</text>`;
-  const sMe=x(Math.max(0,m+sd*0.9)),sOp=x(Math.min(0,m-sd*0.9));
-  g+=`<text x="${C.fx(Math.min(W-R-4,sMe))}" y="${H-B-18}" fill="${C.INK}" font-size="12" font-weight="700" text-anchor="middle">${Math.round(p*100)}% tu</text>`;
-  g+=`<text x="${C.fx(Math.max(L+40,sOp))}" y="${H-B-18}" fill="${C.INK}" font-size="12" font-weight="700" text-anchor="middle">${Math.round((1-p)*100)}% ${esc(TBY.get(opp).abbr)}</text>`;
-  g+=`<text x="${W/2}" y="${H-4}" fill="${C.MUTED}" font-size="9.5" text-anchor="middle">scarto finale (tuoi punti − suoi)</text>`;
-  /* fasce cliccabili per il tooltip */
-  [[-1e9,-20,'perdi di più di 20'],[-20,0,'perdi di meno di 20'],[0,20,'vinci di meno di 20'],[20,1e9,'vinci di più di 20']].forEach(([a,b,l])=>{
-    const Phi=D.Phi,pr=Phi((Math.min(b,hi)-m)/sd)-Phi((Math.max(a,lo)-m)/sd),xa=x(Math.max(a,lo)),xb=x(Math.min(b,hi));
-    g+=`<rect x="${C.fx(xa)}" y="${T}" width="${C.fx(xb-xa)}" height="${H-B-T}" fill="transparent" data-tip="${C.attr(l)}|${Math.round(pr*100)}% di probabilità"/>`});
-  el.innerHTML=C.svg(W,H,g,'Distribuzione dello scarto finale');
+  const E=window.DWR_ENG,X=E&&E.res()&&E.res().weeks[WEEK],opp=X?X.opps.slice().sort((a,b)=>b.wt-a.wt)[0].t:oppOf(WEEK,MY);
+  if(!opp){$('#mu-race').innerHTML='<p class="cn">Nessuna partita tua in questa giornata.</p>';$('#mu-race-lg').innerHTML='';return}
+  raceChart(proj(MY,WEEK).L.rows,proj(opp,WEEK).L.rows,opp);
 }
 /* punti attesi cumulati lungo il weekend, partita dopo partita */
 function raceChart(mine,theirs,opp){
@@ -162,24 +52,6 @@ function raceChart(mine,theirs,opp){
   el.innerHTML=C.svg(W,H,g,'Punti attesi cumulati durante il weekend');
   $('#mu-race-lg').innerHTML=`<span><i style="background:${cMe}"></i>tu</span><span><i style="background:${cOp}"></i>${esc(TBY.get(opp).name)}</span>`;
 }
-function slotChart(mine,theirs){
-  const W=860,L=76,R=64,T=10,rowH=26,H=T+mine.length*rowH+22;
-  const max=Math.max(...mine.concat(theirs).map(r=>r&&r.x?r.x.pts:0),10)*1.08;
-  const x=v=>L+v/max*(W-L-R);
-  let s='';
-  [0,max/2,max].forEach(v=>{s+=`<line x1="${x(v).toFixed(1)}" y1="${T-4}" x2="${x(v).toFixed(1)}" y2="${H-22}" stroke="#1E2833"/>`+
-    `<text x="${x(v).toFixed(1)}" y="${H-8}" fill="#7C8996" font-size="9" text-anchor="middle">${n0(v)}</text>`});
-  mine.forEach((r,i)=>{
-    const o=theirs[i],a=r.x?r.x.pts:0,b=o&&o.x?o.x.pts:0,y=T+i*rowH+rowH/2;
-    s+=`<text x="${L-8}" y="${y+3.5}" fill="#8593A2" font-size="10.5" text-anchor="end">${r.lab}</text>`;
-    s+=`<line x1="${x(Math.min(a,b)).toFixed(1)}" y1="${y}" x2="${x(Math.max(a,b)).toFixed(1)}" y2="${y}" stroke="${a>=b?'var(--k-me)':'var(--offline)'}" stroke-width="2.5" opacity=".7"/>`;
-    s+=`<circle cx="${x(b).toFixed(1)}" cy="${y}" r="4.5" fill="var(--offline)"><title>${o&&o.x?esc(o.x.p.name):'—'}: ${n1(b)}</title></circle>`;
-    s+=`<circle cx="${x(a).toFixed(1)}" cy="${y}" r="5" fill="var(--k-me)"${r.x?` data-pid="${r.x.p.id}"`:''}><title>${r.x?esc(r.x.p.name):'—'}: ${n1(a)}</title></circle>`;
-    s+=`<text x="${W-R+8}" y="${y+3.5}" fill="${a>=b?'var(--k-me)':'var(--offline)'}" font-size="10.5" font-weight="600">${a-b>0?'+':''}${n1(a-b)}</text>`;
-  });
-  $('#mu-chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Confronto per slot">${s}</svg>`;
-}
-
 /* ================= TUTTE LE SQUADRE, LIVE ================= */
 const WK=window.TOPINA.week;
 /* la giornata mostrata: di default quella in corso, i bottoni ◀ ▶ tornano indietro */
@@ -216,8 +88,20 @@ function renderStandings(){
   const cap=el.parentElement.nextElementSibling;
   if(!cap||!cap.classList||!cap.classList.contains('cn'))el.parentElement.insertAdjacentHTML('afterend',`<p class="cn" style="margin:6px 0 0">Restano ${left} giornate di stagione regolare. "Vitt. attese" e "Titolo" vengono dalla simulazione della stagione; "Mosse" sono aggiunte · tagli · scambi fatti su ESPN.</p>`);
 }
+function renderTx(){
+  // movimenti della lega
+  const TXALL=window.TOPINA.transactions||[];
+  const TX=TXALL;
+  const nameOf=id=>{const p=POOL.find(x=>x.id===id);return p?p.name:'#'+id};
+  $('#tm-tx').innerHTML=`<thead><tr><th>Quando</th><th>Squadra</th><th>Movimento</th></tr></thead><tbody>`+
+    (TX.length?TX.slice(0,40).map(t=>`<tr class="${t.team===MY?'mine':''}">
+      <td style="white-space:nowrap">${t.date?esc(new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})):'—'} <small style="color:var(--k-muted)">s${t.week||''}</small></td>
+      <td>${esc((TBY.get(t.team)||{}).name||'—')}</td>
+      <td style="white-space:normal"><small style="color:var(--k-muted)">${t.type==='WAIVER'?'waiver':t.type==='FREEAGENT'?'svincolato':''}</small> ${t.add.map(i=>`<span style="color:var(--live)">+ ${esc(nameOf(i))}</span>`).join(' ')}${t.add.length&&t.drop.length?' · ':''}${t.drop.map(i=>`<span style="color:var(--offline)">− ${esc(nameOf(i))}</span>`).join(' ')}</td></tr>`).join('')
+      :`<tr><td colspan="3" style="color:var(--k-muted)">Nessun movimento registrato in questa stagione.</td></tr>`)+'</tbody>';
+
+}
 function renderTeams(){
-  renderStandings();
   const wk=TWK(), live=wk===WK, av=WKS();
   const gst=live?GSTATE():{};                      // lo stato delle partite vale solo per la giornata in corso
   $('#tm-wk-lbl').textContent=`s${wk}`+(live?' · ora':'');
@@ -236,7 +120,7 @@ function renderTeams(){
         : ` · <span style="color:#5C6874">copia statica: ricaricare non aggiorna, serve rigenerare i dati</span>`)
     : `<b>Giornata ${wk}, archiviata</b> · <span style="color:#5C6874">formazioni e punti definitivi come li ha chiusi ESPN</span>`;
   const ids=[1,2,3,4];
-  const tot={};ids.forEach(t=>tot[t]=teamTotals(t));
+  const tot={};ids.forEach(t=>{tot[t]=teamTotals(t);tot[t].fin=live&&window.DWR_FINAL&&window.DWR_ENG&&window.DWR_ENG.res()?window.DWR_FINAL(t):null});
   // le due sfide della settimana
   const gs=(window.TOPINA.lg.games||[]).filter(g=>g.w===wk);
   $('#tm-matchups').innerHTML=gs.map(g=>{
@@ -246,7 +130,8 @@ function renderTeams(){
     return`<div class="sc" style="${mine?'border-top-color:var(--k-me)':''}">
       <h4>${esc(TBY.get(g.h).name)} · ${esc(TBY.get(g.a).name)}</h4>
       <div class="kv"><span>punti fatti</span><b>${n1(a.act)} – ${n1(b.act)}</b></div>
-      <div class="kv"><span>proiezione</span><b>${n1(a.proj)} – ${n1(b.proj)}</b></div>
+      <div class="kv"><span>${a.fin!=null?'attesi a fine giornata':'previsti da ESPN'}</span><b>${n1(a.fin!=null?a.fin:a.proj)} – ${n1(b.fin!=null?b.fin:b.proj)}</b></div>
+      ${live&&window.DWR_ENG&&window.DWR_ENG.res()?(e=>{const X=e.res().weeks[wk],p=mine&&X&&X.opps.length===1?(me=>g.h===MY?me:1-me)((X.espn||X.best).P):e.h2h(g.h,g.a,wk);return`<div class="kv"><span>vittoria</span><b>${Math.round(p*100)}% – ${Math.round((1-p)*100)}%</b></div>`})(window.DWR_ENG):''}
       <div class="verd">${lead?`Avanti <b>${esc(TBY.get(lead).name)}</b> di ${n1(Math.abs(a.act-b.act))}`:a.act+b.act===0?(Math.abs(a.proj-b.proj)<1?'Si comincia alla pari':`Favorita <b>${esc(TBY.get(a.proj>b.proj?g.h:g.a).name)}</b> di ${n1(Math.abs(a.proj-b.proj))} per ESPN`):'Perfetta parità'}${mine?' · è la tua sfida':''}</div></div>`
   }).join('');
   // partite NFL della giornata, viste dalle squadre dove ho gente
@@ -264,18 +149,7 @@ function renderTeams(){
         <td style="color:var(--k-muted)">${g.indoor?'al chiuso':`all'aperto${g.temp!=null?` · ${Math.round((g.temp-32)*5/9)}°C`:''}${sky(g.sky)}`}</td></tr>`}).join('')+
     (gl.length?'':`<tr><td colspan="6" style="color:var(--k-muted)">Quote e meteo si tengono solo per la giornata in corso e le successive: per la ${wk}ª restano i punti delle formazioni.</td></tr>`)+'</tbody>';
 
-  // movimenti della lega
-  const TXALL=window.TOPINA.transactions||[];
-  const TX=live?TXALL:TXALL.filter(t=>t.week===wk);
-  const nameOf=id=>{const p=POOL.find(x=>x.id===id);return p?p.name:'#'+id};
-  $('#tm-tx').innerHTML=`<thead><tr><th>Quando</th><th>Squadra</th><th>Movimento</th></tr></thead><tbody>`+
-    (TX.length?TX.slice(0,40).map(t=>`<tr class="${t.team===MY?'mine':''}">
-      <td style="white-space:nowrap">${t.date?esc(new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})):'—'} <small style="color:var(--k-muted)">s${t.week||''}</small></td>
-      <td>${esc((TBY.get(t.team)||{}).name||'—')}</td>
-      <td style="white-space:normal"><small style="color:var(--k-muted)">${t.type==='WAIVER'?'waiver':t.type==='FREEAGENT'?'svincolato':''}</small> ${t.add.map(i=>`<span style="color:var(--live)">+ ${esc(nameOf(i))}</span>`).join(' ')}${t.add.length&&t.drop.length?' · ':''}${t.drop.map(i=>`<span style="color:var(--offline)">− ${esc(nameOf(i))}</span>`).join(' ')}</td></tr>`).join('')
-      :`<tr><td colspan="3" style="color:var(--k-muted)">Nessun movimento ${live?'registrato in questa stagione':'nella giornata '+wk}.</td></tr>`)+'</tbody>';
-
-  const order=S2.tmSort==='league'?ids:ids.slice().sort((x,y)=>S2.tmSort==='proj'?tot[y].proj-tot[x].proj:tot[y].act-tot[x].act);
+  const order=S2.tmSort==='league'?ids:ids.slice().sort((x,y)=>S2.tmSort==='proj'?(tot[y].fin??tot[y].proj)-(tot[x].fin??tot[x].proj):tot[y].act-tot[x].act);
   $('#tm-grid').innerHTML=order.map(tid=>{
     const t=tot[tid],rec=(window.TOPINA.lg.rec||{})[tid]||{},me=tid===MY;
     const opp=(gs.find(g=>g.h===tid||g.a===tid)||{});
@@ -298,7 +172,7 @@ function renderTeams(){
         <h3 style="font:700 19px/1 var(--display);text-transform:uppercase;cursor:pointer;border-bottom:1px dotted #48586A" data-team="${tid}" title="clicca per mettere in grafico tutti i suoi titolari">${esc(TBY.get(tid).name)}</h3>
         ${me?'<span class="tag2" style="color:var(--k-me)">tu</span>':''}
         <span style="margin-left:auto;font:700 20px var(--display);color:var(--k-y)">${n1(t.act)}</span>
-        <span style="font-size:11px;color:var(--k-muted)">di ${n1(t.proj)}</span></div>
+        <span style="font-size:11px;color:var(--k-muted)" title="${t.fin!=null?`Fatti più attesi da chi deve giocare. ESPN prima delle partite: ${n1(t.proj)}`:'Previsti da ESPN'}">${t.fin!=null?'fine '+n1(t.fin):'di '+n1(t.proj)}</span></div>
       <div style="font-size:11.5px;color:var(--k-muted);margin-bottom:8px">
         ${live?'':'a oggi '}${rec.w ?? 0}-${rec.l ?? 0} · ${rec.pf ?? '—'} punti stagionali${oppId?` · contro ${esc(TBY.get(oppId).name)}`:''}</div>
       <div style="display:grid;grid-template-columns:40px 1fr 46px 38px;font:600 9.5px var(--mono);letter-spacing:.05em;color:#5C6874;padding-bottom:3px;border-bottom:1px solid var(--k-line)">
@@ -345,7 +219,7 @@ function curveChart(){
       const gap=off!=null&&Math.abs(off-mine)>=0.5;
       return`<span><i style="background:${SELCOL[i%SELCOL.length]}"></i>${esc(s.p?s.p.name:s.id)} · ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}</span>`}).join('')
     +'<span style="color:#5C6874">pallini grandi: touchdown · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
-  const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=240,L=40,R=86,T=16,B=32;   // margine destro per le etichette
+  const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?240:130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
   const maxY=Math.max(12,...sel.flatMap(s=>s.c.map(e=>e[1])))*1.1;
   const maxX=Math.max(3600,...sel.flatMap(s=>s.c.map(e=>e[0])));
   const x=v=>L+v/maxX*(W-L-R),y=v=>H-B-Math.max(0,v)/maxY*(H-B-T);
@@ -406,6 +280,6 @@ $('#tm-wk-prev').onclick=()=>setTmWeek(-1);
 $('#tm-wk-next').onclick=()=>setTmWeek(1);
 $('#tm-sort').onchange=e=>{S2.tmSort=e.target.value;renderTeams()};
 $('#tm-bench').onchange=e=>{S2.tmBench=e.target.checked;renderTeams()};
-R.teams=renderTeams;R.matchup=renderMatchup;
+R.teamslive=renderTeams;R.teams=()=>{renderStandings();renderTx()};R.matchup=renderMatchup;
 })();
 </script>

@@ -186,8 +186,7 @@ function edges(p,w){
   return out.sort((x,y)=>y[2]-x[2]);
 }
 const edgeT=(L,n)=>L.length?`<div class="edges">${L.slice(0,n||4).map(([t,s])=>tag((s>0?'▲ ':'▼ ')+esc(t),s>0?'good':'bad')).join('')}</div>`:'<span class="empty">niente di particolare</span>';
-const inOwn=(p,o)=>o==='all'||(o==='me'?p.own===MY:o==='free'?!p.own:p.own&&p.own!==MY);
-const SI={w:null,own:'me',pos:'ALL',a:null,b:null,auto:true};
+const SI={w:null,a:null,b:null,auto:true};
 const defCell=(p,o)=>{if(!SK.includes(p.pos)||!o)return'<td class="num">—</td>';const s=spotOf(p),a=ADJ(o,s),l4=ADJ(o,s,1);return a==null?'<td class="num">—</td>':`<td class="num" style="${heat(50+(a-1)*200,1)}" title="${attr(o)} contro ${attr(SPOT[s])}: ultime 4 partite ${l4==null?'—':l4.toFixed(2)}">${a.toFixed(2)}<span class="l4">${esc(SPOT[s])}</span></td>`};
 const ln=p=>window.DWR_LAST(p.name);
 /* quante volte a fa più punti di b, con la correlazione fra i due */
@@ -238,16 +237,6 @@ function renderStart(){
     table:()=>`<thead><tr><th>Voce, % sulla media</th>${X.map(x=>`<th class="num">${esc(ln(x.p))}</th>`).join('')}</tr></thead><tbody>${CX.map(([k,l])=>`<tr><td>${l}</td><td class="num">${sg(ca[k],0)}</td><td class="num">${sg(cb[k],0)}</td></tr>`).join('')}</tbody>`});
   $('#si-cards').innerHTML=`<div class="two">${X.map(x=>`<div><div style="margin-bottom:5px">${pos(x.p.pos)} ${nm(x.p)}${inj(x.p)}</div>${edgeT(x.e,4)}</div>`).join('')}</div>`;
   $('#si-read').innerHTML=readSI(X,w).map(t=>`<li>${t}</li>`).join('')+X.filter(x=>!x.p.own&&window.DWR_WHYLINE).map(x=>{const r=((E.waiver()||{}).rows||[]).find(z=>z.c.id===x.p.id);return`<li>Perché prendere ${nm(x.p)}: ${window.DWR_WHYLINE(x.p)}${r&&r.d?` Il taglio che rende di più è ${nm(r.d)}: ${sg(r.dT*100)} punti di titolo.`:''}</li>`}).join('');
-  pills($('#si-own'),[['me','I miei'],['opp','Rivali'],['free','Liberi'],['all','Tutti']],SI.own,v=>{SI.own=v;renderStart()});
-  pills($('#si-pos'),[['ALL','Tutti'],...E.POSS.map(x=>[x,x==='DST'?'D/ST':x])],SI.pos,v=>{SI.pos=v;renderStart()});
-  const L=POOL.filter(p=>inOwn(p,SI.own)&&(SI.pos==='ALL'||p.pos===SI.pos)&&mu(p)>(SI.own==='me'?0:3)).sort((a,b)=>mu(b)-mu(a)).slice(0,80);
-  $('#si-tab').innerHTML=`<thead><tr><th>Giocatore</th><th>Avv.</th><th class="num">Stima</th><th class="num">Pav.–tetto</th><th class="num">Difesa</th><th class="num" title="Punti attesi della squadra da Vegas; per una D/ST quelli dell'avversario">Vegas</th><th class="num" title="Positivo: favorita">Linea</th><th class="num">Giocate</th><th style="min-width:240px">Cosa pesa</th></tr></thead><tbody>`+
-    (L.map(p=>{const d=E.dist(p,w),o=oppN(p,w),g=G(p.nfl,w)||{},ig=p.pos==='DST'?(o&&G(o,w))||{}:g,pl=o&&OK?plays(p.nfl,o):null;return`<tr class="${p.own===MY?'mine':''}"><td>${pos(p.pos)} ${nm(p)}${inj(p)}</td><td>${esc(E.oppTxt(p,w))}</td><td class="num"><b>${n1(d.mu)}</b></td><td class="num">${n1(d.floor)}–${n1(d.ceil)}</td>${defCell(p,o)}<td class="num">${n1(ig.implied)}</td><td class="num">${g.spread!=null?sg(-g.spread):'—'}</td><td class="num">${n0(pl)}</td><td>${edgeT(edges(p,w),3)}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">Nessuno in campo con questi filtri.</td></tr>')+'</tbody>';
-  const seen=new Set(),gs=[];Object.keys(TOP.games||{}).forEach(t=>{const g=G(t,w);if(!g||!g.opp||seen.has(t))return;seen.add(t);seen.add(g.opp);const h=g.home===false?g.opp:t,a=h===t?g.opp:t;gs.push({h,a,g:G(h,w)||g})});
-  gs.sort((x,y)=>(y.g.total||0)-(x.g.total||0));
-  const weak=t=>{const z=['QB','TE','WR1','WR2','WR3','RBr','RBp'].map(s=>[s,ADJ(t,s)]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1])[0];return z?`${esc(SPOT[z[0]])} ${z[1].toFixed(2)}`:'—'};
-  const imp=t=>{const x=G(t,w);return x?n1(x.implied):'—'},cnt=t=>mine.filter(p=>p.nfl===t).length;
-  $('#si-env').innerHTML=`<thead><tr><th>Partita</th><th class="num">Totale</th><th class="num">Punti attesi</th><th class="num">Giocate</th><th class="num" title="Lanci oltre gli attesi: ospite e casa">PROE</th><th>Punto debole ospite</th><th>Punto debole casa</th><th class="num">I miei</th></tr></thead><tbody>${gs.map(({h,a,g})=>{const pr=t=>OK?sg(TV(t,'proe','o')):'—',pl=OK?[plays(a,h),plays(h,a)]:[];return`<tr><td class="scn"><b>${nfl(a)}</b> @ <b>${nfl(h)}</b></td><td class="num" style="${heat(g.total==null?null:50+(g.total-45)*5,1)}">${n1(g.total)}</td><td class="num scn">${imp(a)} – ${imp(h)}</td><td class="num scn">${n0(pl[0])} – ${n0(pl[1])}</td><td class="num scn">${pr(a)} / ${pr(h)}</td><td>${weak(a)}</td><td>${weak(h)}</td><td class="num">${cnt(a)+cnt(h)||'—'}</td></tr>`}).join('')}</tbody>`;
 }
 function readSI(X,w){
   if(X.length<2)return['Scegli due giocatori diversi.'];
@@ -265,7 +254,7 @@ function readSI(X,w){
 const nextOf=t=>{for(let w=E.W0();w<=18;w++){const g=G(t,w);if(g&&g.opp)return{w,o:g.opp,g}}return null};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="sius:"]');if(b){SI.us=b.dataset.act.slice(5);renderStart()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="duel:"]');if(!b)return;const [,a,c]=b.dataset.act.split(':');SI.a=+a;SI.b=+c;SI.auto=false;renderStart()});
-window.DWR_LAB={OK,LB,edges,V,LP,pctl,PM,PI,TM,TI,TV,trank,tq,heat,tavg,plays,spotOf,ADJ,SPOT,TEAMS,NAMES,G,oppN,nextOf,fmt,sg,nm,pos,ownT,inj,pills,woRows,woTable,SK};
+window.DWR_LAB={edgeT,defCell,heat,OK,LB,edges,V,LP,pctl,PM,PI,TM,TI,TV,trank,tq,tavg,plays,spotOf,ADJ,SPOT,TEAMS,NAMES,G,oppN,nextOf,fmt,sg,nm,pos,ownT,inj,pills,woRows,woTable,SK};
 
 /* ---------- ricerca in alto ---------- */
 (()=>{

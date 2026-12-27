@@ -23,13 +23,14 @@ const moves=()=>{const WS=E.waiver(),BK=window.DWR_BLOCK?window.DWR_BLOCK.state(
 const runBK=()=>{if(window.DWR_BLOCK)window.DWR_BLOCK.run()};
 
 /* ================= OGGI ================= */
+let CM='tot';                    // cosa mostra la scheda delle curve: totali | scarto | finale
 let SC='';                       // scenario provato: '' | 'lu' | 'm<id libero>'
 function renderWeek(){
   const RES=E.res(),W=E.W0(),X=RES&&RES.weeks[W];
   $('#wk-title').textContent=`Giornata ${W}`;
   if(!X){$('#wk-sub').innerHTML='Nessuna partita tua in questa giornata.';
     $('#wk-hero').innerHTML=tile('Stagione',W>E.LASTW?'finita':'in pausa','<a href="#album" data-view="album">Vai ai Fuoriclasse →</a>','t');
-    ['#wk-curve','#wk-lev','#wk-line','#wk-slots','#wk-health','#un-dots','#wk-road'].forEach(k=>{const e=$(k);e.className='';e.innerHTML=''});return}
+    ['#wk-curve','#wk-lev','#wk-line','#wk-slots','#wk-health','#un-dots'].forEach(k=>{const e=$(k);e.className='';e.innerHTML=''});if(window.DWR_VS)window.DWR_VS(null);return}
   const main=X.opps.slice().sort((a,b)=>b.wt-a.wt)[0],opp=main.t,po=RES.inSemi&&E.POW.includes(W),now=X.espn||X.best;
   const tNow=RES.inSemi?(po?E.titleWith({[W]:now.P}):RES.title):null;
   const mv=moves(),J=po?'punti di titolo':'punti di vittoria';
@@ -50,11 +51,7 @@ function renderWeek(){
     +(RES.inSemi?tile('Titolo',pc(tS),cur?`adesso ${pc(tNow)}`:`poi in finale ${pc(RES.pr[E.POW[1]])}`,'y'):tile('Titolo','—','fuori dal tabellone'))
     +tile('Punti attesi',`${f0(shown.mu)} – ${f0(main.mu)}`,d>=0?`avanti di ${f1(d)}`:`sotto di ${f1(-d)}`)
     +tile('Prossimo blocco',firstK?fk(firstK):'—',firstK?'il primo dei tuoi titolari che gioca':'nessun titolare ancora da giocare','t');
-  G.fig('#wk-curve',{key:'wk-curve',q:shown.P>=.5?`Vinci <b>${Math.round(shown.P*100)} volte su 100</b>`:`Vinci <b>${Math.round(shown.P*100)} volte su 100</b>: ti serve una giornata sopra la media`,
-    a:`Tutti i totali possibili delle due squadre. Dove le curve si sovrappongono la partita è aperta${cur?'. Il tratteggio è la tua curva di adesso':''}.`,
-    legend:[[colT(MY),nmT(MY)],[colT(opp),nmT(opp)]],
-    draw:w=>G.curves(w,{cs:[{lab:nmT(MY),short:'tu',mu:shown.mu,sd:shown.sd,c:colT(MY)},...(cur?[{lab:'Adesso',mu:now.mu,sd:now.sd,c:colT(MY),ghost:1}]:[]),...X.opps.map(o=>({lab:nmT(o.t),short:abT(o.t),mu:o.mu,sd:o.sd,c:colT(o.t),ghost:o!==main}))],h:260,xl:'punti nella giornata',label:'Distribuzione dei punti'}),
-    table:()=>`<thead><tr><th>Squadra</th><th class="num">Media</th><th class="num">1 volta su 10 sotto</th><th class="num">1 volta su 10 sopra</th></tr></thead><tbody>${[[nmT(MY),shown],...X.opps.map(o=>[nmT(o.t),o])].map(([n,o])=>`<tr><td>${esc(n)}</td><td class="num">${f1(o.mu)}</td><td class="num">${f1(o.mu-1.28*o.sd)}</td><td class="num">${f1(o.mu+1.28*o.sd)}</td></tr>`).join('')}</tbody>`});
+  curveFig({RES,X,W,main,opp,shown,now,cur});
   const best=lev.slice().sort((a,b)=>b.own-a.own)[0];lev.sort((a,b)=>b.own-a.own||b.deny-a.deny);
   G.fig('#wk-lev',{key:'wk-lev',q:best&&best.own>.001?`${esc(best.lab)} vale <b>${pp(best.own)}</b> ${J}`:mv.busy?'Provo i liberi…':'Nessuna mossa cambia davvero la giornata',
     a:lev.length?'Tocca una barra: la curva e le probabilità si spostano come se l\'avessi già fatta.':'La formazione su ESPN è quella consigliata e nessun libero la migliora.',
@@ -63,22 +60,39 @@ function renderWeek(){
       tip:`${l.lab}|a te ${pp(l.own)}${l.deny>.0005?`|se invece lo prende ${nmT(l.x.t)} perdi ${pp(l.deny).slice(1)}`:''}|tocca per provarla`}))}):'<p class="fg-f">Ricontrolla dopo i bollettini degli infortuni.</p>',
     table:()=>`<thead><tr><th>Mossa</th><th>Come</th><th class="num">A te</th><th class="num">Tolto a lui</th></tr></thead><tbody>${lev.map(l=>`<tr><td>${esc(l.lab)}</td><td>${esc(l.sub)}</td><td class="num">${pp(l.own)}</td><td class="num">${pp(l.deny)}</td></tr>`).join('')}</tbody>`,
     foot:(()=>{const x=cur?cur.x:(lev.find(l=>l.x)||{}).x,w=x&&window.DWR_WHYLINE?`<b>Perché ${esc(last(x.c.name))}</b>: ${window.DWR_WHYLINE(x.c,{d:x.d,own:x.own,deny:x.deny,t:x.t,dMu:x.dMu})} `:'';return w+(cur?'<button data-act="lev:">Torna ad adesso</button>':'<a href="#waiver" data-view="market">Tutte le mosse →</a>')})()});
-  timeline(X,opp,W);slotsFig(X,main,W);health(W);unitDots();road(RES,opp);
+  timeline(X,opp,W);slotsFig(X,main,W);health(W);unitDots();if(window.DWR_VS)window.DWR_VS(X,now,main);
 }
-/* le partite che restano: la tua probabilità contro ogni avversario possibile, e l'altra semifinale */
-function road(RES,opp){
-  const Phi=D.Phi,IT=[],T=[],ol=M.outlook(MY),cap=s=>s[0].toUpperCase()+s.slice(1);
-  ol.forEach(r=>{const x=RES.weeks[r.w];if(x)x.opps.forEach((o,k)=>IT.push({w:r.w,t:o.t,wt:o.wt,P:Phi(x.best.z[k]),a:x.best.mu,b:o.mu,m:x.opps.length>1}));else if(r.opp)IT.push({w:r.w,t:r.opp,wt:1,P:r.prob,a:r.tot,b:r.ot})});
-  const w1=E.POW[0],os=RES.inSemi&&E.W0()<=w1&&RES.B?RES.B.semis.find(s=>!s.includes(MY)):null,oP=os?E.h2h(os[0],os[1],w1):null,oa=os?E.teamLine(os[0],w1).mu:0,ob=os?E.teamLine(os[1],w1).mu:0;
-  const od=E.odds()||{},R0=TOP.review||{},sim=(((R0.outlook||{}).sim||{})[MY])||{},st=sim.titleSeason!=null?sim.titleSeason:sim.title;
-  const met=((TOP.lg||{}).games||[]).filter(g=>g.w<E.W0()&&(g.hp||g.ap)&&((g.h===MY&&g.a===opp)||(g.a===MY&&g.h===opp))).map(g=>`g${g.w} ${g.h===MY?f1(g.hp)+'–'+f1(g.ap):f1(g.ap)+'–'+f1(g.hp)}`);
-  const hard=IT.slice().sort((a,b)=>a.P-b.P)[0];
-  G.fig('#wk-road',{key:'wk-road',q:!IT.length?'Nessuna partita in calendario':RES.inSemi?`Titolo al <b>${pc(RES.title)}</b>: il più duro è ${esc(nmT(hard.t))}`:`La partita più dura è contro <b>${esc(nmT(hard.t))}</b>`,
-    a:'Quante volte su 100 batti ogni avversario che puoi ancora trovare'+(os?', e come può finire l\'altra semifinale.':'.'),
-    draw:w=>IT.length?G.rows(w,{min:0,max:100,rw:44,lw:Math.min(190,w*.5),refs:[[50,'']],fmt:v=>v+'%',items:IT.map(x=>({lab:nmT(x.t),sub:`${cap(E.PHASE(x.w))}, g${x.w}${x.m?` · ci arriva ${pc(x.wt)}`:''}`,bar:[x.P*100,colT(MY)],val:pc(x.P),tip:`${nmT(x.t)}, giornata ${x.w}|attesi ${f1(x.a)} – ${f1(x.b)}`})).concat(os?[{lab:`${abT(os[0])} batte ${abT(os[1])}`,sub:`altra semifinale · ${f1(oa)} – ${f1(ob)}`,bar:[oP*100,colT(os[0])],val:pc(oP)}]:[])}):'',
-    table:()=>`<thead><tr><th>Giornata</th><th>Contro</th><th class="num">Tu</th><th class="num">Lui</th><th class="num">Vittoria</th></tr></thead><tbody>${IT.map(x=>`<tr><td>${x.w} ${E.PHASE(x.w)}</td><td>${esc(nmT(x.t))}${x.m?` (${pc(x.wt)})`:''}</td><td class="num">${f1(x.a)}</td><td class="num">${f1(x.b)}</td><td class="num">${pc(x.P)}</td></tr>`).join('')}${os?`<tr><td>${w1} altra semifinale</td><td>${esc(nmT(os[0]))} contro ${esc(nmT(os[1]))}</td><td class="num">${f1(oa)}</td><td class="num">${f1(ob)}</td><td class="num">${pc(oP)}</td></tr>`:''}</tbody>`,
-    foot:[RES.inSemi?`Titolo: ${E.TEAMS().map(t=>`${esc(abT(t))} ${pc((od[t]||{}).title)}`).join(', ')}${st!=null?` (la simulazione coi soli punti attesi ti dà ${pc(st)})`:''}.`:'',met.length?`Con ${esc(nmT(opp))} quest'anno: ${met.join(', ')}.`:''].filter(Boolean).join(' ')});
+/* tre letture della stessa sfida: i totali, lo scarto finale, e la finale se ci arrivi */
+let CX=null;
+function curveFig(c){
+  CX=c;const {RES,X,W,main,opp,shown,now,cur}=c,nw=E.POW.find(k=>k>W&&RES.weeks[k]),F=nw?RES.weeks[nw]:null;if(CM==='fin'&&!F)CM='tot';
+  const bar=`<div class="fg-c chips">${[['tot','Totali'],['sc','Come può finire'],...(F?[['fin',E.PHASE(nw)[0].toUpperCase()+E.PHASE(nw).slice(1)]]:[])].map(([k,l])=>`<button data-act="cvm:${k}" class="${k===CM?'on':''}">${l}</button>`).join('')}</div>`,Phi=D.Phi;
+  if(CM==='tot')G.fig('#wk-curve',{key:'wk-curve',bar,q:shown.P>=.5?`Vinci <b>${Math.round(shown.P*100)} volte su 100</b>`:`Vinci <b>${Math.round(shown.P*100)} volte su 100</b>: ti serve una giornata sopra la media`,
+    a:`Tutti i totali possibili delle due squadre. Dove le curve si sovrappongono la partita è aperta${cur?'. Il tratteggio è la tua curva di adesso':''}.`,
+    legend:[[colT(MY),nmT(MY)],[colT(opp),nmT(opp)]],
+    draw:w=>G.curves(w,{cs:[{lab:nmT(MY),short:'tu',mu:shown.mu,sd:shown.sd,c:colT(MY)},...(cur?[{lab:'Adesso',mu:now.mu,sd:now.sd,c:colT(MY),ghost:1}]:[]),...X.opps.map(o=>({lab:nmT(o.t),short:abT(o.t),mu:o.mu,sd:o.sd,c:colT(o.t),ghost:o!==main}))],h:260,xl:'punti nella giornata',label:'Distribuzione dei punti'}),
+    table:()=>`<thead><tr><th>Squadra</th><th class="num">Media</th><th class="num">1 volta su 10 sotto</th><th class="num">1 volta su 10 sopra</th></tr></thead><tbody>${[[nmT(MY),shown],...X.opps.map(o=>[nmT(o.t),o])].map(([n,o])=>`<tr><td>${esc(n)}</td><td class="num">${f1(o.mu)}</td><td class="num">${f1(o.mu-1.28*o.sd)}</td><td class="num">${f1(o.mu+1.28*o.sd)}</td></tr>`).join('')}</tbody>`});
+  else if(CM==='sc'){
+    const m=shown.mu-main.mu,z=zOf(shown.P),sd=Math.abs(z)>.05&&m/z>0?m/z:Math.sqrt(shown.sd**2+main.sd**2),cd=x=>Phi((x-m)/sd),B=[[-1e9,-20,'perdi di oltre 20'],[-20,0,'perdi di meno di 20'],[0,20,'vinci di meno di 20'],[20,1e9,'vinci di oltre 20']].map(([a,b,l])=>({a,b,l,v:cd(b)-cd(a)})),big=B.slice().sort((a,b)=>b.v-a.v)[0];
+    G.fig('#wk-curve',{key:'wk-curve',bar,q:`Esito più probabile: <b>${big.l}</b>, ${pc(big.v)}`,a:'Lo scarto finale: a destra dello zero vinci tu. Le quattro fasce sono quante volte su 100 finisce così.',legend:[[colT(MY),'vinci tu'],[colT(opp),`vince ${nmT(opp)}`]],
+      draw:w=>marginSvg(w,m,sd,B,opp),
+      table:()=>`<thead><tr><th>Come finisce</th><th class="num">Probabilità</th></tr></thead><tbody>${B.map(x=>`<tr><td>${x.l}</td><td class="num">${pc(x.v)}</td></tr>`).join('')}<tr><td>Scarto atteso</td><td class="num">${sg(m)}</td></tr><tr><td>Scarto tipico, in più o in meno</td><td class="num">${f0(sd)}</td></tr></tbody>`})}
+  else{const b=F.best,mo=F.opps.slice().sort((x,y)=>y.wt-x.wt)[0];
+    G.fig('#wk-curve',{key:'wk-curve',bar,q:`Giornata ${nw}: ${F.opps.map((o,k)=>`<b>${pc(Phi(b.z[k]))}</b> con ${esc(abT(o.t))}`).join(', ')}`,a:'I totali possibili se ci arrivi, contro ogni avversario che puoi trovare.',legend:[[colT(MY),nmT(MY)],...F.opps.map(o=>[colT(o.t),nmT(o.t)+(F.opps.length>1?` (${pc(o.wt)} di trovarlo)`:'')])],
+      draw:w=>G.curves(w,{h:260,xl:'punti',cs:[{lab:nmT(MY),short:'tu',mu:b.mu,sd:b.sd,c:colT(MY)},...F.opps.map(o=>({lab:nmT(o.t),short:abT(o.t),mu:o.mu,sd:o.sd,c:colT(o.t),ghost:o!==mo}))]}),
+      table:()=>`<thead><tr><th>Squadra</th><th class="num">Arriva</th><th class="num">Media</th><th class="num">Brutta</th><th class="num">Buona</th><th class="num">La batti</th></tr></thead><tbody>${[{t:MY,mu:b.mu,sd:b.sd},...F.opps].map((o,k)=>`<tr class="${k?'':'mine'}"><td>${esc(nmT(o.t))}</td><td class="num">${k?pc(o.wt):''}</td><td class="num">${f1(o.mu)}</td><td class="num">${f1(o.mu-1.28*o.sd)}</td><td class="num">${f1(o.mu+1.28*o.sd)}</td><td class="num">${k?pc(Phi(b.z[k-1])):''}</td></tr>`).join('')}</tbody>`})}
 }
+const zOf=p=>{if(!(p>0))return-8;if(!(p<1))return 8;let a=-8,b=8;for(let i=0;i<50;i++){const m=(a+b)/2;D.Phi(m)<p?a=m:b=m}return(a+b)/2};
+function marginSvg(W,m,sd,B,opp){
+  const {fx,GRID,MUTED,INK,npdf,niceTicks}=C,H=260,Lm=10,Rm=10,Tp=34,Bm=40,lo=Math.min(-50,m-2.8*sd),hi=Math.max(50,m+2.8*sd),X=v=>Lm+(v-lo)/(hi-lo)*(W-Lm-Rm),pk=npdf(m,m,sd),Yy=v=>H-Bm-v/pk*(H-Bm-Tp);
+  let s=niceTicks(lo,hi,Math.max(4,Math.floor(W/70))).map(v=>`<line x1="${fx(X(v))}" y1="${Tp}" x2="${fx(X(v))}" y2="${H-Bm}" stroke="${GRID}"/>${G.T(X(v),H-Bm+15,(v>0?'+':v<0?'−':'')+Math.abs(v),{s:10,a:'middle'})}`).join('');
+  B.forEach((b,i)=>{const a=Math.max(lo,b.a),z=Math.min(hi,b.b);if(z<=a)return;const pt=[];for(let k=0;k<=40;k++){const v=a+(z-a)*k/40;pt.push(fx(X(v))+','+fx(Yy(npdf(v,m,sd))))}
+    s+=`<path d="M${fx(X(a))},${H-Bm}L${pt.join('L')}L${fx(X(z))},${H-Bm}Z" fill="${b.a>=0?colT(MY):colT(opp)}" fill-opacity="${i===0||i===3?.75:.42}" ${G.tip(b.l,pc(b.v))}/>`;
+    const w=X(z)-X(a);s+=G.T(Math.max(Lm+16,Math.min(W-Rm-16,i===0?X(-20)-Math.min(26,w/2):i===3?X(20)+Math.min(30,w/2):(X(a)+X(z))/2)),H-Bm-9,Math.round(b.v*100)+'%',{c:INK,s:13,a:'middle',w:700})});
+  s+=`<line x1="${fx(X(0))}" y1="${Tp-6}" x2="${fx(X(0))}" y2="${H-Bm}" stroke="${INK}" stroke-width="1.5"/><line x1="${fx(X(m))}" y1="${Tp}" x2="${fx(X(m))}" y2="${H-Bm}" stroke="${INK}" stroke-dasharray="3 3" opacity=".6"/>`+G.T(Math.max(70,Math.min(W-70,X(m))),Tp-13,'scarto atteso '+sg(m),{c:INK,s:12,a:'middle',w:600})+G.T(W/2,H-6,'i tuoi punti meno i suoi',{s:10.5,a:'middle'});
+  return C.svg(W,H,s,'Distribuzione dello scarto finale');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="cvm:"]');if(b&&CX){CM=b.dataset.act.slice(4);curveFig(CX)}});
 function chgTxt(X){const inn=X.best.idx.filter(i=>!X.espn.idx.includes(i)).map(i=>last(X.ctx.it[i].p.name)),out=X.espn.idx.filter(i=>!X.best.idx.includes(i)).map(i=>last(X.ctx.it[i].p.name));return inn.length?`dentro ${inn.join(', ')} · fuori ${out.join(', ')||'—'}`:'stessi nomi'}
 const elig=(k)=>SL[k]==='RB/WR'?['RB','WR']:[SL[k]==='D/ST'?'DST':SL[k]];
 /* entro quando va deciso ogni dubbio: se le riserve giocano tutte prima, si decide prima di sapere gli inattivi */
@@ -110,15 +124,18 @@ function timeline(X,opp,W){
 function slotsFig(X,main,W){
   const it=X.ctx.it,L=main.line.slots,S=SL.map((s,k)=>{const i=X.best.slots[k],a=i>=0?it[i]:null,p=L[k];return{s,a:a&&a.p,am:a?a.d.mu:0,ad:a&&a.d,b:p,bm:p?E.dist(p,W).mu:0,bd:p?E.dist(p,W):null}});
   const w=S.slice().sort((a,b)=>(a.am-a.bm)-(b.am-b.bm)),bad=w[0],good=w[w.length-1];
+  const top4=new Set(S.slice().sort((a,b)=>Math.abs(b.am-b.bm)-Math.abs(a.am-a.bm)).slice(0,4)),boom=S.filter(x=>x.b).sort((a,b)=>b.bm-a.bm)[0],mine=S.filter(x=>x.a).sort((a,b)=>b.am-a.am)[0]||{a:{name:'—'},am:0};
   G.fig('#wk-slots',{key:'wk-slots',q:`Avanti in <b>${good.s}</b> (${sg(good.am-good.bm)}), indietro in <b>${bad.s}</b> (${sg(bad.am-bad.bm)})`,
-    a:'Punti attesi posto per posto, con la formazione consigliata. A destra la differenza.',
+    a:'Punti attesi posto per posto, con la formazione consigliata. A destra la differenza; in giallo i quattro posti dove si decide.',
     legend:[[colT(MY),nmT(MY)],[colT(main.t),nmT(main.t)]],
-    draw:w0=>G.rows(w0,{lw:Math.min(220,w0*.42),items:S.map(x=>({lab:x.s,sub:`${x.a?last(x.a.name):'vuoto'} – ${x.b?last(x.b.name):'vuoto'}`,pid:x.a&&x.a.id,link:1,dots:[{v:x.bm,c:colT(main.t)},{v:x.am,c:colT(MY)}],val:sg(x.am-x.bm),
+    draw:w0=>G.rows(w0,{lw:Math.min(220,w0*.42),items:S.map(x=>({lab:x.s,on:top4.has(x),sub:`${x.a?last(x.a.name):'vuoto'} – ${x.b?last(x.b.name):'vuoto'}`,pid:x.a&&x.a.id,link:1,dots:[{v:x.bm,c:colT(main.t)},{v:x.am,c:colT(MY)}],val:sg(x.am-x.bm),
       tip:`${x.s}|${x.a?x.a.name+' '+f1(x.am)+' ('+f0(x.ad.floor)+'–'+f0(x.ad.ceil)+')':'vuoto'}|${x.b?x.b.name+' '+f1(x.bm)+' ('+f0(x.bd.floor)+'–'+f0(x.bd.ceil)+')':'vuoto'}`}))}),
-    table:()=>{const es=X.espn?new Set(X.espn.idx.map(i=>it[i].p.id)):null;return`<thead><tr><th>Posto</th><th>Consigliato</th><th class="num">Attesi</th><th>Su ESPN</th><th>${esc(abT(main.t))}</th><th class="num">Attesi</th></tr></thead><tbody>${S.map(x=>`<tr class="${es&&x.a&&!es.has(x.a.id)?'chg':''}"><td>${x.s}</td><td>${x.a?`<span data-pid="${x.a.id}">${esc(x.a.name)}</span>`:'—'}</td><td class="num">${f1(x.am)}</td><td>${es?(x.a&&es.has(x.a.id)?'già dentro':'da inserire'):'—'}</td><td>${x.b?esc(x.b.name):'—'}</td><td class="num">${f1(x.bm)}</td></tr>`).join('')}</tbody>`}});
+    table:()=>{const es=X.espn?new Set(X.espn.idx.map(i=>it[i].p.id)):null,cell=(p,me)=>p?`<span data-pid="${p.id}" title="${esc(p.name)}">${esc(p.pos==='DST'?last(p.name):p.name[0]+'. '+last(p.name))}</span>${E.injNow(p)?` <span class="tag2 ${E.injNow(p)==='Q'?'warn':'bad'}">${esc(E.injNow(p))}</span>`:''}${me&&es&&!es.has(p.id)?' <span class="tag2 warn" title="da mettere su ESPN">da mettere</span>':''}`:'<span style="color:var(--offline)">scoperto</span>',col=d=>d>3?'var(--live)':d<-3?'var(--offline)':'var(--k-muted)',ta=X.best.mu,tb=main.mu;
+      return`<thead><tr><th>Posto</th><th>${esc(abT(MY))}</th><th class="num">Attesi</th><th class="num">Δ</th><th class="num">Attesi</th><th>${esc(abT(main.t))}</th></tr></thead><tbody>${S.map(x=>{const d=x.am-x.bm;return`<tr${top4.has(x)?' style="background:rgb(242 216 46/.10)"':''}><td><b>${x.s}</b></td><td>${cell(x.a,1)}</td><td class="num">${f1(x.am)}</td><td class="num" style="color:${col(d)}"><b>${sg(d)}</b></td><td class="num">${f1(x.bm)}</td><td>${cell(x.b)}</td></tr>`}).join('')}<tr><td><b>Totale</b></td><td></td><td class="num"><b>${f1(ta)}</b></td><td class="num" style="color:${col((ta-tb)*9)}"><b>${sg(ta-tb)}</b></td><td class="num"><b>${f1(tb)}</b></td><td></td></tr></tbody>`},
+    foot:boom?`Il suo pericolo principale è <b>${esc(boom.b.name)}</b>, ${f1(boom.bm)} attesi; la tua risposta è <b>${esc(mine.a.name)}</b>, ${f1(mine.am)}.`:''});
 }
 function health(W){
-  const L=E.roster(MY).map(p=>({p,i:E.injNow(p),ij:injOf(p),d:E.dist(p,W)})).filter(x=>x.i||(x.ij&&x.ij.w>=W-1&&(x.ij.s||/Limited|Did Not/i.test(x.ij.pr||'')))).sort((a,b)=>b.d.a-a.d.a||b.d.mu0-a.d.mu0);
+  const L=E.roster(MY).map(p=>{const i=E.injNow(p),d=E.dist(p,W);return{p,i,ij:injOf(p),d:i==='O'||i==='IR'?{...d,a:0}:d}}).filter(x=>x.i||(x.ij&&x.ij.w>=W-1&&(x.ij.s||/Limited|Did Not/i.test(x.ij.pr||'')))).sort((a,b)=>b.d.a-a.d.a||b.d.mu0-a.d.mu0);
   const pr=s=>/Did Not/i.test(s)?'assente in allenamento':/Limited/i.test(s)?'allenamento ridotto':/Full/i.test(s)?'allenamento pieno':'';
   const q=L.filter(x=>x.d.a>0&&x.d.a<1),st=x=>x.i==='IR'?'lista infortunati':x.i==='O'?'fuori':x.i==='D'?'quasi certo fuori':x.i==='Q'?'in dubbio':x.i||'a posto';
   G.fig('#wk-health',{key:'wk-health',q:!L.length?'Tutti sani':q.length?`${q.length===1?'Uno':q.length} in dubbio: <b>${q.map(x=>esc(last(x.p.name))).join(', ')}</b>`:'Nessuno in bilico: chi è fuori è fuori',

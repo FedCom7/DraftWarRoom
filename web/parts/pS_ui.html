@@ -29,12 +29,11 @@ window.DWR_CLIP=watch;
 const G=window.DWRG;
 if(G){const g=(id,o)=>G.dual('#'+id,o),two=(a,b)=>[[G.GREY,a],[G.ME,b]];
   g('wv-table',{val:'Attesi/g',from:'Forma',n:18,legend:two('forma recente','attesi da qui alla fine')});
-        g('tm-stand',{team:true,val:'Titolo',fmt:v=>v+'%',xl:'probabilità di titolo, %'});g('tm-games',{val:'Punti attesi',sort:1,n:16,xl:'punti attesi dai bookmaker'});
+        g('tm-stand',{team:true,val:'Titolo',fmt:v=>v+'%',xl:'probabilità di titolo, %'});g('tm-games',{val:'Punti attesi',sort:1,n:10,xl:'punti attesi dai bookmaker'});
       g('rl-block',{val:'Tuo titolo',xl:'punti di titolo che perdi se lo prende lui',sub:'Chi lo userebbe'});g('rl-needs',{type:'teams'});g('rl-habits',{team:true,val:'Mosse'});
   g('dr-mine',{lab:2,val:'Differenza',n:15,xl:'punti in più o in meno di quanto rende di solito quella scelta'});g('dr-zones',{type:'heat',mid:0});
     g('dy-moves',{lab:2,val:'Effetto',n:28,xl:'punti portati meno punti persi'});g('dy-lineups',{pre:'Giornata ',val:'In panchina',n:18,xl:'punti lasciati in panchina, per giornata'});
   g('dy-market',{team:true,val:'Portati',from:'Fatti dai',legend:[[G.GREY,'fatti altrove da chi è stato lasciato'],['#8593A2','portati da chi è stato preso']]});
-        g('si-tab',{val:'Stima',rng:'Pav.',n:20,legend:[[G.ME,'stima e forbice, 8 volte su 10']],xl:'punti'});g('si-env',{full:1,val:'Totale',n:16,sort:1,xl:'punti totali attesi nella partita'});
       }
 document.querySelectorAll('.an-head p').forEach(p=>{p.title='Tocca per leggere tutto';p.addEventListener('click',()=>p.classList.toggle('open'))});
 /* tutto è pronto: si disegna la pagina aperta */
