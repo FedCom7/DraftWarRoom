@@ -19,6 +19,10 @@
 .console .tl .pl.q{outline:1px solid var(--delayed)}.console .tl .pl.o{outline:1px solid var(--offline)}
 .console .tl .pl.b{opacity:.6;border-left-style:dashed}
 .console .tl .dl{border:1px solid var(--delayed);border-radius:5px;padding:4px 6px;font-size:11.5px;line-height:1.35;color:var(--k-ink);background:color-mix(in srgb,var(--delayed) 12%,transparent)}
+.console .an-bar.prio{border-color:var(--k-y);font-size:13px;row-gap:4px}
+.console .an-bar.prio .o{display:inline-flex;gap:6px;flex-wrap:wrap}
+.console .an-bar.prio .o span{border:1px solid var(--k-line);border-radius:6px;padding:2px 8px;color:var(--k-ink)}
+.console .an-bar.prio .o .me{background:var(--k-me);color:#0B1117;font-weight:700;border-color:var(--k-me)}
 .console .notes3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-bottom:10px}
 .console .whys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
 .console .why1{background:var(--k-p);border:1px solid var(--k-line);border-radius:10px;padding:11px 13px;min-width:0;display:flex;flex-direction:column;gap:6px}
@@ -41,11 +45,15 @@
   <div class="fp"><div class="chartcard"><h3>Il percorso verso il titolo</h3><p class="cn" id="fp-path-cn"></p><div class="fp-path" id="fp-path"></div></div></div>
 </div></div>
 <div id="view-market" class="view" hidden><div class="console">
+  <div class="an-bar prio" id="wv-rules"></div>
   <div class="an-head slim"><h2>Chi prendo, chi taglio</h2><p>Ogni libero è provato davvero nella tua rosa: si aggiunge, si taglia chi costa meno e si ricalcola la formazione.</p></div>
   <div class="htil" id="mk-hero"></div>
   <div class="whys" id="mk-why"></div>
-  <div class="gg3"><div id="mk-rank"></div><div id="un-gap"></div><div id="mk-drop"></div></div>
-  <div class="gg3"><div id="mk-week"></div><div id="mk-risk"></div><div id="mk-deny"></div></div>
+  <div class="gg3"><div id="mk-rank"></div><div id="un-gap"></div><div class="chartcard"><h3 id="rl-moves-t">Ultime mosse degli avversari</h3>
+    <p class="cn">Ultimi 21 giorni: chi è arrivato, chi è uscito.</p>
+    <div class="tscroll"><table class="antable" id="rl-moves" data-clip="7"></table></div></div></div>
+  <div class="gg3"><div id="mk-form"></div><div id="mk-drop"></div><div id="mk-deny"></div></div>
+  <div class="gg2"><div id="mk-week"></div><div id="mk-risk"></div></div>
 </div></div>
 <div id="view-album" class="view" hidden><div class="console">
   <div class="an-head slim"><h2>Fuoriclasse</h2><p>Le figurine della stagione: chi ricordarsi al prossimo draft e perché. La tua nota ricompare accanto al nome il giorno del draft.</p></div>
@@ -55,7 +63,7 @@
   <div class="mb" id="al-rep" style="margin-top:10px"></div>
 </div></div>
 <div id="view-prep" class="view" hidden><div class="console">
-  <div class="an-head slim"><h2>Cosa hanno insegnato sette stagioni</h2><p>Che cosa hanno insegnato sette stagioni di questa lega e sette stagioni NFL: quale strategia regge, dove si trovano i giocatori buoni, che tipo di giocatore serve.</p></div>
+  <div class="an-head slim"><h2>Come si vince il draft</h2><p>Che cosa hanno insegnato sette stagioni di questa lega e sette stagioni NFL: quale strategia regge, dove si trovano i giocatori buoni, che tipo di giocatore serve.</p></div>
   <div class="gg3"><div id="pr-strat"></div><div id="pr-hits"></div><div id="wi-share"></div></div>
   <div class="gg3"><div id="wi-big"></div><div id="pr-yield"></div><div id="pr-repeat"></div></div>
   <div class="gg3"><div id="dn-scar"></div><div id="pr-steady"></div><div id="pr-slot"></div></div>
@@ -68,6 +76,7 @@
 </div></div>
 <div id="view-dplan" class="view" hidden><div class="console">
   <div class="an-head slim"><h2>Il mio piano</h2><p>Per ogni tua scelta, chi ci arriva con quale probabilità. Scegli il posto al draft, segna gli obiettivi e guarda a che giro conviene prenderli.</p></div>
+  <div class="dr-rules" id="dn-rules"></div>
   <div class="an-bar"><span style="font-size:12px;color:var(--k-muted)">Posto al draft</span><div class="chips" id="dn-slot"></div><div class="chips" id="dn-pos"></div><label><input type="checkbox" id="dn-star"> Solo i miei obiettivi</label><span class="sp" id="dn-src"></span></div>
   <div class="mb" id="dn-heat"></div>
   <div class="gg2"><div id="dn-when"></div><div id="dn-road"></div></div>

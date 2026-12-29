@@ -16,7 +16,7 @@ Due parti, entrambe calcolate qui (nessuna dipendenza esterna, solo stdlib):
 
 Uscita: dict serializzabile, messo in console.json come "wlab".
 """
-import csv, json, math, os, re
+import csv, json, math, os, random, re
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -437,6 +437,136 @@ def signal_table(rows):
     return {"base": round(base * 100, 1), "n": len(rows), "signals": out}
 
 
+# ------------------------------------------------------------------ studio (pagina Analysis)
+def met(ft, pos):
+    """Le regole rispettate da un giocatore: le stesse per lo studio e per i liberi di oggi."""
+    return [sid for sid, _, fn in SIGNALS if fn(ft)]
+
+
+def share_ci(cl, base_cl, reps=400, seed=7):
+    """Intervallo all'80% e al 95% di quota e rapporto con la media. Si ricampionano i giocatori-stagione, non
+    le righe: lo stesso giocatore compare in più giornate e contarlo ogni volta farebbe sembrare tutto più certo."""
+    keys = list(base_cl)
+    rnd = random.Random(seed)
+    R, L = [], []
+    for _ in range(reps):
+        a = b = c = d = 0
+        for _ in keys:
+            k = keys[int(rnd.random() * len(keys))]
+            n0, y0 = base_cl[k]
+            c += n0
+            d += y0
+            if k in cl:
+                a += cl[k][0]
+                b += cl[k][1]
+        if a and d:
+            R.append(b / a)
+            L.append((b / a) / (d / c))
+    q = lambda v, p: sorted(v)[int(p * (len(v) - 1))]
+    return [round(q(R, .025) * 100, 1), round(q(R, .975) * 100, 1)], [round(q(L, .025), 2), round(q(L, .975), 2)]
+
+
+def clusters(rows):
+    o = {}
+    for r in rows:
+        z = o.setdefault((r["y"], r["gsis"]), [0, 0])
+        z[0] += 1
+        z[1] += r["pos_y"]
+    return o
+
+
+def study_line(sub, R, base_cl, years):
+    """Quota di chi diventa titolare fra le righe sub, contro tutte le righe R dello stesso ruolo."""
+    rate, base = mean(r["pos_y"] for r in sub), mean(r["pos_y"] for r in R)
+    cl = clusters(sub)
+    ci, lci = share_ci(cl, base_cl)
+    yr = []
+    for y in years:
+        a = [r["pos_y"] for r in sub if r["y"] == y]
+        b = [r["pos_y"] for r in R if r["y"] == y]
+        yr.append([y, len(a), round(mean(a) * 100, 1) if a else None, round(mean(b) * 100, 1) if b else None])
+    good = sum(1 for x in yr if x[2] is not None and x[2] > x[3])
+    bad = sum(1 for x in yr if x[2] is not None and x[2] < x[3])
+    # regge solo se l'incertezza non tocca la media e se si ripete in almeno 5 anni su 7
+    need = math.ceil(len(years) * .7)
+    big = abs(rate / base - 1) >= .15 if base else False      # una regola vera ma che non cambia nulla non serve
+    ok = 1 if big and lci[0] > 1 and good >= need else -1 if big and lci[1] < 1 and bad >= need else 0
+    return {"n": len(sub), "pl": len(cl), "rate": round(rate * 100, 1), "ci": ci, "lift": round(rate / base, 2) if base else 0,
+            "lci": lci, "yr": yr, "good": good, "ok": ok,
+            "b": round(mean(r["f"]["ppgS"] for r in sub), 1), "a": round(mean(r["ros"] for r in sub), 1)}
+
+
+def study(rows, years, alert):
+    """Che cosa precede davvero un titolare: regole per ruolo, coppie, segnale nuovo o vecchio, momento della stagione."""
+    for r in rows:
+        r["s"] = met(r["f"], r["pos"])
+    out = {"rules": {}, "base": {}, "pairs": [], "lab": {sid: lab for sid, lab, _ in SIGNALS}}
+    for pos in ("ALL",) + POSN:
+        R = [r for r in rows if pos == "ALL" or r["pos"] == pos]
+        bc = clusters(R)
+        out["base"][pos] = {"n": len(R), "pl": len(bc), "rate": round(mean(r["pos_y"] for r in R) * 100, 1)}
+        out["rules"][pos] = {}
+        for sid, _, _ in SIGNALS:
+            sub = [r for r in R if sid in r["s"]]
+            if len(sub) >= 60 and len(clusters(sub)) >= 25:
+                out["rules"][pos][sid] = study_line(sub, R, bc, years)
+    # coppie: scelte sugli anni fino a due fa, riprovate sugli ultimi due (altrimenti fra tante vince il caso)
+    cut = years[-2]
+    ids = [x[0] for x in SIGNALS]
+    for pos in POSN:
+        A = [r for r in rows if r["pos"] == pos and r["y"] < cut]
+        B = [r for r in rows if r["pos"] == pos and r["y"] >= cut]
+        L = []
+        for i, a in enumerate(ids):
+            for b in ids[i + 1:]:
+                x = [r for r in A if a in r["s"] and b in r["s"]]
+                if len(x) >= 80 and len(clusters(x)) >= 30:
+                    L.append((mean(r["pos_y"] for r in x), a, b, len(x)))
+        for rt, a, b, n in sorted(L, reverse=True)[:3]:
+            z = [r for r in B if a in r["s"] and b in r["s"]]
+            out["pairs"].append({"pos": pos, "a": a, "b": b, "n": n, "rate": round(rt * 100, 1),
+                                 "base": round(mean(r["pos_y"] for r in A) * 100, 1), "n2": len(z),
+                                 "rate2": round(mean(r["pos_y"] for r in z) * 100, 1) if len(z) >= 20 else None,
+                                 "base2": round(mean(r["pos_y"] for r in B) * 100, 1)})
+    # probabilità del modello su anni mai visti: ogni anno è previsto da un modello che non lo conosce
+    for y in years:
+        m = fit_models(rows, [q for q in years if q != y])
+        for r in rows:
+            if r["y"] == y:
+                r["p"] = predict(m[r["pos"]], r["f"]) if r["pos"] in m else None
+    ser = {}
+    for r in rows:
+        ser.setdefault((r["y"], r["gsis"]), {})[r["k"]] = r["p"]
+    cal = []
+    for lo, hi in ((0, .05), (.05, .1), (.1, .2), (.2, .35), (.35, 1.01)):
+        x = [r for r in rows if r["p"] is not None and lo <= r["p"] < hi]
+        if len(x) >= 25:
+            c = clusters(x)
+            ci, _ = share_ci(c, c, 300)
+            cal.append({"lo": lo, "hi": min(hi, 1), "n": len(x), "pl": len(c), "rate": round(mean(r["pos_y"] for r in x) * 100, 1), "ci": ci,
+                        "b": round(mean(r["f"]["ppgS"] for r in x), 1), "a": round(mean(r["ros"] for r in x), 1)})
+    out["calib"] = cal
+    kind = defaultdict(list)
+    for r in rows:
+        s, p = ser[(r["y"], r["gsis"])], r["p"]
+        q, q2 = s.get(r["k"] - 1), s.get(r["k"] - 2)
+        if p is None or q is None or q2 is None:
+            continue
+        on = [v >= alert for v in (q2, q, p)]
+        kind["old" if all(on) else "new" if on[2] else "lost" if on[1] or on[0] else "off"].append(r)
+    out["state"] = []
+    for k in ("old", "new", "lost", "off"):
+        c = clusters(kind[k])
+        ci, _ = share_ci(c, c, 300)
+        out["state"].append({"k": k, "n": len(kind[k]), "pl": len(c), "rate": round(mean(r["pos_y"] for r in kind[k]) * 100, 1), "ci": ci})
+    out["weeks"] = []
+    for k in sorted({r["k"] for r in rows}):
+        x = [r for r in rows if r["k"] == k]
+        z = [r for r in x if r["p"] is not None and r["p"] >= alert]
+        out["weeks"].append([k, len(x), round(mean(r["pos_y"] for r in x) * 100, 1), len(z), round(mean(r["pos_y"] for r in z) * 100, 1) if z else None])
+    return out
+
+
 # ------------------------------------------------------------------ stagione in corso
 def current(y, S, models, coef, inj_rows):
     """Segnali e probabilità di tutti i giocatori della stagione corrente."""
@@ -494,7 +624,7 @@ def current(y, S, models, coef, inj_rows):
             "dSnap": round(ft["dSnap"], 1), "luck": round(ft["luck"], 1), "xfpL": round(ft["xfpL"], 1),
             "ppgL": round(ft["ppgL"], 1), "ppgS": round(ft["ppgS"], 1), "vac": round(ft["vac"], 1),
             "team": round(ft["team"], 0), "avail": round(ft["avail"], 2), "tags": tags, "qb": qbchg,
-            "ps": ps,
+            "ps": ps, "sig": met(ft, pos),
         }
     return out, k
 
@@ -503,7 +633,7 @@ def current(y, S, models, coef, inj_rows):
 def build(season):
     years = [yy for yy in range(2019, season) if os.path.exists(os.path.join(RAW, "nflverse", f"stats_player_week_{yy}.csv"))]
     cache = os.path.join(BUILD, "wlab_model.json")
-    sig = f"v3|{years}|{os.path.getsize(os.path.join(RAW, 'nflverse', f'stats_player_week_{years[-1]}.csv'))}" if years else ""
+    sig = f"v5|{years}|{os.path.getsize(os.path.join(RAW, 'nflverse', f'stats_player_week_{years[-1]}.csv'))}" if years else ""
     hist = None
     if os.path.exists(cache):
         try:
@@ -555,6 +685,7 @@ def build(season):
                     strong = t
             alert = alert or 0.15
             strong = strong or round(alert * 1.8, 2)
+        std = study(rows, years, alert)
         cases = history_cases(seasons, models, coef)
         weights = {}
         for pos, m in models.items():
@@ -562,7 +693,7 @@ def build(season):
                                   key=lambda x: -abs(x["w"]))
         hist = {"sig": sig, "coef": coef, "models": models, "validation": val,
                 "signals": signal_table(rows), "cases": cases, "weights": weights, "calib": calib, "alert": alert, "strong": strong,
-                "years": years, "rows": len(rows)}
+                "years": years, "rows": len(rows), "study": std}
         os.makedirs(BUILD, exist_ok=True)
         json.dump(hist, open(cache, "w", encoding="utf-8"), separators=(",", ":"))
     cur = load_season(season)
@@ -573,7 +704,7 @@ def build(season):
         players, k = current(season, cur, hist["models"], hist["coef"], inj_rows)
     return {"years": hist["years"], "rows": hist["rows"], "validation": hist["validation"],
             "signals": hist["signals"], "cases": hist["cases"], "weights": hist["weights"],
-            "calib": hist.get("calib", []), "alert": hist.get("alert", 0.15), "strong": hist.get("strong", 0.3),
+            "calib": hist["study"]["calib"], "study": hist["study"], "alert": hist.get("alert", 0.15), "strong": hist.get("strong", 0.3),
             "topn": TOPN,
             "week": k, "players": players}
 

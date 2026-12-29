@@ -19,95 +19,41 @@
 </div>
 </div>
 
-<div id="view-waiver" class="view" hidden>
+<div id="view-dept" class="view" hidden>
 <div class="console wv">
-  <div class="an-head"><h2>Chi tenere d'occhio</h2><p>I liberi il cui ruolo sta crescendo, kicker e difese, e chi nella tua rosa occupa un posto per niente. Ogni nome ha il suo perché.</p></div>
+  <div class="an-head slim"><h2>Il reparto</h2><p>I liberi contro i titolari di tutta la lega, un ruolo alla volta, e sotto il confronto fra due giocatori.</p></div>
   <div class="an-bar">
-    <div class="chips" id="wv-pos"></div>
+    <div class="chips" id="wv-rpos"></div>
+    <label>Misura <select id="wv-metric"></select></label>
     <label>Forma su <select id="wv-win"><option value="3">ultime 3 giornate</option><option value="5" selected>ultime 5 giornate</option><option value="99">tutta la stagione</option></select></label>
     <span style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--k-muted)">Confronta su <span class="chips" id="wv-basis"></span></span>
     <label>Orizzonte <select id="wv-hor"><option value="1">prossima giornata</option><option value="2">prossime 2</option><option value="4" selected>prossime 4</option></select></label>
     <span class="sp" id="wv-info"></span>
   </div>
-  <div class="gg21"><div class="chartcard"><h3>Radar: chi può diventare forte</h3><p class="cn">"Segnale" è quanto il modello lo vede in crescita, "ci riescono" quanti sono diventati davvero titolari negli anni passati con un segnale così; "ultima" è il cambio nell'ultima giornata. Tocca una riga per le sue partite.</p><div id="wx-radar" style="overflow-x:auto"></div></div>
-    <div class="stk"><div class="chartcard"><h3>Kicker e difese</h3>
-      <p class="cn">Si cambiano solo con altri kicker e difese, contando il bye. Un K/DST fra i migliori della lega si lascia, salvo un salto molto grande.</p>
-      <div id="wx-kd"></div></div><div class="chartcard"><h3>Da non tagliare</h3>
-      <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo.</p>
-      <div id="wx-protect" style="overflow-x:auto"></div></div><div class="chartcard"><h3>Titolari che stanno perdendo il ruolo</h3><div id="wx-fall" style="overflow-x:auto"></div></div></div></div>
-  <div class="gg21"><div class="chartcard"><h3>Panchina: chi ti fa perdere tempo</h3>
-      <p class="cn">Un giocatore in panchina per più giornate senza mai entrare nella formazione ideale e senza segnali di ritorno è un posto sprecato: il sistema dà una scadenza prima del taglio, così non si resta per speranza.</p>
-      <div id="wx-bench" style="overflow-x:auto"></div></div><div id="wv-vol"></div></div>
-  <div class="chartcard" id="wx-newc"><h3>Appena acceso</h3><div id="wx-new" style="overflow-x:auto"></div></div>
-  <div class="strip wv-dup" id="wv-strip"></div>
-  <div class="an-bar wv-dup" id="wv-rules"></div>
-  <div class="chartcard">
-      <h3>Le mosse che rafforzano la formazione</h3>
-      <p class="cn" id="wv-moves-cn"></p>
-      <div class="chartwrap" id="wv-moves"></div>
-      <h3 style="margin-top:14px">Il piano, una mossa dopo l'altra</h3>
-      <p class="cn">Le mosse applicate in sequenza: dopo ognuna la rosa cambia e la successiva tiene conto della precedente.</p>
-      <div id="wv-plan"></div>
-    </div>
-  <div class="chartcard">
-      <h3>Dove i liberi battono i tuoi titolari</h3>
-      <p class="cn" id="wv-gap-cn"></p>
-      <div class="chartwrap" id="wv-gap"></div>
-      <div class="legend2" id="wv-gap-lg"></div>
-    </div>
-  <div class="wv-dup">
-  <div class="wv-sec"><h3>Il reparto</h3><div class="chips" id="wv-rpos"></div>
-    <label>Misura <select id="wv-metric"></select></label></div>
-  <div class="an-grid">
-    <div class="chartcard">
-      <h3 id="wv-ladder-t">Classifica del reparto</h3>
-      <p class="cn">I migliori del reparto più tutti i tuoi. Blu i tuoi, giallo i liberi, grigio chi è già in un'altra rosa (con la sigla della squadra).</p>
-      <div class="chartwrap" id="wv-ladder"></div>
-    </div>
-    <div class="chartcard">
-      <h3 id="wv-scatter-t">Volume contro punti</h3>
-      <p class="cn" id="wv-scatter-cn"></p>
-      <div class="chartwrap" id="wv-scatter"></div>
-      <div class="legend2" id="wv-scatter-lg"></div>
-    </div>
-  </div>
-
-  <div class="wv-sec"><h3>Testa a testa</h3>
+  <div class="gg2"><div id="wv-ladder"></div><div id="wv-vol"></div></div>
+  <div class="wv-sec" id="wv-h2h"><h3>Testa a testa</h3>
     <label>Il tuo <select id="wv-mine"></select></label>
     <span style="color:var(--k-muted)">contro</span>
     <label>il libero <input list="wv-free-list" id="wv-free" placeholder="Nome del giocatore" autocomplete="off"></label>
     <datalist id="wv-free-list"></datalist></div>
   <div class="strip" id="wv-h2h-cards"></div>
-  <div class="an-grid">
-    <div class="chartcard">
-      <h3>Punti giornata per giornata</h3>
-      <p class="cn">Linea piena: le partite giocate (un buco è una partita saltata o il bye). Tratteggio: il valore atteso delle prossime giornate.</p>
-      <div class="chartwrap" id="wv-h2h-pts"></div>
-      <div class="legend2" id="wv-h2h-lg"></div>
-    </div>
-    <div class="chartcard">
-      <h3>Utilizzo giornata per giornata</h3>
-      <div class="chips" id="wv-use" style="margin:2px 0 8px"></div>
-      <div class="chartwrap" id="wv-h2h-use"></div>
-    </div>
-  </div>
-  <div class="an-grid" style="margin-top:10px">
-    <div class="chartcard">
-      <h3>Numeri a confronto</h3>
-      <p class="cn">Le barre sono in scala sul migliore dei titolari del reparto; il trattino grigio è la mediana dei primi 24. In grassetto il migliore dei due su ogni riga.</p>
-      <div class="chartwrap" id="wv-h2h-bars"></div>
-    </div>
-    <div class="chartcard">
-      <h3>Lettura</h3>
-      <ul class="wv-read" id="wv-h2h-read"></ul>
-    </div>
-  </div>
+  <div class="gg3"><div id="wv-h2h-pts"></div><div id="wv-h2h-use"></div><div id="wv-h2h-bars"></div></div>
+</div>
+</div>
 
-  </div>
-  <div class="chartcard" style="margin-top:10px">
-    <h3>Che cosa dicono gli anni passati</h3>
-    <div id="wx-hist" style="overflow-x:auto"></div>
-  </div>
+<div id="view-waiver" class="view" hidden>
+<div class="console wv">
+  <div class="an-head"><h2>Chi tenere d'occhio</h2><p>I liberi che oggi rispettano le regole trovate in <a href="#lab" data-view="lab">Analysis</a>, kicker e difese, e chi nella tua rosa occupa un posto per niente.</p></div>
+  <div class="an-bar"><div class="chips" id="wv-pos"></div></div>
+  <div class="gg21"><div id="wx-radar"></div>
+    <div class="stk"><div class="chartcard"><h3>Kicker e difese</h3>
+      <p class="cn">Si cambiano solo con altri kicker e difese, contando il bye. Un K/DST fra i migliori della lega si lascia, salvo un salto molto grande.</p>
+      <div id="wx-kd"></div></div><div class="chartcard"><h3>Da non tagliare</h3>
+      <p class="cn">Infortunati top che conviene aspettare (il calcolo confronta quanto valgono dopo il rientro con il posto che occupano nel frattempo) e K/DST migliori del ruolo.</p>
+      <div id="wx-protect" style="overflow-x:auto"></div></div><div class="chartcard"><h3>Titolari che stanno perdendo il ruolo</h3><div id="wx-fall" style="overflow-x:auto"></div></div></div></div>
+  <div class="chartcard"><h3>Panchina: chi ti fa perdere tempo</h3>
+      <p class="cn">Un giocatore in panchina per più giornate senza mai entrare nella formazione ideale e senza segnali di ritorno è un posto sprecato: il sistema dà una scadenza prima del taglio, così non si resta per speranza.</p>
+      <div id="wx-bench" style="overflow-x:auto"></div></div>
 </div>
 </div>
 <div id="view-frees" class="view" hidden><div class="console wv">

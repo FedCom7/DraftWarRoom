@@ -210,17 +210,29 @@ function unitDots(){
     draw:w=>G.rows(w,{lw:70,rh:34,items:P.map(x=>({lab:PL[x.p],pos:x.p,link:1,dots:T.filter(t=>t!==MY).map(t=>({v:U[t][x.p],c:colT(t),r:5})).concat({v:x.me,c:colT(MY),r:7}),val:x.r+'°',tip:PL[x.p]+'|'+T.slice().sort((a,b)=>U[b][x.p]-U[a][x.p]).map(t=>nmT(t)+' '+f1(U[t][x.p])).join('|')}))}),
     table:()=>`<thead><tr><th>Reparto</th>${T.map(t=>`<th class="num">${esc(abT(t))}</th>`).join('')}<th class="num">Tuo posto</th></tr></thead><tbody>${P.map(x=>`<tr><td>${PL[x.p]}</td>${T.map(t=>`<td class="num">${f1(U[t][x.p])}</td>`).join('')}<td class="num">${x.r}°</td></tr>`).join('')}</tbody>`});
 }
+let GK='ev';
 function unitGap(){
-  const RES=E.res(),W=Math.min(E.W0(),E.LASTW);
-  /* il miglior libero per reparto contro il tuo titolare più debole */
-  const ctx=RES&&RES.weeks[W],my=ctx?ctx.best.idx.map(i=>ctx.ctx.it[i].p):E.teamLine(MY,W).L;
-  const gap=E.POSS.map(p=>{const st=my.filter(x=>x.pos===p).sort((a,b)=>E.dist(a,W).mu-E.dist(b,W).mu)[0],bn=E.roster(MY).filter(x=>x.pos===p&&!my.includes(x)).sort((a,b)=>E.dist(b,W).mu-E.dist(a,W).mu)[0],fa=POOL.filter(x=>!x.own&&x.pos===p).sort((a,b)=>E.dist(b,W).mu-E.dist(a,W).mu)[0];return{p,st,bn,fa}});
-  const mu=p=>p?E.dist(p,W).mu:0,big=gap.slice().sort((a,b)=>(mu(b.fa)-mu(b.st))-(mu(a.fa)-mu(a.st)))[0];
-  G.fig('#un-gap',{key:'un-gap',q:mu(big.fa)>mu(big.st)+.3?`Un libero batte il tuo titolare: <b>${esc(last(big.fa.name))}</b> su ${esc(last((big.st||{name:'nessuno'}).name))}`:'Nessun libero batte i tuoi titolari',a:'Il tuo titolare più debole di ogni reparto, la prima riserva e il miglior libero. Se il giallo è a destra del blu, c\'è una mossa.',legend:[[ME,'titolare più debole'],[ME,'prima riserva','ho'],[Y,'miglior libero']],
-    draw:w=>G.rows(w,{lw:Math.min(200,w*.4),items:gap.map(x=>({lab:PL[x.p],sub:`${x.st?last(x.st.name):'—'} · libero ${x.fa?last(x.fa.name):'—'}`,pos:x.p,pid:x.fa&&x.fa.id,dots:[...(x.bn?[{v:mu(x.bn),c:ME,ho:1}]:[]),{v:mu(x.st),c:ME},{v:mu(x.fa),c:Y}],val:sg(mu(x.fa)-mu(x.st)),tip:`${PL[x.p]}|titolare ${x.st?x.st.name+' '+f1(mu(x.st)):'—'}|riserva ${x.bn?x.bn.name+' '+f1(mu(x.bn)):'nessuna'}|libero ${x.fa?x.fa.name+' '+f1(mu(x.fa)):'—'}`}))}),
-    table:()=>`<thead><tr><th>Reparto</th><th>Titolare più debole</th><th class="num"></th><th>Riserva</th><th class="num"></th><th>Miglior libero</th><th class="num"></th></tr></thead><tbody>${gap.map(x=>`<tr><td>${PL[x.p]}</td>${[x.st,x.bn,x.fa].map(p=>`<td>${p?`<span data-pid="${p.id}">${esc(p.name)}</span>`:'—'}</td><td class="num">${p?f1(mu(p)):''}</td>`).join('')}</tr>`).join('')}</tbody>`,
-    foot:big.fa&&mu(big.fa)>mu(big.st)+.3&&window.DWR_WHYLINE?`<b>Perché ${esc(last(big.fa.name))}</b>: ${window.DWR_WHYLINE(big.fa,{d:big.st})}`:''});
+  const RES=E.res(),W=Math.min(E.usableWeeks()[0]||E.W0(),E.LASTW),mu=p=>!p?0:GK==='ev'?E.dist(p,W).mu:(E.stats(p).m||0);
+  /* tutti i tuoi, titolari pieni e riserve vuote, contro i sei liberi migliori di ogni ruolo */
+  const ctx=RES&&RES.weeks[W],my=ctx?ctx.best.idx.map(i=>ctx.ctx.it[i].p):E.teamLine(MY,W).L,srt=a=>a.sort((x,y)=>mu(y)-mu(x));
+  const U=E.POSS.map(p=>{const st=srt(my.filter(x=>x.pos===p)),bn=srt(E.roster(MY).filter(x=>x.pos===p&&!my.includes(x)&&mu(x)>0)),fa=srt(POOL.filter(x=>!x.own&&x.pos===p&&!['O','IR','SUS'].includes(E.injNow(x)))).slice(0,6),lo=st[st.length-1];return{p,st,bn,fa,lo,d:mu(fa[0])-mu(lo),n:fa.filter(x=>mu(x)>mu(lo)+.05).length}});
+  const big=U.slice().sort((a,b)=>b.d-a.d)[0],beat=U.filter(x=>x.d>.3);
+  G.fig('#un-gap',{key:'un-gap',q:big.d>.3?`${beat.length===1?'In un ruolo':'In '+beat.length+' ruoli'} un libero batte il tuo titolare: <b>${esc(last(big.fa[0].name))}</b> su ${esc(last((big.lo||{name:'nessuno'}).name))}`:'Nessun libero batte i tuoi titolari',
+    a:`${GK==='ev'?`Punti attesi alla giornata ${W}`:'Punti a partita già fatti in stagione'}. Un giallo a destra della tacca blu batte il tuo titolare più debole. Passa sopra un punto per il nome.`,
+    bar:`<div class="fg-c"><button data-act="ug:ev" class="${GK==='ev'?'on':''}">Attesi</button><button data-act="ug:past" class="${GK==='ev'?'':'on'}">Già fatti</button></div>`,
+    legend:[[ME,'tuo titolare'],[ME,'tua riserva','ho'],[Y,'sei liberi migliori']],
+    draw:w=>{const LW=44,RW=66,RH=44,T0=20,H=T0+U.length*RH+4,X1=w-RW,hi=Math.max(...U.flatMap(u=>[...u.st,...u.bn,...u.fa].map(mu)),5)*1.04,X=v=>LW+Math.max(0,v)/hi*(X1-LW);
+      let s=C.niceTicks(0,hi,5).map(t=>`<line x1="${X(t)}" y1="${T0-4}" x2="${X(t)}" y2="${H-4}" stroke="#1E2833"/>${G.T(X(t),T0-8,t,{s:10,a:'middle'})}`).join('');
+      const dot=(p,y,c,ho,who)=>`<g data-pid="${p.id}" tabindex="0"><circle cx="${X(mu(p)).toFixed(1)}" cy="${y}" r="9" fill="transparent" ${G.tip(p.name+' · '+(p.nfl||''),who,(GK==='ev'?'attesi ':'a partita ')+f1(mu(p)))}/><circle cx="${X(mu(p)).toFixed(1)}" cy="${y}" r="5.5" fill="${ho?'#10161E':c}" stroke="${ho?c:'#10161E'}" stroke-width="2" pointer-events="none"/></g>`;
+      U.forEach((u,i)=>{const y=T0+i*RH+RH/2;s+=`<line x1="0" x2="${w}" y1="${T0+i*RH}" y2="${T0+i*RH}" stroke="#18202A"/><rect x="0" y="${y-13}" width="3" height="26" rx="1.5" fill="${G.POSC[u.p]}"/>`+G.T(9,y+4,PL[u.p],{c:'#E8EDF2',s:12.5,w:600});
+        if(u.lo)s+=`<line x1="${X(mu(u.lo)).toFixed(1)}" x2="${X(mu(u.lo)).toFixed(1)}" y1="${y-17}" y2="${y+17}" stroke="${ME}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+        s+=u.bn.slice().reverse().map(p=>dot(p,y-8,ME,1,'tua riserva')).join('')+u.st.slice().reverse().map(p=>dot(p,y-8,ME,0,'tuo titolare')).join('')+u.fa.slice().reverse().map(p=>dot(p,y+8,Y,0,'libero')).join('');
+        if(u.fa[0])s+=G.T(w-2,y-1,G.cut(last(u.fa[0].name),RW,11),{s:11,a:'end',c:u.d>.3?'#F2D82E':'#8593A2'})+G.T(w-2,y+13,sg(u.d),{s:11.5,a:'end',c:'#E8EDF2',w:600})});
+      return C.svg(w,H,s,'Liberi e titolari per ruolo')},
+    table:()=>`<thead><tr><th>Ruolo</th><th>Giocatore</th><th>Chi</th><th class="num">Attesi g${W}</th><th class="num">Già fatti</th><th class="num">Contro il titolare più debole</th></tr></thead><tbody>${U.flatMap(u=>[...u.st.map(p=>[p,'tuo titolare']),...u.bn.map(p=>[p,'tua riserva']),...u.fa.map(p=>[p,'libero'])].sort((a,b)=>mu(b[0])-mu(a[0])).map(([p,k])=>`<tr class="${k==='libero'?'':'mine'}"><td>${PL[u.p]}</td><td><span data-pid="${p.id}">${esc(p.name)}</span></td><td>${k}</td><td class="num">${f1(E.dist(p,W).mu)}</td><td class="num">${f1(E.stats(p).m)}</td><td class="num">${k==='libero'&&u.lo?sg(mu(p)-mu(u.lo)):''}</td></tr>`)).join('')}</tbody>`,clip:16,
+    foot:big.d>.3&&window.DWR_WHYLINE?`<b>Perché ${esc(last(big.fa[0].name))}</b>: ${window.DWR_WHYLINE(big.fa[0],{d:big.lo})}`:''});
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="ug:"]');if(b){GK=b.dataset.act.slice(3);unitGap()}});
 /* una scheda per ogni nome proposto: mosse che alzano il titolo, nomi da negare, scommesse del radar */
 function whyCards(L,mv,UW){
   const el=$('#mk-why'),b0=mv.busy?null:E.whatIf(),used=new Set(),o=[];if(!window.DWR_WHYCARDS)return;

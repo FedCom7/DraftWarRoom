@@ -32,7 +32,11 @@ function why(p,o){
       add(9,`${m?`manca ${N(m)}: `:''}${f0(wl.vac)} palloni a partita da ridistribuire`)}
     if(wl.dOpp>=3&&p.pos!=='QB')add(8,`${f0(wl.oppL)} occasioni a partita nelle ultime, ${f0(wl.dOpp)} più di prima`);
     if(wl.dSnap>=10)add(7,`in campo ${f0(wl.snapL)}% degli snap, ${f0(wl.dSnap)} punti più di prima`);
-    if((wl.tags||[]).includes('unlucky'))add(6,`ha fatto ${f1(-wl.luck)} punti a partita meno di quanto valgano le sue occasioni`);
+    /* le regole trovate in Analysis, solo se reggono per il suo ruolo */
+    const RL=window.DWR_RULES?window.DWR_RULES.of(p):[],rg=RL.find(x=>x.ok>0),rb=RL.find(x=>x.ok<0);
+    if(rg&&!o.norule)add(o.radar?9.2:6.8,`${rg.l}: fra i ${p.pos} così ${f0(rg.rate)} su 100 sono diventati titolari, in media ${f0(rg.base)}`);
+    if(rb&&!o.norule)no.push(`${rb.l}: fra i ${p.pos} così solo ${f0(rb.rate)} su 100 sono diventati titolari`);
+    if((wl.tags||[]).includes('unlucky')&&p.pos!=='QB')add(6,`ha fatto ${f1(-wl.luck)} punti a partita meno di quanto valgano le sue occasioni`);
     if((wl.tags||[]).includes('lucky'))no.push(`${f1(wl.luck)} punti a partita sopra le sue occasioni: può scendere`);
     if((wl.tags||[]).includes('falling'))no.push('ruolo in calo nelle ultime partite');
     if(o.radar)add(9.5,`segnale del modello al ${Math.round(wl.p*100)}%${wl.rate!=null?`: negli anni passati, a quel livello, ${Math.round(wl.rate)} su 100 sono diventati titolari`:''}`)}

@@ -63,7 +63,10 @@ una volta da `fetch_sources.py`): per ogni giocatore non ancora da titolare e og
 taglio misura quali segnali (livello e salto di utilizzo, snap, target share, punti contro punti
 attesi dall'utilizzo, compagni assenti, forza dell'attacco) precedono il diventare titolare.
 Una regressione logistica per ruolo, validata sugli ultimi due anni, dà la probabilità di
-breakout dei giocatori di oggi. Esce in `console.json` come `wlab`; il modello è in cache in
+breakout dei giocatori di oggi. `study` misura ogni regola per ruolo: quota di chi diventa titolare,
+incertezza (ricampionando i giocatori, non le singole giornate), tenuta anno per anno, coppie di regole
+scelte su alcuni anni e riprovate su altri. Una regola vale solo se batte la media con sicurezza e in
+almeno 5 anni su 7; le altre si vedono in Analysis ma non contano in Waivers. Esce in `console.json` come `wlab`; il modello è in cache in
 `data/build/wlab_model.json`. La pagina Waiver lo usa per protezioni (K/DST migliori e
 infortunati da aspettare), panchina da svuotare con scadenza, radar dei liberi e storia dei
 non draftati diventati fondamentali.
@@ -95,7 +98,7 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Navigazione: sei pagine
+## Navigazione: sette pagine
 
 Una riga sola, senza sottopagine. Ogni pagina risponde a una domanda e scorre; il dettaglio di un
 giocatore si apre in una finestra.
@@ -104,16 +107,19 @@ giocatore si apre in una finestra.
   ancora giocare · calendario Topina con bye, scontri diretti e forma.
 - **Lineup**: la tua sfida · curva, waiver che contano, posto per posto · percorso verso il titolo ·
   formazione (anche liberi e avversari) · dubbi a confronto · partite e difese · avversario.
-- **Waivers**: mosse migliori · radar, kicker e difese, panchina · cosa cercano i rivali · tutti i liberi.
+- **Waivers**: priorità · mosse migliori, liberi contro titolari, ultime mosse dei rivali · il reparto e il
+  testa a testa · chi tenere d'occhio (le regole di Analysis applicate ai liberi) · cosa cercano i rivali · tutti i liberi.
 - **NFL**: partite dal vivo · squadre, calendario, chi sale, bollettino.
-- **Draft**: pulsante Sala live · piano · tier e valore (con ✓/✗) · cosa insegnano gli anni passati ·
+- **Draft**: pulsante Sala live · piano · tier e valore (con ✓/✗) ·
   simulatore · avversari.
+- **Analysis**: chi diventa titolare (studio 2019-2025 sui waiver) · come si vince il draft. Qui si studia;
+  le regole che reggono si applicano da sole in Waivers (`DWR_RULES`) e in cima al Draft (`#dn-rules`).
 - **Archive**: fuoriclasse e note · diario delle mosse · errori · draft riletto · classifica e movimenti.
 
 I nomi del menu sono in inglese, il resto in italiano; gli indirizzi non cambiano (`#schiero`, `#waiver`, `#archivio`).
 Live, sfida in testa e Partite e difese stanno in `web/parts/pV_views.html` e `pV_js.html`.
 
-In fondo a Waivers, Draft e Archive il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
+In fondo a Draft e Archive il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
 
 Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`) di ogni pagina e le
 schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la

@@ -101,31 +101,7 @@ async function runBlock(){
   BL.busy=false;BL.jobs=jobs;BL.prog=null;BL.ms=Math.round(performance.now()-t0);BCB.forEach(f=>{try{f(BL)}catch(e){console.error(e)}});
   if(!$('#view-rivali').hidden)renderRivali();
 }
-function progress(){
-  const el=$('#rl-block-stat');if(!el||$('#view-rivali').hidden)return;
-  if(BL.busy&&BL.prog)el.textContent=`Provo i liberi nelle formazioni degli avversari… ${BL.prog[0]}/${BL.prog[1]}`;
-}
-function renderBlock(){
-  const e=E(),RES=e.res(),W=e.waiver(),mine=new Map(((W&&W.rows)||[]).map(r=>[r.c.id,r]));
-  const el=$('#rl-block'),st=$('#rl-block-stat');
-  if(!RES||!RES.inSemi){st.textContent='Non sei nei playoff: nessun avversario da anticipare.';el.innerHTML='';return}
-  if(BL.busy||!BL.rows){st.textContent='Provo i liberi nelle formazioni degli avversari…';el.innerHTML='';return}
-  const who=[...new Set((BL.jobs||[]).map(j=>j[0]))].map(t=>nmT(t)).join(', ');
-  if(!BL.rows.length){st.innerHTML=`Nessun libero cambia davvero le formazioni di ${who||'chi puoi incontrare'}: non c'è niente da togliere.`;el.innerHTML='';return}
-  const ST=TOP.standings||{},wp=t=>(ST[t]||{}).waiver;
-  st.innerHTML=`Avversari provati: ${who}. Titolo attuale <b>${pct(RES.title)}</b>. Priorità waiver: tu ${wp(MY)||'—'}°${[...new Set((BL.jobs||[]).map(j=>j[0]))].map(t=>`, ${nmT(t)} ${wp(t)||'—'}°`).join('')}: su un giocatore in waiver vince chi è più in alto, uno svincolato va a chi arriva prima.`;
-  el.innerHTML=`<thead><tr><th>Libero</th><th>Chi lo userebbe</th><th class="num">Giornata</th><th class="num">+punti attesi a lui</th><th>Al posto di</th><th class="num">Tuo titolo</th><th>Se lo prendi tu</th><th class="num">Prenderlo vale</th></tr></thead><tbody>`+
-    BL.rows.map(r=>{const m=mine.get(r.c.id);return Object.assign(r,{m,val:-r.dT+(m&&m.d?m.dT:0)})}).sort((a,b)=>b.val-a.val).slice(0,20).map(r=>{
-      const m=r.m;
-      const cost=m?(m.d?`${m.dT>=0?'<span style="color:var(--live)">':'<span style="color:var(--offline)">'}${pp(m.dT)}</span> punti % tagliando ${pName(m.d.id)}`:'non entra nella tua formazione: serve solo a toglierlo'):'<span style="color:var(--k-muted)">non provato nella pagina Formazione</span>';
-      return`<tr><td>${posTag(r.c.pos)} ${pName(r.c.id)} <span style="color:var(--k-muted)">${esc(r.c.nfl||'')}</span></td>
-        <td><span style="color:${colT(r.t)}">●</span> ${nmT(r.t)}${r.wt<0.98?` <span style="color:var(--k-muted)">(${Math.round(r.wt*100)}% di trovarlo)</span>`:''}</td>
-        <td class="num">${r.w} · ${e.PHASE(r.w)}</td><td class="num">+${n1(r.dMu)}</td>
-        <td>${r.out?posTag(r.out.pos)+' '+pName(r.out.id):'—'}</td>
-        <td class="num" style="color:var(--offline)"><b>${pp(r.dT)}</b></td><td>${cost}</td>
-        <td class="num" title="punti % di titolo: quelli che non perdi più quelli che guadagni tu"><b style="color:var(--live)">${pp(r.val)}</b></td></tr>`}).join('')+'</tbody>';
-  clickPlayers(el);
-}
+const progress=()=>{};
 function renderNeeds(){
   const e=E(),UW=e.usableWeeks(),w=UW[0]||e.W0(),T=TEAMS();
   $('#rl-needs-note').innerHTML=`Punti attesi dei titolari di ogni reparto nella giornata ${w}, confrontati con la media della lega (verde sopra del 15%, rosso sotto). Fra parentesi i giocatori sani nel reparto: con uno solo, un infortunio lo lascia scoperto.`;
@@ -161,20 +137,16 @@ function renderMoves(){
   const since=Date.now()-21*864e5,tx=TX().filter(x=>x.team!==MY&&x.date>=since);
   const el=$('#rl-moves');
   if(!tx.length){el.innerHTML='<tbody><tr><td style="color:var(--k-muted)">Nessuna mossa degli avversari negli ultimi 21 giorni.</td></tr></tbody>';return}
-  const L=ids=>(ids||[]).map(id=>`${posTag(posOf(id))} ${pName(id)}`).join(', ')||'—';
-  el.innerHTML=`<thead><tr><th>Data</th><th>Squadra</th><th>Tipo</th><th>Preso</th><th>Lasciato</th></tr></thead><tbody>`+
-    tx.map(x=>`<tr><td>${fmtD(x.date)} <span style="color:var(--k-muted)">g${x.week}</span></td><td><span style="color:${colT(x.team)}">●</span> ${nmT(x.team)}</td><td>${x.type==='WAIVER'?'waiver':'svincolato'}</td><td>${L(x.add)}</td><td style="color:var(--k-muted)">${L(x.drop)}</td></tr>`).join('')+'</tbody>';
+  const L=ids=>(ids||[]).map(id=>`${posTag(posOf(id))} ${pName(id)}`).join('<br>')||'—';
+  const by={};tx.forEach(x=>by[x.team]=(by[x.team]||0)+1);const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0],h=$('#rl-moves-t');
+  if(h)h.innerHTML=`Ultime mosse degli avversari: <b>${nmT(+top[0])}</b> la più attiva, ${top[1]}`;
+  el.innerHTML=`<thead><tr><th>Data</th><th>Chi</th><th>Preso</th><th>Lasciato</th></tr></thead><tbody>`+
+    tx.map(x=>`<tr><td>${fmtD(x.date)} <span style="color:var(--k-muted)">g${x.week}</span></td><td><span style="color:${colT(x.team)}">●</span> ${esc(((window.DWR.TBY.get(x.team))||{}).abbr||'')}<br><small style="color:var(--k-muted)">${x.type==='WAIVER'?'waiver':'svincolato'}</small></td><td>${L(x.add)}</td><td style="color:var(--k-muted)">${L(x.drop)}</td></tr>`).join('')+'</tbody>';
   clickPlayers(el);
 }
 function renderRivali(){
-  const e=E();if(!e)return;const RES=e.ensure(),odds=e.odds()||{},ST=TOP.standings||{},B=RES.B;
-  const rel=t=>{const s=B.semis.find(x=>x.includes(t));if(!s)return'fuori dai playoff';if(s.includes(MY))return'<b style="color:var(--offline)">tua semifinale</b>';return RES.inSemi?'possibile finale':'playoff'};
-  $('#rl-strip').innerHTML=TEAMS().filter(t=>t!==MY).map(t=>`<div class="sc" style="border-top-color:${colT(t)}"><h4>${nmT(t)}</h4>
-    <div class="kv"><span>record · seed</span><b>${record(t)} · ${(ST[t]||{}).seed||'—'}°</b></div>
-    <div class="kv"><span>titolo</span><b>${pct((odds[t]||{}).title)}</b></div>
-    <div class="kv"><span>priorità waiver</span><b>${(ST[t]||{}).waiver||'—'}°</b></div>
-    <div class="verd">${rel(t)}</div></div>`).join('');
-  renderBlock();renderNeeds();renderHabits();renderMoves();
+  const e=E();if(!e)return;e.ensure();
+  renderNeeds();renderHabits();renderMoves();
   runBlock();
 }
 
@@ -300,7 +272,7 @@ function renderDiary(){
     TEAMS().map(t=>{const m=mk[t]||{};return`<tr class="${t===MY?'mine':''}"><td><span style="color:${colT(t)}">●</span> ${nmT(t)}</td><td class="num">${m.moves||0}</td><td class="num">${n0(m.gain||0)}</td><td class="num">${n0(m.lost||0)}</td></tr>`}).join('')+'</tbody>';
 }
 
-if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{if(!partial&&!$('#view-rivali').hidden)renderBlock()});
+if(window.DWR_ENG)window.DWR_ENG.onWaiver((st,partial)=>{if(!partial&&!$('#view-rivali').hidden)runBlock()});
 /* la Plancia legge i blocchi senza aprire la pagina */
 window.DWR_BLOCK={state:()=>BL,run:()=>{try{const e=E();if(e&&e.res())runBlock()}catch(e){console.error(e)}},on:f=>BCB.add(f)};
 R.rivali=renderRivali;R.draftrev=renderDraftrev;R.diary=renderDiary;

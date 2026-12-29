@@ -1,0 +1,94 @@
+<script>
+/* Pagina Analysis: lo studio sui waiver (scripts/waiver_lab.py, study) e le sue regole applicate al Draft.
+   In Waivers le stesse regole passano da DWR_RULES (pW_js). */
+(()=>{
+'use strict';
+const D=window.DWR,A=window.DWR2,M=window.DWR3,G=window.DWRG,RU=window.DWR_RULES,TOP=window.TOPINA;if(!D||!A||!G)return;
+const {esc}=D,{R}=A,{f0,f1,ME,Y,GREY,DN,POSC}=G,$=s=>document.querySelector(s),last=window.DWR_LAST;
+const S=RU&&RU.ST,WL=TOP.wlab||{},P4=['QB','RB','WR','TE'],cap=s=>s[0].toUpperCase()+s.slice(1);
+let PO='RB',RK='unlucky';
+const base=p=>S.base[p].rate,cell=(k,p)=>S.rules[p][k],r1=v=>v==null?'—':(+v).toFixed(1).replace('.0','');
+const nice=k=>cap(RU.RS[k]),OK={1:'regge',0:'incerta','-1':'fa peggio'};
+/* i liberi di oggi che rispettano una regola, per ruolo */
+const today=(k,p)=>M.POOL.filter(x=>!x.own&&x.pos===p&&!['IR','O','SUS'].includes(x.inj)).filter(x=>{const w=window.DWR_WLI(x);return w&&(w.sig||[]).includes(k)}).sort((a,b)=>window.DWR_WLI(b).p-window.DWR_WLI(a).p);
+const names=L=>L.map(p=>`<b data-pid="${p.id}" style="cursor:pointer">${esc(last(p.name))}</b>`).join(', ');
+
+function lab(){
+  if(!S){$('#lb-sub').textContent='Lo studio compare dopo la prossima rigenerazione dei dati.';return}
+  const YS=WL.years,ks=Object.keys(RU.RS).filter(k=>cell(k,'ALL')).sort((a,b)=>cell(b,'ALL').rate-cell(a,'ALL').rate),T=WL.topn||{};
+  $('#lb-sub').innerHTML=`Stagioni ${YS[0]}-${YS[YS.length-1]}: ${S.base.ALL.pl.toLocaleString('it')} giocatori che a una certa giornata non erano ancora titolari, seguiti fino a fine anno. Titolare vuol dire fra i primi ${T.RB} RB o WR, o fra i primi ${T.QB} QB o TE. Le regole che reggono sono quelle usate in <a href="#waiver" data-view="waiver">Waivers</a>.`;
+  /* 1. regole per ruolo */
+  const good=P4.flatMap(p=>ks.filter(k=>cell(k,p)&&cell(k,p).ok>0).map(k=>[k,p])),gn=p=>good.filter(x=>x[1]===p).length,none=P4.filter(p=>!gn(p));
+  const both=k=>['RB','WR'].every(p=>cell(k,p)&&cell(k,p).ok>0),jump=['opp_up','snap_up','tsh_up'].every(k=>!P4.some(p=>cell(k,p)&&cell(k,p).ok>0));
+  G.fig('#lb-map',{key:'lb-map',q:both('usage')&&jump?'Per RB e WR conta <b>quanto giocano già</b>, non il salto dell\'ultima settimana':`${good.length} regole reggono`,
+    a:'Su 100 giocatori con quella caratteristica, quanti sono diventati titolari. Bordo verde: batte la media con sicurezza e in quasi tutti gli anni. Bordo rosso: fa peggio. Tocca una casella.',
+    draw:()=>`<div style="overflow-x:auto"><table class="hmap rmap" style="--hl:150px;min-width:430px"><thead><tr><th></th>${['Tutti',...P4].map((p,i)=>`<th>${p}<br><span style="font-weight:400">media ${r1(base(i?p:'ALL'))}</span></th>`).join('')}</tr></thead><tbody>${ks.map(k=>`<tr><td>${nice(k)}</td>${['ALL',...P4].map(p=>{const c=cell(k,p);if(!c)return'<td></td>';const sel=k===RK&&p===PO;
+      return`<td data-act="lb:${k}:${p}" class="${p!=='ALL'?c.ok>0?'ok':c.ok<0?'ko':'':''}" style="background:${G.shade(c.lift,.4,1,2.2)}${sel?';box-shadow:inset 0 0 0 4px rgb(242 216 46/.55)':''}" ${G.tip(nice(k)+' · '+(p==='ALL'?'tutti':p),`${r1(c.rate)} su 100, incertezza ${r1(c.ci[0])}–${r1(c.ci[1])}`,`media ${r1(base(p))}, rapporto ×${c.lift}`,`${c.pl} giocatori, meglio della media in ${c.good} anni su ${YS.length}`)}><b>${r1(c.rate)}</b></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`,
+    table:()=>`<thead><tr><th>Ruolo</th><th>Regola</th><th class="num">Giocatori</th><th class="num">Situazioni</th><th class="num">Su 100</th><th class="num">Incertezza</th><th class="num">Media</th><th class="num">Rapporto</th><th class="num">Anni meglio</th><th>Esito</th></tr></thead><tbody>${['ALL',...P4].flatMap(p=>ks.filter(k=>cell(k,p)).map(k=>{const c=cell(k,p);return`<tr><td>${p==='ALL'?'tutti':p}</td><td>${nice(k)}</td><td class="num">${c.pl}</td><td class="num">${c.n}</td><td class="num"><b>${r1(c.rate)}</b></td><td class="num">${r1(c.ci[0])}–${r1(c.ci[1])}</td><td class="num">${r1(base(p))}</td><td class="num">×${c.lift}</td><td class="num">${c.good}/${YS.length}</td><td>${OK[c.ok]}</td></tr>`})).join('')}</tbody>`,clip:20,
+    foot:`${none.length?`Per ${none.join(' e ')} nessuna regola regge: lì conta solo il segnale complessivo. `:''}La colonna Tutti mescola ruoli diversi: vale come colpo d'occhio, ai liberi si applica quella del loro ruolo.`});
+  /* 2. un ruolo alla volta, con l'incertezza */
+  const kp=ks.filter(k=>cell(k,PO)).sort((a,b)=>cell(b,PO).rate-cell(a,PO).rate);if(!cell(RK,PO))RK=kp[0];
+  const gk=kp.filter(k=>cell(k,PO).ok>0),bk=kp.filter(k=>cell(k,PO).ok<0),colr=c=>c.ok>0?ME:c.ok<0?DN:GREY,td=today(RK,PO),cr=cell(RK,PO);
+  G.fig('#lb-rule',{key:'lb-rule',q:gk.length?`${PO}: la regola migliore è <b>${RU.RS[gk[0]]}</b>, ${r1(cell(gk[0],PO).rate)} su 100`:`${PO}: nessuna regola batte la media con sicurezza`,
+    a:'Il punto è la quota, la barra l\'incertezza. Conta solo chi sta tutto da un lato della media.',
+    bar:`<div class="fg-c">${P4.map(p=>`<button data-act="lb:${RK}:${p}" class="${p===PO?'on':''}">${p}</button>`).join('')}</div>`,legend:[[ME,'regge'],[GREY,'incerta'],...(bk.length?[[DN,'fa peggio']]:[])],
+    draw:w=>G.rows(w,{lw:Math.min(170,w*.42),rw:34,min:0,items:kp.map(k=>{const c=cell(k,PO);return{lab:nice(k),act:`lb:${k}:${PO}`,on:k===RK,rng:[c.ci[0],c.ci[1],colr(c)],dots:[{v:c.rate,c:colr(c)}],val:r1(c.rate),tip:`${nice(k)}|${c.pl} giocatori|incertezza ${r1(c.ci[0])}–${r1(c.ci[1])}|meglio della media in ${c.good} anni su ${YS.length}`}}),refs:[[base(PO),`media ${r1(base(PO))}`]]}),
+    table:()=>`<thead><tr><th>Regola</th><th class="num">Su 100</th><th class="num">Incertezza</th><th class="num">Punti prima</th><th class="num">Punti dopo</th><th>Esito</th></tr></thead><tbody>${kp.map(k=>{const c=cell(k,PO);return`<tr><td>${nice(k)}</td><td class="num"><b>${r1(c.rate)}</b></td><td class="num">${r1(c.ci[0])}–${r1(c.ci[1])}</td><td class="num">${f1(c.b)}</td><td class="num">${f1(c.a)}</td><td>${OK[c.ok]}</td></tr>`}).join('')}</tbody>`,
+    foot:`${nice(RK)}, i liberi di oggi: ${td.length?names(td.slice(0,5))+(td.length>5?` e altri ${td.length-5}`:''):'nessuno'}. ${cr.ok>0&&!td.length?'La regola regge, ma ora i giocatori così sono tutti in una rosa.':cr.ok>0?'Li trovi in <a href="#waiver" data-view="waiver">Waivers</a>.':cr.ok<0?'Qui la regola è un avvertimento.':'La regola è incerta, quindi in Waivers non conta.'}`});
+  /* 3. tenuta anno per anno della regola scelta */
+  const yr=cr.yr.filter(x=>x[2]!=null);
+  G.fig('#lb-year',{key:'lb-year',q:`${nice(RK)} (${PO}): meglio della media in <b>${cr.good} anni su ${yr.length}</b>`,a:'La stessa regola, una stagione alla volta. Una regola buona non dipende da un anno solo.',legend:[[ME,'con la regola'],[GREY,'media del ruolo']],
+    draw:w=>G.lines(w,{h:210,min:0,right:20,series:[{lab:'media del ruolo',c:GREY,dash:1,pts:yr.map(x=>[x[0],x[3]])},{lab:nice(RK),c:ME,pts:yr.map(x=>[x[0],x[2],x[1]+' situazioni'])}],xf:v=>String(v)}),
+    table:()=>`<thead><tr><th class="num">Anno</th><th class="num">Situazioni</th><th class="num">Con la regola</th><th class="num">Media</th></tr></thead><tbody>${yr.map(x=>`<tr><td class="num">${x[0]}</td><td class="num">${x[1]}</td><td class="num">${r1(x[2])}</td><td class="num">${r1(x[3])}</td></tr>`).join('')}</tbody>`});
+  /* 4. segnale nuovo o vecchio */
+  const SN={old:'acceso da 3 giornate',new:'appena acceso',lost:'appena spento',off:'mai acceso'},st=k=>S.state.find(x=>x.k===k),al=Math.round((WL.alert||.12)*100);
+  G.fig('#lb-state',{key:'lb-state',q:st('old').rate>st('new').rate?`Meglio un segnale <b>acceso da settimane</b> (${r1(st('old').rate)}) che appena acceso (${r1(st('new').rate)})`:'Un segnale nuovo vale quanto uno vecchio',a:`Il segnale mette insieme tutte le caratteristiche: è acceso sopra il ${al}%. Quanti su 100 diventano titolari.`,
+    draw:w=>G.rows(w,{lw:Math.min(140,w*.36),rw:34,rh:34,min:0,items:S.state.map(x=>({lab:cap(SN[x.k]),sub:x.pl+' giocatori',rng:[x.ci[0],x.ci[1],ME],dots:[{v:x.rate,c:ME}],val:r1(x.rate),tip:`${cap(SN[x.k])}|${r1(x.rate)} su 100|incertezza ${r1(x.ci[0])}–${r1(x.ci[1])}`})),refs:[[base('ALL'),'media']]}),
+    table:()=>`<thead><tr><th>Segnale</th><th class="num">Giocatori</th><th class="num">Situazioni</th><th class="num">Su 100</th><th class="num">Incertezza</th></tr></thead><tbody>${S.state.map(x=>`<tr><td>${cap(SN[x.k])}</td><td class="num">${x.pl}</td><td class="num">${x.n}</td><td class="num"><b>${r1(x.rate)}</b></td><td class="num">${r1(x.ci[0])}–${r1(x.ci[1])}</td></tr>`).join('')}</tbody>`,
+    foot:'Le due barre si toccano: è una tendenza, non una certezza.'});
+  /* 5. il segnale dice il vero? */
+  const C=S.calib,bl=c=>`${Math.round(c.lo*100)}–${Math.round(c.hi*100)}%`,top=C[C.length-1];
+  G.fig('#lb-cal',{key:'lb-cal',q:`Anche col segnale più forte ci riescono <b>${f0(top.rate)} su 100</b>`,a:'Cosa diceva il modello e cosa è successo, in anni che non aveva visto. Il puntino grigio è la promessa, il blu il risultato.',legend:[[GREY,'segnale'],[ME,'successo davvero']],
+    draw:w=>G.rows(w,{lw:Math.min(120,w*.3),rw:34,rh:34,min:0,items:C.map(c=>({lab:'Segnale '+bl(c),sub:c.pl+' giocatori',rng:[c.ci[0],c.ci[1],ME],dots:[{v:c.hi>=1?null:(c.lo+c.hi)*50,c:GREY,r:4},{v:c.rate,c:ME}],val:f0(c.rate),tip:`Segnale ${bl(c)}|${r1(c.rate)} su 100 sono diventati titolari|incertezza ${r1(c.ci[0])}–${r1(c.ci[1])}`}))}),
+    table:()=>`<thead><tr><th>Segnale</th><th class="num">Giocatori</th><th class="num">Situazioni</th><th class="num">Su 100</th><th class="num">Incertezza</th></tr></thead><tbody>${C.map(c=>`<tr><td>${bl(c)}</td><td class="num">${c.pl}</td><td class="num">${c.n}</td><td class="num"><b>${r1(c.rate)}</b></td><td class="num">${r1(c.ci[0])}–${r1(c.ci[1])}</td></tr>`).join('')}</tbody>`,
+    foot:'È la colonna "Ci riescono" di Waivers. Tre su quattro non arrivano: sono scommesse da panchina, non titolari.'});
+  /* 6. due regole insieme, scelte su anni diversi da quelli di prova */
+  const Q=S.pairs.filter(x=>x.rate2!=null),hold=Q.filter(x=>x.rate2>=1.5*x.base2&&x.rate>=1.5*x.base).sort((a,b)=>Math.min(b.rate,b.rate2)-Math.min(a.rate,a.rate2)),Q2=[...hold,...Q.filter(x=>!hold.includes(x))].slice(0,8),pn=x=>`${RU.RS[x.a]} + ${RU.RS[x.b]}`,y2=YS.slice(-2).join('-');
+  G.fig('#lb-pairs',{key:'lb-pairs',q:hold.length?`${hold[0].pos}: <b>${pn(hold[0])}</b>, circa uno su ${Math.round(100/Math.min(hold[0].rate,hold[0].rate2))}`:'Nessuna coppia regge alla prova',a:`Le coppie migliori fino al ${YS[YS.length-3]}, riprovate sul ${y2}. Se il blu crolla verso la media, era fortuna.`,legend:[[GREY,`fino al ${YS[YS.length-3]}`],[ME,`prova ${y2}`]],
+    draw:w=>G.rows(w,{lw:Math.min(200,w*.5),rw:34,rh:36,min:0,items:Q2.map(x=>({lab:cap(RU.RS[x.a]),sub:'+ '+RU.RS[x.b],pos:x.pos,dim:!hold.includes(x),link:1,dots:[{v:x.rate,c:GREY},{v:x.rate2,c:ME}],val:f0(x.rate2),tip:`${x.pos}: ${pn(x)}|fino al ${YS[YS.length-3]}: ${r1(x.rate)} su 100 (media ${r1(x.base)})|${y2}: ${r1(x.rate2)} su 100 (media ${r1(x.base2)})|${x.n} e ${x.n2} situazioni`}))}),
+    table:()=>`<thead><tr><th>Ruolo</th><th>Coppia</th><th class="num">Prima</th><th class="num">Media</th><th class="num">Prova</th><th class="num">Media</th><th class="num">Casi</th></tr></thead><tbody>${S.pairs.map(x=>`<tr><td>${x.pos}</td><td>${cap(pn(x))}</td><td class="num">${r1(x.rate)}</td><td class="num">${r1(x.base)}</td><td class="num">${r1(x.rate2)}</td><td class="num">${r1(x.base2)}</td><td class="num">${x.n} · ${x.n2}</td></tr>`).join('')}</tbody>`});
+  /* 7. quando */
+  const Wk=S.weeks,z=Wk.map(x=>x[4]).filter(v=>v!=null);
+  G.fig('#lb-weeks',{key:'lb-weeks',q:Math.max(...z)-Math.min(...z)<5?`Il segnale vale uguale <b>dalla giornata ${Wk[0][0]} alla ${Wk[Wk.length-1][0]}</b>`:'Il segnale cambia durante la stagione',a:'Quanti su 100 diventano titolari, per giornata in cui li guardi. Non serve aspettare metà stagione.',legend:[[ME,'segnale acceso'],[GREY,'tutti']],
+    draw:w=>G.lines(w,{h:210,min:0,right:20,series:[{lab:'tutti',c:GREY,dash:1,pts:Wk.map(x=>[x[0],x[2]])},{lab:'segnale acceso',c:ME,pts:Wk.filter(x=>x[4]!=null).map(x=>[x[0],x[4],x[3]+' giocatori'])}],xl:'giornata'}),
+    table:()=>`<thead><tr><th class="num">Giornata</th><th class="num">Giocatori</th><th class="num">Tutti</th><th class="num">Accesi</th><th class="num">Segnale acceso</th></tr></thead><tbody>${Wk.map(x=>`<tr><td class="num">${x[0]}</td><td class="num">${x[1]}</td><td class="num">${r1(x[2])}</td><td class="num">${x[3]}</td><td class="num">${r1(x[4])}</td></tr>`).join('')}</tbody>`});
+  /* 8. quanto rendono dopo */
+  const df=top.a-top.b;
+  G.fig('#lb-worth',{key:'lb-worth',q:df<0?'In media dopo <b>non salgono</b>: paga chi esplode, non il gruppo':`In media dopo salgono di <b>${f1(df)}</b> punti`,a:'Punti a partita prima e dopo il momento in cui li guardi, per forza del segnale.',legend:[[GREY,'prima'],[ME,'dopo']],
+    draw:w=>G.rows(w,{lw:Math.min(120,w*.3),rw:44,rh:34,items:C.map(c=>({lab:'Segnale '+bl(c),sub:c.pl+' giocatori',link:1,dots:[{v:c.b,c:GREY},{v:c.a,c:ME}],val:G.sg(c.a-c.b),tip:`Segnale ${bl(c)}|prima ${f1(c.b)} a partita|dopo ${f1(c.a)}`})),xl:'punti a partita'}),
+    table:()=>`<thead><tr><th>Segnale</th><th class="num">Prima</th><th class="num">Dopo</th><th class="num">Differenza</th></tr></thead><tbody>${C.map(c=>`<tr><td>${bl(c)}</td><td class="num">${f1(c.b)}</td><td class="num">${f1(c.a)}</td><td class="num">${G.sg(c.a-c.b)}</td></tr>`).join('')}</tbody>`,
+    foot:'Per questo conviene tagliare in fretta chi non decolla e provare il prossimo.'});
+  if(window.DWR_WVHIST)window.DWR_WVHIST();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="lb:"]');if(!b)return;const [,k,p]=b.dataset.act.split(':');RK=k;if(p!=='ALL')PO=p;if(!cell(RK,PO)){const o=P4.find(q=>cell(RK,q));if(o&&p==='ALL')PO=o}lab()});
+R.lab=lab;
+
+/* ---------- le regole del draft, applicate alla lista ---------- */
+const AN=window.DWR_AN||{};
+function draftRules(){
+  const el=$('#dn-rules');if(!el||!AN.strategy||!window.DWR_DV)return;
+  const V=window.DWR_DV(),n=L=>L.map(p=>`<span data-pid="${p.id}"><b>${esc(last(p.name))}</b></span>`).join(', '),o=[];
+  const te=AN.strategy.rows.filter(r=>/TE/.test(r.label)&&r.d+1.3*r.se<0).sort((a,b)=>a.d-b.d)[0];
+  const bad=AN.strategy.rows.filter(r=>r.id!=='market'&&r.d+1.3*r.se<0).length;
+  if(te)o.push(['Non aspettare troppo il TE',`"${esc(te.label)}" ${bad===1?"è l'unica strategia che perde":'è fra le strategie che perdono'} con sicurezza: ${G.sg(te.d*100)} punti di vittoria. Chi guardare: ${n(V.byPos.TE.slice(0,4))}.`]);
+  const dr=P4.map(p=>({p,d:V.byPos[p][0].vorp-V.byPos[p][4].vorp})).sort((a,b)=>b.d-a.d)[0];
+  o.push([`Muoviti prima sui ${dr.p}`,`Dal primo al quinto ${dr.p} si perdono ${f0(dr.d)} punti, più che in ogni altro ruolo. I primi: ${n(V.byPos[dr.p].slice(0,4))}.`]);
+  const Z=AN.hits.zones[3],lt=AN.hits.rows.filter(r=>r.z===Z&&r.n>=8).sort((a,b)=>b.hit-a.hit)[0];
+  if(lt)o.push([`Dopo il settimo giro cerca un ${lt.pos}`,`Riescono ${f0(lt.hit*100)} su 100 (solo ${lt.n} scelte, indizio debole), più degli altri ruoli. In quella zona: ${n(V.list.filter(p=>p.pos===lt.pos&&p.mkt>28).slice(0,4))||'nessuno'}.`]);
+  const W=TOP.weekly||{},bg=V.list.filter(p=>P4.includes(p.pos)).slice(0,60).map(p=>({p,b:(W[String(p.id)]||[]).filter(r=>r[1]>=25).length})).sort((a,b)=>b.b-a.b).slice(0,4);
+  if(AN.wins&&bg[0]&&bg[0].b)o.push(['Paga la media alta, non la costanza',`Con tre titolari da 25 punti vinci ${f0(AN.wins.big[3].p*100)} volte su 100. Chi ci è arrivato di più quest'anno: ${bg.map(x=>`<span data-pid="${x.p.id}"><b>${esc(last(x.p.name))}</b></span> ${x.b}`).join(', ')}.`]);
+  el.innerHTML=o.map(x=>`<div><h4>${x[0]}</h4>${x[1]}</div>`).join('');
+}
+const dp=R.dplan;R.dplan=()=>{dp();draftRules()};
+})();
+</script>
