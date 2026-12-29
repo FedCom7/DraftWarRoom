@@ -119,7 +119,8 @@ giocatore si apre in una finestra.
 I nomi del menu sono in inglese, il resto in italiano; gli indirizzi non cambiano (`#schiero`, `#waiver`, `#archivio`).
 Live, sfida in testa e Partite e difese stanno in `web/parts/pV_views.html` e `pV_js.html`.
 
-In fondo a Draft e Archive il blocco chiuso **Altri numeri** raccoglie le viste di dettaglio.
+In fondo ad Archive il blocco chiuso **Altri numeri** raccoglie il dossier giocatori. In Draft i
+reparti NFL (situazione squadre) sono una sezione normale, dopo Classifica e tier.
 
 Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`) di ogni pagina e le
 schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la
