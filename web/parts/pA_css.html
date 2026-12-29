@@ -121,7 +121,7 @@
 .tmrow .pts.clk:hover{color:var(--k-y);border-bottom-color:var(--k-y)}
 .tmrow .proj{font:500 11.5px var(--mono);color:#5C6874;font-variant-numeric:tabular-nums}
 .tmrow.on{background:color-mix(in srgb,var(--k-me) 10%,transparent);border-radius:4px}
-@media (max-width:1000px){.prof{grid-template-columns:1fr}.plist .pl{height:320px}}
+@media (max-width:1000px){.prof{grid-template-columns:minmax(0,1fr)}.plist .pl{height:320px}}
 /* ---------- telefono: una colonna, console a tutta larghezza, barra in alto compatta.
    Le griglie delle viste hanno le colonne scritte inline: qui serve !important. */
 @media (max-width:640px){
@@ -129,7 +129,9 @@
   .topbar{margin-inline:-10px;padding:6px 10px 0}
   .navrow{flex-wrap:wrap;gap:6px 8px}
   .navrow .blocks{order:3;flex:1 1 100%;display:flex}
-  .navrow .blocks button{flex:1 1 auto;padding:8px 2px;font-size:14px;letter-spacing:.03em}
+  .navrow .blocks{gap:1px;min-width:0}
+  .navrow .blocks button{flex:1 1 auto;justify-content:center;padding:9px 2px;font-size:12px;letter-spacing:0}
+  #pf-card .g2>div,#pf-card .chartwrap{min-width:0;overflow-x:auto}
   .navrow .navright{margin-left:auto}
   .brand{font-size:17px;gap:7px;padding:0;white-space:nowrap;min-width:0;overflow:hidden;flex:0 1 auto}
   .brand i{width:14px;flex:none}

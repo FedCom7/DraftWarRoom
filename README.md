@@ -98,7 +98,7 @@ va rifatto.
 Escluse di proposito: i campi bonus di Sleeper (regole di punteggio, non statistiche),
 le statistiche IDP (la lega non le usa) e i punteggi in formati diversi dal PPR.
 
-## Navigazione: sette pagine
+## Navigazione: otto pagine
 
 Una riga sola, senza sottopagine. Ogni pagina risponde a una domanda e scorre; il dettaglio di un
 giocatore si apre in una finestra.
@@ -109,6 +109,8 @@ giocatore si apre in una finestra.
   formazione (anche liberi e avversari) · dubbi a confronto · partite e difese · avversario.
 - **Waivers**: priorità · mosse migliori, liberi contro titolari, ultime mosse dei rivali · il reparto e il
   testa a testa · chi tenere d'occhio (le regole di Analysis applicate ai liberi) · cosa cercano i rivali · tutti i liberi.
+- **Players**: dossier di ogni giocatore, da sfogliare con filtri per ruolo e per liberi, miei e avversari.
+  Nelle altre pagine basta cliccare un nome: la finestra del giocatore contiene già lo stesso dossier.
 - **NFL**: partite dal vivo · squadre, calendario, chi sale, bollettino.
 - **Draft**: pulsante Sala live · piano · tier e valore (con ✓/✗) ·
   simulatore · avversari.
@@ -119,8 +121,8 @@ giocatore si apre in una finestra.
 I nomi del menu sono in inglese, il resto in italiano; gli indirizzi non cambiano (`#schiero`, `#waiver`, `#archivio`).
 Live, sfida in testa e Partite e difese stanno in `web/parts/pV_views.html` e `pV_js.html`.
 
-In fondo ad Archive il blocco chiuso **Altri numeri** raccoglie il dossier giocatori. In Draft i
-reparti NFL (situazione squadre) sono una sezione normale, dopo Classifica e tier.
+In Draft i reparti NFL (situazione squadre) sono una sezione normale, dopo Classifica e tier.
+Nessuna pagina usa più il blocco chiuso **Altri numeri**; il router lo crea solo se `more` o `cards` non sono vuoti.
 
 Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`) di ogni pagina e le
 schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la
@@ -144,7 +146,7 @@ FTN, i dati avanzati PFR e i punti attesi ffopportunity (`data/raw/nflverse/`: `
 `pfr_*`, `ep_weekly_*`; se un file manca restano vuote solo le sue voci). Le definizioni sono
 nelle liste `PM` (giocatori) e `TM` (squadre). Esce come `web/data/nfllab.js`.
 
-- **Dossier**: i profili dei giocatori, in Archivio → Altri numeri.
+- **Dossier**: i profili dei giocatori, nella pagina Players.
 - **Dubbi a confronto** (Schiero): stima del motore più l'incrocio. La difesa è corretta per gli attacchi
   affrontati e divisa per posto (WR1, WR2, altri WR, corse e ricezioni dei RB).
 - **NFL**: attacco di una squadra contro la prossima difesa, e chi tocca il pallone.

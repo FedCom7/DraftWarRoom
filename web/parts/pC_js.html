@@ -38,7 +38,7 @@ ALLP.forEach(pos=>{const top=byPos[pos].slice(0,Math.max(6,REPL[pos]));
 const medOf=(pos,key)=>{const v=byPos[pos].slice(0,REPL[pos]*2).map(p=>p[key]).filter(x=>x!=null&&x>0).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:0};
 const MED={};ALLP.forEach(pos=>MED[pos]={ppg25:medOf(pos,'ppg25'),tsh:medOf(pos,'tsh'),car:medOf(pos,'car'),snap:medOf(pos,'snap'),act25:medOf(pos,'act25')});
 
-const S={pos:'ALL',q:'',vbAvail:false,usage:true,scAvail:false,pfPos:'ALL',pfQ:'',sel:null,dpSort:'tot',dpAvail:false};
+const S={pos:'ALL',q:'',vbAvail:false,usage:true,scAvail:false,pfPos:'ALL',pfOwn:'all',pfQ:'',sel:null,dpSort:'tot',dpAvail:false};
 const draftedSet=()=>{const m=new Map();Client.picks.forEach(p=>m.set(p.playerId,p));return m};
 const isGone=(p,on)=>on&&draftedSet().has(p.id);
 const pool=on=>{const dm=draftedSet();return on?PLAYERS.filter(p=>!dm.has(p.id)):PLAYERS};
@@ -149,7 +149,7 @@ function needW(pos,roster,round){
 /* simulazione sequenziale: gli avversari pescano dalla cima del mercato, tu scegli e il giocatore esce dal pool */
 
 /* ---------- PROFILI ---------- */
-function openProfile(id){S.sel=id;S.pfPos='ALL';S.pfQ='';$('#pf-q').value='';window.DWR_SETVIEW('profiles');renderProfiles();
+function openProfile(id){S.sel=id;S.pfPos='ALL';S.pfOwn='all';S.pfQ='';$('#pf-q').value='';reChips();window.DWR_SETVIEW('profiles');renderProfiles();
   const el=$(`#pf-list [data-id="${id}"]`);if(el)el.scrollIntoView({block:'center'})}
 function renderProfiles(){
   if(window.DWR_PROFILES&&window.DWR_CURBLOCK()!=='draft')return window.DWR_PROFILES(S);   // in stagione: dossier con le metriche
@@ -297,6 +297,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="nflo
 function reChips(){
   chips($('#vb-pos'),['ALL',...ALLP],S.pos,c=>{S.pos=c;reChips();renderValue()});
   chips($('#pf-pos'),['ALL',...ALLP],S.pfPos,c=>{S.pfPos=c;reChips();renderProfiles()});
+  $('#pf-own').innerHTML=[['all','Tutti'],['free','Liberi'],['me','Miei'],['opp','Avversari']].map(([k,l])=>`<button data-own="${k}" class="${k===S.pfOwn?'on':''}">${l}</button>`).join('');
+  $('#pf-own').onclick=e=>{const b=e.target.closest('[data-own]');if(b){S.pfOwn=b.dataset.own;reChips();renderProfiles()}};
 }
 reChips();
 $('#vb-q').oninput=e=>{S.q=e.target.value.trim().toLowerCase();renderValue()};

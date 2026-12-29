@@ -114,7 +114,7 @@ function readP(p){
   return o;
 }
 window.DWR_PROFILES=S2=>{
-  const L=POOL.filter(p=>(S2.pfPos==='ALL'||p.pos===S2.pfPos)&&(!S2.pfQ||p.name.toLowerCase().includes(S2.pfQ))).sort((a,b)=>(E.stats(b).m||0)*(E.stats(b).g>=3)-(E.stats(a).m||0)*(E.stats(a).g>=3)||b.proj-a.proj);
+  const L=POOL.filter(p=>(S2.pfOwn==='free'?!p.own:S2.pfOwn==='me'?p.own===MY:S2.pfOwn==='opp'?p.own&&p.own!==MY:true)&&(S2.pfPos==='ALL'||p.pos===S2.pfPos)&&(!S2.pfQ||p.name.toLowerCase().includes(S2.pfQ))).sort((a,b)=>(E.stats(b).m||0)*(E.stats(b).g>=3)-(E.stats(a).m||0)*(E.stats(a).g>=3)||b.proj-a.proj);
   if(!S2.sel||!L.some(p=>p.id===S2.sel))S2.sel=L.length?((L.find(p=>p.own===MY)||L[0]).id):null;
   $('#pf-list').innerHTML=L.slice(0,160).map(p=>`<div class="pi${p.id===S2.sel?' on':''}" data-id="${p.id}">${pos(p.pos)}<span><b>${esc(p.name)}</b><small>${p.nfl} · ${p.own?esc((TBY.get(p.own)||{}).abbr||''):'libero'}</small></span><span class="pv">${n1(E.stats(p).m)}</span></div>`).join('')||'<div class="pi">Nessun risultato</div>';
   $('#pf-list').onclick=e=>{const r=e.target.closest('[data-id]');if(!r)return;S2.sel=+r.dataset.id;window.DWR_PROFILES(S2);if(window.innerWidth<800)$('#pf-card').scrollIntoView({behavior:'smooth',block:'start'})};
@@ -125,6 +125,7 @@ window.DWR_PROFILES=S2=>{
   const rd=readP(p);
   box.innerHTML=`<div class="card2 lx"><div class="hdr"><div><h3>${esc(p.name)}</h3><div class="sub">${pos(p.pos)} ${nfl(p.nfl)} · ${p.age?p.age+' anni · ':''}${p.bye?'bye '+p.bye+' · ':''}${ownT(p)}${inj(p)}</div></div>
     <div class="big"><b>${n1(st.m)}</b><small>PUNTI A PARTITA · ${st.g} gare</small></div>${x?`<div class="big"><b style="color:var(--k-ink)">${n1(V(p,'xfp','s'))}</b><small>ATTESI DALLE OCCASIONI</small></div>`:''}</div>
+    ${!p.own&&window.DWR_WHY&&E.W0()<=E.LASTW?(r=>r.in.length+r.no.length?`<div class="pb-g">Perché prenderlo dai waiver</div><ul class="rdl" style="margin-bottom:12px">${r.in.map(t=>`<li>${t}</li>`).join('')}${r.no.map(t=>`<li>Rischio: ${t}</li>`).join('')}</ul>`:'')(window.DWR_WHY(p)):''}
     ${rd.length?`<ul class="rdl" style="margin-bottom:12px">${rd.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}
     <div class="pb-g">Punti per giornata${x?' · riga gialla: punti attesi':''}</div><div class="chartwrap" id="pf-wk"></div>
     <div class="g2" style="margin-top:12px"><div><div class="pb-g">Prossime partite</div><table class="antable"><thead><tr><th>G</th><th>Avversario</th><th class="num">Stima</th><th class="num">Pavimento e tetto</th></tr></thead><tbody>${wk.map(w=>{const d=E.dist(p,w);return`<tr><td>${w}</td><td>${esc(E.oppTxt(p,w))}</td><td class="num"><b>${n1(d.mu)}</b></td><td class="num">${n1(d.floor)} – ${n1(d.ceil)}</td></tr>`}).join('')}</tbody></table></div>

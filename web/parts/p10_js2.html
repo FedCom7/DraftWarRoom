@@ -216,7 +216,7 @@ function boot(prefill){
 window.DWR_DRAFT={practice,goLive,setOrder,order:()=>PICK_ORDER.slice(),unmark:()=>ESPN.unmark(),modeUI};
 
 /* ================= page chrome =================
-   Cinque pagine, senza sottopagine: ognuna risponde a una domanda e scorre. Una pagina è una lista di
+   Otto pagine, senza sottopagine: ognuna risponde a una domanda e scorre. Una pagina è una lista di
    sezioni (i div #view-…), messe in fila qui; le sezioni e le schede in "more" stanno in fondo,
    dentro un blocco chiuso. Gli indirizzi delle sezioni (#lineup, #waiver…) restano validi: aprono la
    pagina e scorrono fin lì. Una sezione è "visibile" quando non è hidden: chi disegna guarda quello. */
@@ -224,10 +224,11 @@ const PAGES={
   live:{label:'Live',secs:['live','season'],more:[],cards:[]},
   schiero:{label:'Lineup',secs:['week','lineup','startsit','env','matchup'],more:[],cards:[]},
   waiver:{label:'Waivers',secs:['market','dept','waiver','rivali','frees'],more:[],cards:[]},
+  players:{label:'Players',secs:['profiles'],more:[],cards:[]},
   nfl:{label:'NFL',secs:['nfl','nflmap'],more:[],cards:[]},
   draft:{label:'Draft',secs:['dplan','value','depth','dsim','rivals'],more:[],cards:[]},
   analysis:{label:'Analysis',secs:['lab','prep'],more:[],cards:[]},
-  archivio:{label:'Archive',secs:['album','diary','errors','draftrev','teams'],more:['profiles'],cards:[]}};
+  archivio:{label:'Archive',secs:['album','diary','errors','draftrev','teams'],more:[],cards:[]}};
 const NAMES={week:'Questa settimana',lineup:'Formazione',startsit:'Dubbi a confronto',matchup:'Avversario',market:'Mosse migliori',dept:'Il reparto e il testa a testa',lab:'Chi diventa titolare',waiver:'Chi tenere d\'occhio, kicker e difese, panchina',frees:'Tutti i liberi',prep:'Come si vince il draft',rivali:'Rivali sul mercato',nfl:'Partite NFL',nflmap:'Difese, squadre e calendario NFL',
   dplan:'Piano per scelta',value:'Classifica e tier',dsim:'Simulatore',rivals:'Avversari al draft',depth:'Reparti NFL',console:'Sala live',album:'Fuoriclasse',diary:'Diario delle mosse',errors:'I miei errori',draftrev:'Draft riletto',teams:'Classifica e movimenti',live:'Le quattro squadre dal vivo',season:'Calendario Topina',env:'Partite e difese',profiles:'Dossier giocatori'};
 const vw=v=>document.getElementById('view-'+v);
@@ -265,7 +266,7 @@ window.DWR_RENDER=render;
 window.DWR_CURBLOCK=()=>curPage;
 window.DWR_PAGES=()=>[...Object.entries(PAGES).map(([k,p])=>[k,p.label]),['console','Sala live'],...Object.entries(PAGES).flatMap(([k,p])=>p.secs.concat(p.more).filter(v=>!PAGES[v]).map(v=>[v,NAMES[v]+' · '+p.label]))];
 /* indirizzi delle pagine tolte: portano a chi risponde alla stessa domanda */
-const OLD={oggi:'schiero',lineups:'live',calendar:'season',calendario:'season',units:'matchup',myteam:'matchup',compare:'startsit',players:'profiles',signals:'profiles',without:'nflmap',nflteams:'nflmap',nflleague:'nflmap',schedule:'nflmap',
+const OLD={oggi:'schiero',lineups:'live',calendar:'season',calendario:'season',units:'matchup',myteam:'matchup',compare:'startsit',signals:'profiles',without:'nflmap',nflteams:'nflmap',nflleague:'nflmap',schedule:'nflmap',
   trades:'market',lgstat:'teams',campionato:'teams',review:'teams',history:'archivio',memo:'album',list27:'value',scarcity:'value',wins:'prep'};
 function setView(v,keep){
   v=OLD[v]||v;
