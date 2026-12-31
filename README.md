@@ -128,6 +128,10 @@ Il router è in `web/parts/p10_js2.html`: `PAGES` elenca le sezioni (`view-{id}`
 schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#waiver`…) aprono la
 pagina e scorrono fin lì; quelli delle pagine tolte (`OLD`) portano alla sezione che le sostituisce.
 
+**Infortuni nel grafico dei punti** (`scripts/injury_marks.py`): INF, Q, ✓ e OUT vengono dal testo delle giocate
+e dalle notizie ESPN, con l'ora tradotta in minuto di gioco. Le stesse regole stanno in `web/live.js` per il
+sito senza server: vanno cambiate insieme.
+
 **Perché di ogni libero** (`web/parts/pZ_moves.html`, `window.DWR_WHY`): chi propone un giocatore da
 prendere passa da qui, così il motivo c'è sempre ed è lo stesso ovunque.
 

@@ -187,7 +187,37 @@ function renderTeams(){
 
 /* --- curva dei punti durante la partita, dal play-by-play --- */
 const CURVES=()=>window.TOPINA.curves||{};
-const hasCurve=(id,w)=>{const c=CURVES()[String(id)],k=String(w||TWK());return !!(c&&c[k]&&c[k].length)};
+const curveOf=(id,w)=>{const c=(CURVES()[String(id)]||{})[String(w)]||[];return c.length?c:hurtOf(id,w).length?[[0,0]]:[]};   // chi si fa male prima di fare punti resta a zero, ma si vede
+const hasCurve=(id,w)=>curveOf(id,w||TWK()).length>0;
+/* --- infortuni in partita (scripts/injury_marks.py): inj, ret, seen, q, out --- */
+const sqz=s=>s.replace(/ (?:Jr|Sr|II|III|IV)\.?$/,'').toLowerCase().replace(/[^a-z]/g,'');
+let HL=null,HM=null;
+function hurtNow(){                     // giornata in corso: nomi delle giocate abbinati ai giocatori
+  const L=TOP.hurtLive;if(!L)return new Map();if(HL===L)return HM;
+  const m=new Map(),by=new Map();
+  (L.hurt||[]).forEach(([t,n,sec,k])=>{const i=n.indexOf('.'),f=sqz(n.slice(0,i)),l=sqz(n.slice(i+1)),key=t+n;
+    if(!by.has(key)){const c=POOL.filter(p=>{const a=p.name.split(' ');return p.nfl===t&&sqz(a[0]).startsWith(f)&&sqz(a.slice(1).join(' '))===l});by.set(key,c.length===1?c[0].id:null)}
+    const id=by.get(key);if(id!=null)(m.get(id)||m.set(id,[]).get(id)).push([sec,k])});
+  const o=new Map();
+  m.forEach((ev,id)=>{const T=(L.touch||{})[String(id)]||[],r=[];let h=null;
+    ev.sort((a,b)=>a[0]-b[0]).forEach(([s,k])=>{if(k==='inj'){if(h==null||s>h){r.push([s,'inj']);h=s}}else if(h!=null){r.push([s,'ret']);h=null}});
+    o.set(id,r.flatMap((x,i)=>{if(x[1]!=='inj')return[x];const nx=i+1<r.length?r[i+1][0]:1e9,t=T.filter(s=>s>x[0]&&s<nx);return t.length?[x,[Math.min(...t),'seen']]:[x]}))});
+  Object.entries(L.news||{}).forEach(([id,l])=>{o.set(+id,(o.get(+id)||[]).concat(l).sort((a,b)=>a[0]-b[0]))});
+  HL=L;HM=o;return o}
+function hurtOf(id,w){return +w===WK?hurtNow().get(+id)||[]:((TOP.hurt||{})[String(id)]||{})[String(w)]||[]}
+/* cosa disegnare: end è il minuto a cui è arrivata la partita, over se è finita */
+function hurtMarks(id,w,end,over){
+  const M=hurtOf(id,w);let inj=null,off=null,last=null;const out=[];
+  M.forEach(([s,k,tx])=>{const m=Math.floor(s/60);
+    if(k==='inj'){inj=s;off=null;out.push(last={s,k:'inj',t:`Infortunio al ${m}'`})}
+    else if(k==='q'){out.push({s,k:'q',t:`In dubbio per il rientro (${m}')`,n:tx})}
+    else if(k==='out'){off=inj!=null?inj:s;out.push(last={s,k:'out',t:`Fuori per il resto della partita (${m}')`,n:tx})}
+    else if(inj!=null){out.push({s,k:'ret',t:k==='ret'?`Rientrato al ${m}'`:`Di nuovo in campo: prima giocata al ${m}'`});inj=null;off=null}});
+  // infortunio senza rientro in una partita finita: non è più tornato
+  if(inj!=null&&!out.some(o=>o.k==='out'&&o.s>=inj)&&over){off=inj;last.k='out';last.t=`Infortunio al ${Math.floor(inj/60)}', nessun rientro annunciato e nessuna giocata dopo`}
+  const stat=off!=null?`infortunato al ${Math.floor(off/60)}', non rientrato`:inj!=null?`infortunato al ${Math.floor(inj/60)}'${out.some(o=>o.k==='q'&&o.s>=inj)?', in dubbio':', si aspetta'}`:out.length?'infortunato, poi rientrato':'';
+  return{out,off,stat,bad:off!=null}}
+const HB={inj:['INF','#F5A524','#111'],q:['Q','#F2D82E','#111'],out:['OUT','#E5484D','#fff'],ret:['✓','#2FBF71','#0A0E13']};
 let SEL=[];
 const SELCOL=['#3CC7F5','#F2D82E','#34D399','#F47272','#F4A63B','#BFA8FB','#8FD0C4','#E88BC0','#9AA8BA'];
 const COLID=new Map();      // ogni giocatore tiene il suo colore anche se ne togli altri
@@ -212,7 +242,7 @@ function toggleTeam(tid){
 function curveChart(){
   const wrap=$('#tm-chart');if(!wrap)return;
   const wk=TWK(), live=wk===WK, gst=live?GSTATE():{};
-  const sel=SEL.map(id=>({id,p:POOL.find(x=>x.id===id),c:(CURVES()[String(id)]||{})[String(wk)]||[]})).filter(x=>x.c.length);
+  const sel=SEL.map(id=>({id,p:POOL.find(x=>x.id===id),c:curveOf(id,wk)})).filter(x=>x.c.length);
   const any=Object.values(LINEUPS(wk)).flat().some(r=>hasCurve(r.id,wk));   // qualcuno ha già una curva in questa giornata?
   const ks=live?Object.values(gst).map(s=>s.kick).filter(Boolean).sort():[];
   const kick=ks.length?new Date(ks[0]).toLocaleString('it-IT',{weekday:'long',hour:'2-digit',minute:'2-digit'}):'';
@@ -222,14 +252,15 @@ function curveChart(){
     :!any?`Giornata ${wk}: nessuna giocata ancora${kick?', si comincia '+kick:''}`
     :SEL.length?(live?'I giocatori scelti non hanno ancora fatto punti':'Nessuna giocata registrata per i giocatori scelti')
     :'Nessun giocatore selezionato: clicca un punteggio, o il nome di una squadra';
+  function hurtOf_(s){const gs=gst[s.p?s.p.nfl:'']||{},over=!live||gs.state==='post';return hurtMarks(s.id,wk,gs.el||3600,over)}
   const lw=LINEUPS(wk);
   const official=id=>{for(const t in lw){const r=lw[t].find(x=>x.id===id);if(r)return r.act}return null};
   $('#tm-chart-lg').innerHTML=sel.map((s,i)=>{
       const st=(gst[s.p?s.p.nfl:'']||{});
       const mine=s.c[s.c.length-1][1], off=official(s.id);
       const gap=off!=null&&Math.abs(off-mine)>=0.5;
-      return`<span class="cl" data-cid="${s.id}"><button data-cf="${s.id}" aria-pressed="${FOC===s.id}" title="metti in evidenza"><i style="background:${curveCol(s.id)}"></i>${esc(s.p?s.p.name:s.id)}</button> ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}<button class="cx" data-cx="${s.id}" aria-label="Togli ${esc(s.p?s.p.name:'')} dal grafico" title="togli dal grafico">×</button></span>`}).join('')
-    +'<span style="color:#5C6874">pallini grandi: touchdown · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
+      return`<span class="cl" data-cid="${s.id}"><button data-cf="${s.id}" aria-pressed="${FOC===s.id}" title="metti in evidenza"><i style="background:${curveCol(s.id)}"></i>${esc(s.p?s.p.name:s.id)}</button> ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${(h=>h.stat?` <b class="hs${h.bad?' bad':''}">${h.stat}</b>`:'')(hurtOf_(s))}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}<button class="cx" data-cx="${s.id}" aria-label="Togli ${esc(s.p?s.p.name:'')} dal grafico" title="togli dal grafico">×</button></span>`}).join('')
+    +'<span style="color:#5C6874">pallini grandi: touchdown · INF infortunio · Q in dubbio · ✓ rientrato · OUT non è più rientrato, da lì la linea è a puntini · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
   const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?(W<600?340:460):130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
   const maxY=Math.max(12,...sel.flatMap(s=>s.c.map(e=>e[1])))*1.1;
   const maxX=Math.max(3600,...sel.flatMap(s=>s.c.map(e=>e[0])));
@@ -246,6 +277,7 @@ function curveChart(){
     g+=`<text x="${W/2}" y="${H/2}" fill="#4F5C6B" font-size="12" text-anchor="middle">${any?'Clicca un punteggio, o il nome di una squadra, per disegnare le partite':'Le curve compaiono quando iniziano le partite. Con ◀ in alto vedi le giornate passate'}</text>`;
   }
   const labels=[],ser=[];
+  const HMK=new Map(sel.map(s=>[s.id,hurtOf_(s)]));let badges='';const PB=[];
   if(FOC!=null&&!sel.some(s=>s.id===FOC))FOC=null;
   const key=wk+':'+sel.map(s=>s.id).join(),fresh=key!==DRAWN;DRAWN=key;   // l'animazione parte solo quando cambia la scelta, non a ogni aggiornamento
   sel.forEach((s,i)=>{
@@ -255,8 +287,9 @@ function curveChart(){
     // la linea si ferma al minuto di gioco: se la partita è in corso non arriva al 60'
     const end=gs.state==='in'&&gs.el?Math.max(gs.el,s.c[s.c.length-1][0]):maxX;
     let d=`M${L} ${y(0).toFixed(1)}`,prev=0;
+    const hk=HMK.get(s.id),stop=hk.off!=null?Math.max(hk.off,s.c[s.c.length-1][0]):null;   // da qui non ha più giocato
     s.c.forEach(e=>{d+=` L${x(e[0]).toFixed(1)} ${y(prev).toFixed(1)} L${x(e[0]).toFixed(1)} ${y(e[1]).toFixed(1)}`;prev=e[1]});
-    d+=` L${x(end).toFixed(1)} ${y(prev).toFixed(1)}`;
+    d+=` L${x(stop!=null?Math.min(stop,end):end).toFixed(1)} ${y(prev).toFixed(1)}`;
     const st=(gst[s.p?s.p.nfl:'']||{}).state;
     g+=`<g class="cv" data-cid="${s.id}"><path d="${d}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke"/><path${st==='pre'||!fresh?'':' class="drawline" pathLength="2400"'} d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${st==='pre'?' stroke-dasharray="5 4" opacity=".7"':''}/>`;
     s.c.forEach((e,j)=>{
@@ -265,8 +298,16 @@ function curveChart(){
       g+=`<circle cx="${x(e[0]).toFixed(1)}" cy="${y(e[1]).toFixed(1)}" r="${big?5:2.8}" fill="${col}" stroke="${big?'#0A0E13':'none'}" stroke-width="1.5"/>`;
     });
     const last=s.c[s.c.length-1];
+    if(stop!=null&&stop<end)g+=`<line x1="${x(stop).toFixed(1)}" y1="${y(last[1]).toFixed(1)}" x2="${x(end).toFixed(1)}" y2="${y(last[1]).toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="2 6" opacity=".55"/>`;
+    /* i segni stanno sopra la linea; se due sono vicini il secondo sale */
+    {const val=q=>{let v=0;s.c.forEach(e=>{if(e[0]<=q)v=e[1]});return v};
+      badges+=`<g class="cv" data-cid="${s.id}">`+hk.out.map(o=>{const [t,bg,fg]=HB[o.k],w=t.length*6.6+9,X=x(o.s),Y=y(val(o.s));let by=Math.max(T+8,Y-19);
+        for(let n=0;n<12&&PB.some(b=>Math.abs(b.x-X)<(b.w+w)/2+2&&Math.abs(b.y-by)<17);n++)by=by-17<T+6?by+34+17*n:by-17;
+        PB.push({x:X,y:by,w});o.v=val(o.s);
+        return`<line x1="${X.toFixed(1)}" y1="${Y.toFixed(1)}" x2="${X.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${bg}" stroke-width="1.3"/><g class="hb"><rect x="${(X-w/2).toFixed(1)}" y="${(by-7.5).toFixed(1)}" width="${w.toFixed(1)}" height="15" rx="7.5" fill="${bg}" stroke="${col}" stroke-width="1.6"/><text x="${X.toFixed(1)}" y="${(by+3.4).toFixed(1)}" fill="${fg}" font-size="9.5" font-weight="700" text-anchor="middle">${t}</text></g>`}).join('')+'</g>';
+      hk.out.forEach((o,i)=>{const b=PB[PB.length-hk.out.length+i];o.bx=b.x;o.by=b.y})}
     if(gs.state==='in')g+=`<circle cx="${x(end).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="4" fill="#0A0E13" stroke="${col}" stroke-width="2"/>`;
-    g+='</g>';ser.push({id:s.id,col,end,c:s.c,name:s.p?s.p.name:String(s.id)});
+    g+='</g>';ser.push({id:s.id,hk,col,end,c:s.c,name:s.p?s.p.name:String(s.id)});
     labels.push({id:s.id,y:y(last[1]),ex:x(end),ey:y(last[1]),col,
       txt:window.DWR_LAST(s.p?s.p.name:'')});
   });
@@ -281,7 +322,7 @@ function curveChart(){
     g+=`<g class="cv" data-cid="${l.id}"><line x1="${l.ex.toFixed(1)}" y1="${l.ey.toFixed(1)}" x2="${(W-R+2).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${l.col}" stroke-width="1" opacity=".45"/>`;
     g+=`<text x="${(W-R+6).toFixed(1)}" y="${(ly+3.5).toFixed(1)}" fill="${l.col}" font-size="10" font-weight="600">${esc(l.txt)}</text></g>`;
   });
-  wrap.innerHTML=svgEl(W,H,g+'<g id="tm-cross" pointer-events="none"></g>')+`<div class="tt cvt${W<600?' under':''}" id="tm-tip" hidden></div>`;
+  wrap.innerHTML=svgEl(W,H,g+badges+'<g id="tm-cross" pointer-events="none"></g>')+`<div class="tt cvt${W<600?' under':''}" id="tm-tip" hidden></div>`;
   wrap.classList.toggle('on',!!ser.length);
   CH=ser.length?{W,H,L,R,T,B,maxX,x,y,ser}:null;if(!CH)HOV=null;
   focusCurve();cross();
@@ -297,15 +338,18 @@ function cross(){
   if(!CH||!HOV){box.hidden=true;cr.innerHTML='';return}
   const {W,H,T,B,x,y,ser}=CH;let sec=HOV.sec,near=null;
   ser.forEach(s=>{if(FOC!=null&&s.id!==FOC)return;s.c.forEach((e,j)=>{const d=Math.hypot(x(e[0])-HOV.x,y(e[1])-HOV.y);if(d<14&&(!near||d<near.d))near={d,s,e,j}})});
-  if(near)sec=near.e[0];
+  let nh=null;ser.forEach(s=>{if(FOC!=null&&s.id!==FOC)return;s.hk.out.forEach(o=>{const d=Math.min(Math.hypot(o.bx-HOV.x,o.by-HOV.y),Math.hypot(x(o.s)-HOV.x,y(o.v)-HOV.y));if(d<14&&(!nh||d<nh.d))nh={d,s,o}})});
+  if(nh&&near&&(near.s!==nh.s||near.d>nh.d))near=null;
+  if(near)sec=near.e[0];else if(nh)sec=nh.o.s;
   const at=s=>{let i=-1;s.c.forEach((e,j)=>{if(e[0]<=sec)i=j});if(near&&near.s===s)i=near.j;return i};
   const rows=ser.map(s=>({s,i:at(s),out:sec>s.end})).map(r=>({...r,v:r.i<0?0:r.s.c[r.i][1]})).sort((a,b)=>b.v-a.v);
   const X=x(sec);
   cr.innerHTML=`<line x1="${X.toFixed(1)}" y1="${T-6}" x2="${X.toFixed(1)}" y2="${H-B}" stroke="#7C8996" stroke-dasharray="3 3"/>`+
     rows.filter(r=>!r.out&&(FOC==null||r.s.id===FOC)).map(r=>`<circle cx="${X.toFixed(1)}" cy="${y(r.v).toFixed(1)}" r="${near&&near.s===r.s?7:4.5}" fill="${r.s.col}" stroke="#0A0E13" stroke-width="2"/>`).join('');
   const jump=near?near.e[1]-(near.j?near.s.c[near.j-1][1]:0):0,m=Math.floor(sec/60),q=sec>3600?5:Math.min(4,Math.floor(sec/900)+1);
-  box.innerHTML=`<b>${m}' · ${q>4?'supplementari':q+'° quarto'}</b><div class="rs">${rows.map(r=>`<div class="r${near&&near.s===r.s||FOC===r.s.id?' on':''}"><i style="background:${r.s.col}"></i><span>${esc(window.DWR_LAST(r.s.name))}</span><em>${r.out?'—':n1(r.v)}</em></div>`).join('')}</div>`+
-    (near?`<p><b>${esc(near.s.name)}: ${jump>0?'+':''}${n1(jump)}</b>${near.e[2]?esc(near.e[2]):''}${near.e[3]?'<br>'+esc(near.e[3]):''}</p>`:'');
+  box.innerHTML=`<b>${m}' · ${q>4?'supplementari':q+'° quarto'}</b><div class="rs">${rows.map(r=>`<div class="r${near&&near.s===r.s||FOC===r.s.id?' on':''}"><i style="background:${r.s.col}"></i><span>${esc(window.DWR_LAST(r.s.name))}${r.s.hk.off!=null&&sec>=r.s.hk.off?' <b class="hs bad">out</b>':''}</span><em>${r.out?'—':n1(r.v)}</em></div>`).join('')}</div>`+
+    (near?`<p><b>${esc(near.s.name)}: ${jump>0?'+':''}${n1(jump)}</b>${near.e[2]?esc(near.e[2]):''}${near.e[3]?'<br>'+esc(near.e[3]):''}</p>`:'')+
+    (nh?`<p><b>${esc(nh.s.name)}</b>${esc(nh.o.t)}${nh.o.n?'<br><small>'+esc(nh.o.n)+'</small>':''}</p>`:'');
   box.hidden=false;
   if(W<600){box.style.left=box.style.top='';return}   // sul telefono sta sotto il grafico, per non coprirlo
   const wrap=$('#tm-chart'),k=wrap.querySelector('svg').getBoundingClientRect().width/W,px=X*k,w=box.offsetWidth,ww=wrap.clientWidth;

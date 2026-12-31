@@ -145,6 +145,8 @@ def main():
         "dna": traits_as_profiles(d["traits"], d["lineups"]),
         "lg": d["lg"],
         "curves": d.get("curves", {}),
+        "hurt": d.get("hurt", {}),
+        "hurtLive": d.get("hurtLive", {}),
         "gameState": d.get("gameState", {}),
         "games": d.get("games", {}),
         "transactions": d.get("transactions", []),

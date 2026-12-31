@@ -73,6 +73,7 @@
     if (d.own && window.DWR_OWN) window.DWR_OWN(d.own);   // chi è libero cambia durante la settimana
     T.gameState = d.gameState;
     T.games = d.games;
+    if (d.hurtLive) T.hurtLive = d.hurtLive;
     // le curve della giornata sostituiscono solo quella settimana, lo storico resta
     Object.entries(d.curves || {}).forEach(([pid, weeks]) => {
       T.curves[pid] = Object.assign(T.curves[pid] || {}, weeks);
@@ -156,6 +157,55 @@
       }) };
     });
     return curves;
+  }
+
+  /* ---- infortuni in partita: stesse regole di scripts/injury_marks.py ---- */
+  const HURT = /\b([A-Z]{2,3})-(?:\d+-)?([A-Z][A-Za-z']*\.(?:(?:St\.|Van|De|La) )?[A-Za-z'\-]+(?: (?:Jr|Sr|II|III|IV)\b\.?)?) (was injured during|has returned to)/g;
+  const HTEAM = { HST: 'HOU', CLV: 'CLE', BLT: 'BAL', ARZ: 'ARI', LA: 'LAR', WAS: 'WSH', JAC: 'JAX' };
+  const ROLES = ['receiver', 'passer', 'rusher', 'kicker', 'scorer'];
+  const newsKind = (t) => (/ruled out|(?:won't|will not|not expected to) return|out for the (?:rest|remainder)/i.test(t) ? 'out'
+    : /(?:questionable|doubtful) to return/i.test(t) ? 'q' : null);
+  const secOf = (pl) => { const c = (pl.clock || {}).value; return c == null ? null : Math.trunc((((pl.period || {}).number || 1) - 1) * 900 + (900 - c)); };
+  let newsAt = 0;
+
+  async function hurtFrom(sb, week) {
+    const hurt = [], touch = {}, key = 'dwr-injnews-' + week;
+    Object.values(plays).forEach((items) => items.forEach((pl) => {
+      const sec = secOf(pl);
+      if (sec == null) return;
+      (pl.participants || []).forEach((part) => {
+        const m = /\/athletes\/(\d+)/.exec(((part.athlete || {}).$ref) || '');
+        if (m && ROLES.includes(part.type)) (touch[m[1]] = touch[m[1]] || []).push(sec);
+      });
+      for (const m of (pl.text || '').matchAll(HURT)) hurt.push([HTEAM[m[1]] || m[1], m[2], sec, m[3].startsWith('was') ? 'inj' : 'ret']);
+    }));
+    let news = {};
+    try { news = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    const playing = (sb.events || []).some((e) => ((((e.competitions || [{}])[0].status || {}).type) || {}).state === 'in');
+    // ESPN tiene solo l'ultima notizia di ogni giocatore: si conservano quelle già viste
+    if (Object.keys(plays).length && (!newsAt || (playing && Date.now() - newsAt > 60000))) {
+      newsAt = Date.now();
+      try {
+        const walls = {};
+        (sb.events || []).forEach((e) => {
+          const w = (plays[e.id] || []).filter((p) => p.wallclock && secOf(p) != null).map((p) => [Date.parse(p.wallclock), secOf(p)]).sort((a, b) => a[0] - b[0]);
+          if (w.length) ((e.competitions || [{}])[0].competitors || []).forEach((c) => { walls[(c.team || {}).id] = w; });
+        });
+        ((await getJSON(`${SITE}/injuries`)).injuries || []).forEach((team) => {
+          const w = walls[team.id];
+          if (!w) return;
+          (team.injuries || []).forEach((i) => {
+            const text = (i.shortComment || '').slice(0, 160), kind = newsKind(i.shortComment || '');
+            const id = (/\/id\/(\d+)/.exec(JSON.stringify((i.athlete || {}).links || [])) || [])[1], ts = Date.parse(i.date);
+            if (!kind || !id || !(ts >= w[0][0] && ts <= w[w.length - 1][0] + 900000)) return;
+            const l = news[id] = news[id] || [];
+            if (!l.some((x) => x[1] === kind && x[2] === text)) l.push([(w.find((x) => x[0] >= ts) || w[w.length - 1])[1], kind, text]);
+          });
+        });
+        try { localStorage.setItem(key, JSON.stringify(news)); } catch (e) {}
+      } catch (err) { /* senza notizie restano i segni presi dalle giocate */ }
+    }
+    return { hurt, touch, news };
   }
 
   function gameStateFrom(sb) {
@@ -245,6 +295,7 @@
       generatedAt: new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
       week, builtWeek, lineups, rec, own,
       gameState: gameStateFrom(sb), curves: curvesFrom(week), games: gamesFrom(sb, week),
+      hurtLive: await hurtFrom(sb, week),
     };
   }
 

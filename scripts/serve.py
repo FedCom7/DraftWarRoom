@@ -32,6 +32,7 @@ CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events"
 SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 LIVE_TTL = 25          # secondi di cache: la pagina chiede ogni 30
 _cache = {"at": 0, "payload": None}
+_news = {"at": 0}      # ultima lettura delle notizie sugli infortuni
 _final = set()          # partite finite le cui giocate sono già state riscaricate da finite
 _lock = threading.Lock()
 _rebuild = {"running": False}
@@ -85,6 +86,7 @@ def espn_league(views, extra=""):
 def build_live():
     """Ricostruisce la parte che cambia durante la giornata."""
     import build_console as B                     # riusa le stesse funzioni della pipeline
+    import injury_marks as IM
 
     lg = espn_league(["mTeam", "mRoster"])
     week = lg.get("scoringPeriodId") or 1
@@ -134,12 +136,22 @@ def build_live():
         except Exception:                          # una partita che non risponde non ferma il resto
             pass
 
+    # notizie sugli infortuni: a partite in corso una volta al minuto, più una alla partenza
+    playing = any((g or {}).get("state") == "in" for g in B.week_game_state(SEASON, week).values())
+    if B.week_event_ids(week) and (_news["at"] == 0 or playing and time.time() - _news["at"] > 60):
+        _news["at"] = time.time()
+        try:
+            IM.save_news(RAW, week, fetch(f"{SITE}/injuries"), sb)
+        except Exception as err:                   # senza notizie restano i segni presi dalle giocate
+            print(f"  notizie infortuni non disponibili: {err}")
+
     game_state = B.week_game_state(SEASON, week)
     curves, _ = B.espn_curves(week)
     games = B.week_games(SEASON, week)
     return {"generatedAt": datetime.now().isoformat(timespec="seconds"), "week": week,
             "lineups": lineups, "rec": rec, "own": {str(k): v for k, v in roster.items()},
-            "gameState": game_state, "curves": curves, "games": games}
+            "gameState": game_state, "curves": curves, "games": games,
+            "hurtLive": IM.live(RAW, week, B.week_event_ids(week))}
 
 
 def live_payload():

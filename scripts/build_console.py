@@ -17,6 +17,7 @@ import waiver_lab as WL
 import matchup_lab as ML
 import analysis_lab as AN
 import nfl_lab as LB               # noqa: E402
+import injury_marks as IM            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
@@ -1307,6 +1308,8 @@ def main():
     live, _ = espn_curves(week_now)                   # ESPN: anche partite in corso
     for pid, weeks in live.items():
         curves.setdefault(pid, {}).update(weeks)      # la settimana viva arriva da ESPN
+    hurt = IM.add_news(IM.history(rows, num, y, RAW, gsis_to_espn), RAW, week_now)   # infortuni in partita
+    hurt_live = IM.live(RAW, week_now, week_event_ids(week_now))
     game_state = week_game_state(y, week_now)
     games_info = week_games(y, week_now)
     tx = transactions(y)
@@ -1368,6 +1371,8 @@ def main():
         "lg": {"games": games, "rec": rec, "weekly": weekly, "lineups": lineups_now,
                "byWeek": by_week},
         "curves": curves,
+        "hurt": hurt,
+        "hurtLive": hurt_live,
         "gameState": game_state,
         "games": games_info,
         "transactions": tx,
