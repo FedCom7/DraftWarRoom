@@ -190,6 +190,12 @@ const CURVES=()=>window.TOPINA.curves||{};
 const hasCurve=(id,w)=>{const c=CURVES()[String(id)],k=String(w||TWK());return !!(c&&c[k]&&c[k].length)};
 let SEL=[];
 const SELCOL=['#3CC7F5','#F2D82E','#34D399','#F47272','#F4A63B','#BFA8FB','#8FD0C4','#E88BC0','#9AA8BA'];
+const COLID=new Map();      // ogni giocatore tiene il suo colore anche se ne togli altri
+function curveCol(id){
+  for(const k of [...COLID.keys()])if(!SEL.includes(k))COLID.delete(k);
+  if(!COLID.has(id))COLID.set(id,SELCOL.find(c=>![...COLID.values()].includes(c))||SELCOL[0]);
+  return COLID.get(id)}
+let FOC=null,HOV=null,CH=null,DRAWN='';   // giocatore in evidenza, minuto sotto il dito, geometria del grafico, cosa è già disegnato
 const GSTATE=()=>window.TOPINA.gameState||{};
 function toggleCurve(id){
   id=+id;
@@ -222,7 +228,7 @@ function curveChart(){
       const st=(gst[s.p?s.p.nfl:'']||{});
       const mine=s.c[s.c.length-1][1], off=official(s.id);
       const gap=off!=null&&Math.abs(off-mine)>=0.5;
-      return`<span><i style="background:${SELCOL[i%SELCOL.length]}"></i>${esc(s.p?s.p.name:s.id)} · ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}</span>`}).join('')
+      return`<span class="cl" data-cid="${s.id}"><button data-cf="${s.id}" aria-pressed="${FOC===s.id}" title="metti in evidenza"><i style="background:${curveCol(s.id)}"></i>${esc(s.p?s.p.name:s.id)}</button> ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}<button class="cx" data-cx="${s.id}" aria-label="Togli ${esc(s.p?s.p.name:'')} dal grafico" title="togli dal grafico">×</button></span>`}).join('')
     +'<span style="color:#5C6874">pallini grandi: touchdown · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
   const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?(W<600?340:460):130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
   const maxY=Math.max(12,...sel.flatMap(s=>s.c.map(e=>e[1])))*1.1;
@@ -239,9 +245,11 @@ function curveChart(){
   if(!sel.length){
     g+=`<text x="${W/2}" y="${H/2}" fill="#4F5C6B" font-size="12" text-anchor="middle">${any?'Clicca un punteggio, o il nome di una squadra, per disegnare le partite':'Le curve compaiono quando iniziano le partite. Con ◀ in alto vedi le giornate passate'}</text>`;
   }
-  const labels=[];
+  const labels=[],ser=[];
+  if(FOC!=null&&!sel.some(s=>s.id===FOC))FOC=null;
+  const key=wk+':'+sel.map(s=>s.id).join(),fresh=key!==DRAWN;DRAWN=key;   // l'animazione parte solo quando cambia la scelta, non a ogni aggiornamento
   sel.forEach((s,i)=>{
-    const col=SELCOL[i%SELCOL.length];
+    const col=curveCol(s.id);
     // scala a gradini: i punti fantasy arrivano tutti insieme su una giocata
     const gs=gst[s.p?s.p.nfl:'']||{};
     // la linea si ferma al minuto di gioco: se la partita è in corso non arriva al 60'
@@ -250,15 +258,16 @@ function curveChart(){
     s.c.forEach(e=>{d+=` L${x(e[0]).toFixed(1)} ${y(prev).toFixed(1)} L${x(e[0]).toFixed(1)} ${y(e[1]).toFixed(1)}`;prev=e[1]});
     d+=` L${x(end).toFixed(1)} ${y(prev).toFixed(1)}`;
     const st=(gst[s.p?s.p.nfl:'']||{}).state;
-    g+=`<path${st==='pre'?'':' class="drawline"'} d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${st==='pre'?' stroke-dasharray="5 4" opacity=".7"':''}/>`;
+    g+=`<g class="cv" data-cid="${s.id}"><path d="${d}" fill="none" stroke="transparent" stroke-width="16" pointer-events="stroke"/><path${st==='pre'||!fresh?'':' class="drawline" pathLength="2400"'} d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${st==='pre'?' stroke-dasharray="5 4" opacity=".7"':''}/>`;
     s.c.forEach((e,j)=>{
       const jump=e[1]-(j?s.c[j-1][1]:0);
       const big=jump>=4;
-      g+=`<circle cx="${x(e[0]).toFixed(1)}" cy="${y(e[1]).toFixed(1)}" r="${big?5:2.8}" fill="${col}" stroke="${big?'#0A0E13':'none'}" stroke-width="1.5"><title>${esc(s.p?s.p.name:'')} · ${Math.floor(e[0]/60)}' — ${n1(e[1])} punti (${jump>0?'+':''}${n1(jump)})${e[2]?'\n'+esc(e[2]):''}${e[3]?'\n'+esc(e[3]):''}</title></circle>`;
+      g+=`<circle cx="${x(e[0]).toFixed(1)}" cy="${y(e[1]).toFixed(1)}" r="${big?5:2.8}" fill="${col}" stroke="${big?'#0A0E13':'none'}" stroke-width="1.5"/>`;
     });
     const last=s.c[s.c.length-1];
-    if(gs.state==='in')g+=`<circle cx="${x(end).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="4" fill="#0A0E13" stroke="${col}" stroke-width="2"><title>partita in corso · ${esc(gs.detail||'')}</title></circle>`;
-    labels.push({y:y(last[1]),ex:x(end),ey:y(last[1]),col,
+    if(gs.state==='in')g+=`<circle cx="${x(end).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="4" fill="#0A0E13" stroke="${col}" stroke-width="2"/>`;
+    g+='</g>';ser.push({id:s.id,col,end,c:s.c,name:s.p?s.p.name:String(s.id)});
+    labels.push({id:s.id,y:y(last[1]),ex:x(end),ey:y(last[1]),col,
       txt:window.DWR_LAST(s.p?s.p.name:'')});
   });
   /* le etichette si spostano finché non smettono di accavallarsi, e hanno un
@@ -269,11 +278,58 @@ function curveChart(){
   if(over>0)labels.forEach(l=>l.y-=over);
   labels.forEach(l=>{
     const ly=Math.max(T+6,l.y);
-    g+=`<line x1="${l.ex.toFixed(1)}" y1="${l.ey.toFixed(1)}" x2="${(W-R+2).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${l.col}" stroke-width="1" opacity=".45"/>`;
-    g+=`<text x="${(W-R+6).toFixed(1)}" y="${(ly+3.5).toFixed(1)}" fill="${l.col}" font-size="10" font-weight="600">${esc(l.txt)}</text>`;
+    g+=`<g class="cv" data-cid="${l.id}"><line x1="${l.ex.toFixed(1)}" y1="${l.ey.toFixed(1)}" x2="${(W-R+2).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${l.col}" stroke-width="1" opacity=".45"/>`;
+    g+=`<text x="${(W-R+6).toFixed(1)}" y="${(ly+3.5).toFixed(1)}" fill="${l.col}" font-size="10" font-weight="600">${esc(l.txt)}</text></g>`;
   });
-  wrap.innerHTML=svgEl(W,H,g);
+  wrap.innerHTML=svgEl(W,H,g+'<g id="tm-cross" pointer-events="none"></g>')+`<div class="tt cvt${W<600?' under':''}" id="tm-tip" hidden></div>`;
+  wrap.classList.toggle('on',!!ser.length);
+  CH=ser.length?{W,H,L,R,T,B,maxX,x,y,ser}:null;if(!CH)HOV=null;
+  focusCurve();cross();
 }
+/* in evidenza: gli altri si spengono */
+function focusCurve(tmp){
+  const f=tmp!=null?tmp:FOC;
+  document.querySelectorAll('#tm-chart .cv,#tm-chart-lg .cl').forEach(e=>e.classList.toggle('dim',f!=null&&+e.dataset.cid!==f));
+  document.querySelectorAll('#tm-chart-lg [data-cf]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.cf===FOC)))}
+/* riga verticale sul minuto: punti di tutti in quel momento e la giocata più vicina */
+function cross(){
+  const box=$('#tm-tip'),cr=$('#tm-cross');if(!box||!cr)return;
+  if(!CH||!HOV){box.hidden=true;cr.innerHTML='';return}
+  const {W,H,T,B,x,y,ser}=CH;let sec=HOV.sec,near=null;
+  ser.forEach(s=>{if(FOC!=null&&s.id!==FOC)return;s.c.forEach((e,j)=>{const d=Math.hypot(x(e[0])-HOV.x,y(e[1])-HOV.y);if(d<14&&(!near||d<near.d))near={d,s,e,j}})});
+  if(near)sec=near.e[0];
+  const at=s=>{let i=-1;s.c.forEach((e,j)=>{if(e[0]<=sec)i=j});if(near&&near.s===s)i=near.j;return i};
+  const rows=ser.map(s=>({s,i:at(s),out:sec>s.end})).map(r=>({...r,v:r.i<0?0:r.s.c[r.i][1]})).sort((a,b)=>b.v-a.v);
+  const X=x(sec);
+  cr.innerHTML=`<line x1="${X.toFixed(1)}" y1="${T-6}" x2="${X.toFixed(1)}" y2="${H-B}" stroke="#7C8996" stroke-dasharray="3 3"/>`+
+    rows.filter(r=>!r.out&&(FOC==null||r.s.id===FOC)).map(r=>`<circle cx="${X.toFixed(1)}" cy="${y(r.v).toFixed(1)}" r="${near&&near.s===r.s?7:4.5}" fill="${r.s.col}" stroke="#0A0E13" stroke-width="2"/>`).join('');
+  const jump=near?near.e[1]-(near.j?near.s.c[near.j-1][1]:0):0,m=Math.floor(sec/60),q=sec>3600?5:Math.min(4,Math.floor(sec/900)+1);
+  box.innerHTML=`<b>${m}' · ${q>4?'supplementari':q+'° quarto'}</b><div class="rs">${rows.map(r=>`<div class="r${near&&near.s===r.s||FOC===r.s.id?' on':''}"><i style="background:${r.s.col}"></i><span>${esc(window.DWR_LAST(r.s.name))}</span><em>${r.out?'—':n1(r.v)}</em></div>`).join('')}</div>`+
+    (near?`<p><b>${esc(near.s.name)}: ${jump>0?'+':''}${n1(jump)}</b>${near.e[2]?esc(near.e[2]):''}${near.e[3]?'<br>'+esc(near.e[3]):''}</p>`:'');
+  box.hidden=false;
+  if(W<600){box.style.left=box.style.top='';return}   // sul telefono sta sotto il grafico, per non coprirlo
+  const wrap=$('#tm-chart'),k=wrap.querySelector('svg').getBoundingClientRect().width/W,px=X*k,w=box.offsetWidth,ww=wrap.clientWidth;
+  box.style.left=Math.max(0,Math.min(ww-w,px+14+w>ww?px-w-14:px+14))+'px';
+  box.style.top=Math.max(0,Math.min(H*k-box.offsetHeight,HOV.y*k-box.offsetHeight/2))+'px';
+}
+{const w=$('#tm-chart'),pos=e=>{
+    if(!CH)return;const b=w.querySelector('svg').getBoundingClientRect(),k=CH.W/b.width,X=(e.clientX-b.left)*k,Y=(e.clientY-b.top)*k;
+    const sec=Math.max(0,Math.min(CH.maxX,(X-CH.L)/(CH.W-CH.L-CH.R)*CH.maxX));HOV={sec,x:X,y:Y};cross()};
+  w.tabIndex=0;w.setAttribute('aria-label','Punti minuto per minuto: frecce per spostarsi');
+  w.addEventListener('pointermove',pos);w.addEventListener('pointerdown',pos);
+  w.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){HOV=null;cross()}});
+  document.addEventListener('pointerdown',e=>{if(HOV&&!w.contains(e.target)){HOV=null;cross()}});
+  w.addEventListener('click',e=>{const g=e.target.closest('.cv');if(!CH)return;const id=g?+g.dataset.cid:null;FOC=id===FOC?null:id;focusCurve();cross()});
+  w.addEventListener('keydown',e=>{if(!CH)return;
+    if(e.key==='Escape'){HOV=null;FOC=null;focusCurve();cross();return}
+    if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;e.preventDefault();
+    const sec=Math.max(0,Math.min(CH.maxX,(HOV?HOV.sec:0)+(e.key==='ArrowRight'?60:-60)));HOV={sec,x:-99,y:CH.H/2};cross()});
+  const lg=$('#tm-chart-lg');
+  lg.addEventListener('pointerover',e=>{const c=e.target.closest('.cl');if(e.pointerType==='mouse')focusCurve(c?+c.dataset.cid:null)});
+  lg.addEventListener('pointerleave',()=>focusCurve());
+  lg.addEventListener('click',e=>{const x=e.target.closest('[data-cx]'),f=e.target.closest('[data-cf]');
+    if(x){toggleCurve(x.dataset.cx);return}
+    if(f){FOC=+f.dataset.cf===FOC?null:+f.dataset.cf;focusCurve();cross()}})}
 
 function setTmWeek(d){
   const av=WKS(),i=av.indexOf(TWK()),wk=av[Math.min(av.length-1,Math.max(0,(i<0?av.length-1:i)+d))];

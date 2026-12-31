@@ -34,6 +34,25 @@
 .console .emap td.on{box-shadow:inset 0 0 0 2px var(--k-ink)}
 .console .emap td.who{white-space:normal;text-align:left;padding-left:8px;line-height:1.45;background:none}
 .console .emap td.who span[data-pid]{cursor:pointer;white-space:nowrap}
+/* il grafico dei punti minuto per minuto */
+#tm-chart{touch-action:pan-y;outline-offset:4px}
+#tm-chart.on{cursor:crosshair}
+#tm-chart .cv{transition:opacity .15s}
+#tm-chart .cv.dim{opacity:.13}
+#tm-chart-lg .cl.dim{opacity:.45}
+#tm-chart .cvt{position:absolute;z-index:5;pointer-events:none;width:max-content;max-width:min(250px,70vw);white-space:normal;background:#0B1017;border:1px solid #34414F;border-radius:8px;padding:8px 10px;font:12px/1.45 var(--sans);color:var(--k-ink)}
+#tm-chart .cvt[hidden]{display:none}
+#tm-chart .cvt b{display:block}
+#tm-chart .cvt.under{position:static;width:auto;max-width:none;transform:none}
+#tm-chart .cvt.under .rs{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+#tm-chart .cvt .r{display:flex;align-items:center;gap:6px;color:var(--k-muted)}
+#tm-chart .cvt .r.on{color:var(--k-ink);font-weight:600}
+#tm-chart .cvt .r i{width:10px;height:3px;border-radius:2px;flex:none}
+#tm-chart .cvt .r em{margin-left:auto;padding-left:14px;font-style:normal;color:var(--k-ink);font-variant-numeric:tabular-nums}
+#tm-chart .cvt p{margin:6px 0 0;padding-top:6px;border-top:1px solid var(--k-line);font-size:11.5px;overflow-wrap:anywhere}
+.console #tm-chart-lg button{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:3px 0;min-height:0;color:var(--k-ink);font:inherit;cursor:pointer}
+.console #tm-chart-lg button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+.console #tm-chart-lg .cx{color:var(--k-muted);padding:3px 5px;font-size:14px;line-height:1}
 @media (max-width:820px){.console .vs-g{grid-template-columns:minmax(0,1fr)}
   .console .vs-t{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.console .vs-m{grid-column:1/-1;order:3}
   .console .vs-s,.console .vs-s.r{grid-template-columns:minmax(0,1fr)}.console .vs-s>div:has(.n){order:2}.console .vs-t{align-items:start}.console .vs-s .n{font-size:38px}.console .vs-s h3{font-size:19px}}
@@ -52,7 +71,7 @@
   <div class="an-grid tm4" id="tm-grid"></div>
   <div class="chartcard" style="margin:10px 0">
     <h3>Quando hanno fatto i punti</h3>
-    <p class="cn">Tocca il punteggio di un giocatore, o il nome di una squadra. La curva è il totale dei suoi punti lungo i 60 minuti: i gradini grandi sono i touchdown.</p>
+    <p class="cn">Tocca il punteggio di un giocatore, o il nome di una squadra. La curva è il totale dei suoi punti lungo i 60 minuti: i gradini grandi sono i touchdown. Passa sul grafico, o trascina il dito, per leggere i punti di tutti a ogni minuto e la giocata più vicina. Clicca una linea o un nome per metterlo in evidenza.</p>
     <div class="an-bar" style="margin:0 0 10px">
       <span class="sp" id="tm-chart-sel" style="margin-left:0">Nessun giocatore selezionato</span>
       <button id="tm-chart-clear" style="margin-left:auto">Pulisci</button>
