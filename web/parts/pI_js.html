@@ -207,9 +207,14 @@ function curveChart(){
   const wrap=$('#tm-chart');if(!wrap)return;
   const wk=TWK(), live=wk===WK, gst=live?GSTATE():{};
   const sel=SEL.map(id=>({id,p:POOL.find(x=>x.id===id),c:(CURVES()[String(id)]||{})[String(wk)]||[]})).filter(x=>x.c.length);
+  const any=Object.values(LINEUPS(wk)).flat().some(r=>hasCurve(r.id,wk));   // qualcuno ha già una curva in questa giornata?
+  const ks=live?Object.values(gst).map(s=>s.kick).filter(Boolean).sort():[];
+  const kick=ks.length?new Date(ks[0]).toLocaleString('it-IT',{weekday:'long',hour:'2-digit',minute:'2-digit'}):'';
   const waiting=SEL.filter(id=>!hasCurve(id,wk)).length;
   $('#tm-chart-sel').textContent=sel.length
     ?`${sel.length} giocator${sel.length>1?'i':'e'} sul grafico${waiting?` · ${waiting} senza curva (${live?'deve ancora scendere in campo':'nessuna giocata registrata'})`:''}`
+    :!any?`Giornata ${wk}: nessuna giocata ancora${kick?', si comincia '+kick:''}`
+    :SEL.length?(live?'I giocatori scelti non hanno ancora fatto punti':'Nessuna giocata registrata per i giocatori scelti')
     :'Nessun giocatore selezionato: clicca un punteggio, o il nome di una squadra';
   const lw=LINEUPS(wk);
   const official=id=>{for(const t in lw){const r=lw[t].find(x=>x.id===id);if(r)return r.act}return null};
@@ -232,7 +237,7 @@ function curveChart(){
   ['1°','2°','3°','4°'].forEach((q,i)=>{g+=`<text x="${x(900*i+450).toFixed(1)}" y="${T-4}" fill="#4F5C6B" font-size="9" text-anchor="middle">${q} quarto</text>`});
   for(let i=0;i<=3;i++){const v=maxY*i/3;g+=`<line x1="${L}" y1="${y(v).toFixed(1)}" x2="${W-R}" y2="${y(v).toFixed(1)}" stroke="#141C25"/><text x="${L-6}" y="${(y(v)+3).toFixed(1)}" fill="#7C8996" font-size="9" text-anchor="end">${n0(v)}</text>`}
   if(!sel.length){
-    g+=`<text x="${W/2}" y="${H/2}" fill="#4F5C6B" font-size="12" text-anchor="middle">Clicca un punteggio, o il nome di una squadra, per disegnare le partite</text>`;
+    g+=`<text x="${W/2}" y="${H/2}" fill="#4F5C6B" font-size="12" text-anchor="middle">${any?'Clicca un punteggio, o il nome di una squadra, per disegnare le partite':'Le curve compaiono quando iniziano le partite. Con ◀ in alto vedi le giornate passate'}</text>`;
   }
   const labels=[];
   sel.forEach((s,i)=>{
@@ -276,6 +281,11 @@ function setTmWeek(d){
   S2.tmWk=wk===WK?null:wk;      // null = "segui la giornata in corso", anche quando ESPN avanza
   SEL=[];renderTeams();
 }
+/* i clic del grafico: punteggio di un giocatore, nome di una squadra, pulisci */
+$('#tm-grid').addEventListener('click',e=>{
+  const c=e.target.closest('[data-curve]');if(c){e.stopPropagation();toggleCurve(c.dataset.curve);return}
+  const t=e.target.closest('[data-team]');if(t){e.stopPropagation();toggleTeam(+t.dataset.team)}});
+$('#tm-chart-clear').onclick=()=>{SEL=[];renderTeams()};
 $('#tm-wk-prev').onclick=()=>setTmWeek(-1);
 $('#tm-wk-next').onclick=()=>setTmWeek(1);
 $('#tm-sort').onchange=e=>{S2.tmSort=e.target.value;renderTeams()};

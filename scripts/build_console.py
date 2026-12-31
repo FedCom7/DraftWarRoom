@@ -421,7 +421,10 @@ def red_zone(season, week_now):
     espn_rz = defaultdict(lambda: {"tgt": 0, "car": 0, "in10": 0})
     folder = os.path.join(RAW, "espn_plays")
     if os.path.isdir(folder):
+        now = week_event_ids()
         for f in glob.glob(os.path.join(folder, "*.json")):
+            if os.path.splitext(os.path.basename(f))[0] not in now:
+                continue
             for pl in (jload(f).get("items") or []):
                 dist = ((pl.get("start") or {}).get("yardsToEndzone"))
                 if dist is None or dist > 20:
@@ -690,6 +693,20 @@ def play_context(event_id):
     return drives, probs
 
 
+def week_event_ids(week=None):
+    """Id delle partite della giornata in corso, dal tabellone ESPN. La cartella delle giocate
+    conserva anche quelle vecchie: senza questo filtro si sommerebbero tutte le giornate."""
+    path = os.path.join(RAW, "espn_scoreboard.json")
+    if not os.path.exists(path):
+        return set()
+    sb = jload(path)
+    n = (sb.get("week") or {}).get("number")
+    if week is not None and n is not None and int(n) != int(week):
+        return set()
+    return {str(e["id"]) for e in sb.get("events") or []
+            if (((e.get("competitions") or [{}])[0].get("status") or {}).get("type") or {}).get("state") != "pre"}
+
+
 def espn_curves(week):
     """Curve dei punti dal play-by-play ESPN: è l'unica fonte viva a partita in corso.
 
@@ -702,8 +719,11 @@ def espn_curves(week):
         return {}, {}
     events = defaultdict(list)
     meta = {}
+    now = week_event_ids(week)
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         event_id = os.path.splitext(os.path.basename(path))[0]
+        if event_id not in now:
+            continue
         drives, probs = play_context(event_id)
         with open(path, encoding="utf-8") as f:
             items = (json.load(f) or {}).get("items") or []

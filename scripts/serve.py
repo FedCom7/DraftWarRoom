@@ -32,6 +32,7 @@ CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events"
 SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 LIVE_TTL = 25          # secondi di cache: la pagina chiede ogni 30
 _cache = {"at": 0, "payload": None}
+_final = set()          # partite finite le cui giocate sono già state riscaricate da finite
 _lock = threading.Lock()
 _rebuild = {"running": False}
 BUNDLE = os.path.join(ROOT, "data", "build", "console-assets", "bundle.json")
@@ -120,13 +121,16 @@ def build_live():
             continue
         eid = e["id"]
         dest = os.path.join(RAW, "espn_plays", f"{eid}.json")
-        # una partita finita non cambia più: le sue giocate si riscaricano una volta sola
-        if state == "post" and os.path.exists(dest):
+        # una partita finita non cambia più: si riscarica una volta sola, ma da finita
+        # (il file che c'è già può essersi fermato a metà partita)
+        if state == "post" and eid in _final and os.path.exists(dest):
             continue
         try:
             plays = fetch(f"{CORE}/{eid}/competitions/{eid}/plays?limit=400")
             with open(dest, "w", encoding="utf-8") as f:
                 json.dump(plays, f)
+            if state == "post":
+                _final.add(eid)
         except Exception:                          # una partita che non risponde non ferma il resto
             pass
 

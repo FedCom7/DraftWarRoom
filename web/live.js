@@ -94,6 +94,7 @@
   const ab = (t) => ABBR[t] || t;
   const rnd = (v) => (v == null ? null : Math.round(v * 10) / 10);
   const plays = {};          // id partita -> giocate; una partita finita si scarica una volta sola
+  const finals = new Set();  // partite riscaricate da finite: prima la copia può essersi fermata a metà
   let builtWeek = null;      // la giornata dei dati statici pubblicati
 
   const getJSON = async (url) => {
@@ -229,12 +230,13 @@
     });
 
     const sb = await getJSON(`${SITE}/scoreboard?dates=${season}&seasontype=2&week=${week}`);
-    if (week !== builtWeek) Object.keys(plays).forEach((k) => delete plays[k]);
+    if (week !== builtWeek) { Object.keys(plays).forEach((k) => delete plays[k]); finals.clear(); }
     await Promise.all((sb.events || []).map(async (e) => {
       const state = ((((e.competitions || [{}])[0].status || {}).type) || {}).state;
-      if (state === 'pre' || (state === 'post' && plays[e.id])) return;
+      if (state === 'pre' || (state === 'post' && finals.has(e.id))) return;
       try {
         plays[e.id] = (await getJSON(`${CORE}/${e.id}/competitions/${e.id}/plays?limit=400`)).items || [];
+        if (state === 'post') finals.add(e.id);
       } catch (err) { /* una partita che non risponde non ferma il resto */ }
     }));
 
