@@ -189,7 +189,7 @@ function renderTeams(){
 const CURVES=()=>window.TOPINA.curves||{};
 const curveOf=(id,w)=>{const c=(CURVES()[String(id)]||{})[String(w)]||[];return c.length?c:hurtOf(id,w).length?[[0,0]]:[]};   // chi si fa male prima di fare punti resta a zero, ma si vede
 const hasCurve=(id,w)=>curveOf(id,w||TWK()).length>0;
-/* --- infortuni in partita (scripts/injury_marks.py): inj, ret, seen, q, out --- */
+/* --- infortuni in partita (scripts/injury_marks.py): inj, ret, seen dalle giocate; ninj, nq, nret, nout dalle notizie --- */
 const sqz=s=>s.replace(/ (?:Jr|Sr|II|III|IV)\.?$/,'').toLowerCase().replace(/[^a-z]/g,'');
 let HL=null,HM=null;
 function hurtNow(){                     // giornata in corso: nomi delle giocate abbinati ai giocatori
@@ -198,24 +198,34 @@ function hurtNow(){                     // giornata in corso: nomi delle giocate
   (L.hurt||[]).forEach(([t,n,sec,k])=>{const i=n.indexOf('.'),f=sqz(n.slice(0,i)),l=sqz(n.slice(i+1)),key=t+n;
     if(!by.has(key)){const c=POOL.filter(p=>{const a=p.name.split(' ');return p.nfl===t&&sqz(a[0]).startsWith(f)&&sqz(a.slice(1).join(' '))===l});by.set(key,c.length===1?c[0].id:null)}
     const id=by.get(key);if(id!=null)(m.get(id)||m.set(id,[]).get(id)).push([sec,k])});
+  Object.entries(L.news||{}).forEach(([id,l])=>m.set(+id,(m.get(+id)||[]).concat(l)));
   const o=new Map();
-  m.forEach((ev,id)=>{const T=(L.touch||{})[String(id)]||[],r=[];let h=null;
-    ev.sort((a,b)=>a[0]-b[0]).forEach(([s,k])=>{if(k==='inj'){if(h==null||s>h){r.push([s,'inj']);h=s}}else if(h!=null){r.push([s,'ret']);h=null}});
-    o.set(id,r.flatMap((x,i)=>{if(x[1]!=='inj')return[x];const nx=i+1<r.length?r[i+1][0]:1e9,t=T.filter(s=>s>x[0]&&s<nx);return t.length?[x,[Math.min(...t),'seen']]:[x]}))});
-  Object.entries(L.news||{}).forEach(([id,l])=>{o.set(+id,(o.get(+id)||[]).concat(l).sort((a,b)=>a[0]-b[0]))});
+  m.forEach((ev,id)=>{const T=(L.touch||{})[String(id)]||[];ev.sort((a,b)=>a[0]-b[0]);   // come with_seen in injury_marks.py
+    o.set(id,ev.flatMap((x,i)=>{if(x[1]==='ret'||x[1]==='nret')return[x];const nx=i+1<ev.length?ev[i+1][0]:1e9,t=T.filter(s=>s>x[0]&&s<nx);return t.length?[x,[Math.min(...t),'seen']]:[x]}))});
   HL=L;HM=o;return o}
 function hurtOf(id,w){return +w===WK?hurtNow().get(+id)||[]:((TOP.hurt||{})[String(id)]||{})[String(w)]||[]}
-/* cosa disegnare: end è il minuto a cui è arrivata la partita, over se è finita */
-function hurtMarks(id,w,end,over){
-  const M=hurtOf(id,w);let inj=null,off=null,last=null;const out=[];
-  M.forEach(([s,k,tx])=>{const m=Math.floor(s/60);
-    if(k==='inj'){inj=s;off=null;out.push(last={s,k:'inj',t:`Infortunio al ${m}'`})}
-    else if(k==='q'){out.push({s,k:'q',t:`In dubbio per il rientro (${m}')`,n:tx})}
-    else if(k==='out'){off=inj!=null?inj:s;out.push(last={s,k:'out',t:`Fuori per il resto della partita (${m}')`,n:tx})}
-    else if(inj!=null){out.push({s,k:'ret',t:k==='ret'?`Rientrato al ${m}'`:`Di nuovo in campo: prima giocata al ${m}'`});inj=null;off=null}});
+/* Dai segni grezzi a quelli da disegnare. Le notizie (n…) escono qualche minuto dopo le giocate: se nel frattempo
+   il giocatore è già rientrato spiegano l'infortunio di prima, non ne aprono uno nuovo. over: partita finita */
+function hurtMarks(id,w,over){
+  const LAG=480,out=[],min=s=>Math.floor(s/60)+"'";let inj=null,off=null,ret=null,li=null,solo=false;
+  const note=(o,tx)=>{if(o&&tx&&!(o.n||[]).includes(tx))(o.n=o.n||[]).push(tx)},add=(s,k,t,tx)=>{const o={s,k,t};note(o,tx);out.push(o);return o};
+  hurtOf(id,w).forEach(([s,k,tx])=>{const late=ret!=null&&s-ret<=LAG;
+    if(k==='inj'||k==='ninj'){
+      if(inj!=null||off!=null||(k==='ninj'&&late)){note(li,tx);return}
+      inj=s;li=add(s,'inj',k==='inj'?`Infortunio al ${min(s)}`:`Infortunio, notizia al ${min(s)}`,tx)}
+    else if(k==='nq'){if(off!=null||inj==null&&late){note(li,tx);return}
+      if(inj==null)inj=s;add(s,'q',`In dubbio per il rientro, notizia al ${min(s)}`,tx)}
+    else if(k==='nout'){if(off!=null){note(li,tx);return}
+      solo=inj==null;off=solo?s:inj;li=add(s,'out',`Fuori per il resto della partita, notizia al ${min(s)}`,tx);inj=null}
+    else{const op=inj!=null||off!=null;
+      if(!op&&(k==='seen'||k==='ret'||ret!=null&&s-ret<=LAG)){if(k==='nret')note(out.filter(o=>o.k==='ret').pop(),tx);return}
+      add(s,'ret',k==='seen'?`Di nuovo in campo: prima giocata al ${min(s)}`:k==='nret'?`Rientrato, notizia al ${min(s)}`:`Rientrato al ${min(s)}`,tx);inj=null;off=null;ret=s}});
   // infortunio senza rientro in una partita finita: non è più tornato
-  if(inj!=null&&!out.some(o=>o.k==='out'&&o.s>=inj)&&over){off=inj;last.k='out';last.t=`Infortunio al ${Math.floor(inj/60)}', nessun rientro annunciato e nessuna giocata dopo`}
-  const stat=off!=null?`infortunato al ${Math.floor(off/60)}', non rientrato`:inj!=null?`infortunato al ${Math.floor(inj/60)}'${out.some(o=>o.k==='q'&&o.s>=inj)?', in dubbio':', si aspetta'}`:out.length?'infortunato, poi rientrato':'';
+  const q=out.length&&out[out.length-1].k==='q';
+  if(inj!=null&&over){off=inj;const o=out[out.length-1];
+    if(o.k==='q')add(o.s,'out','Fino alla fine nessun rientro annunciato e nessuna giocata dopo');
+    else{o.k='out';o.t+=', poi nessun rientro annunciato e nessuna giocata'}}
+  const stat=off!=null&&solo?`fuori dal ${min(off)}`:off!=null?`infortunato al ${min(off)}, non rientrato`:inj!=null?`infortunato al ${min(inj)}${q?', in dubbio':', si aspetta'}`:out.length?'infortunato, poi rientrato':'';
   return{out,off,stat,bad:off!=null}}
 const HB={inj:['INF','#F5A524','#111'],q:['Q','#F2D82E','#111'],out:['OUT','#E5484D','#fff'],ret:['✓','#2FBF71','#0A0E13']};
 let SEL=[];
@@ -252,7 +262,7 @@ function curveChart(){
     :!any?`Giornata ${wk}: nessuna giocata ancora${kick?', si comincia '+kick:''}`
     :SEL.length?(live?'I giocatori scelti non hanno ancora fatto punti':'Nessuna giocata registrata per i giocatori scelti')
     :'Nessun giocatore selezionato: clicca un punteggio, o il nome di una squadra';
-  function hurtOf_(s){const gs=gst[s.p?s.p.nfl:'']||{},over=!live||gs.state==='post';return hurtMarks(s.id,wk,gs.el||3600,over)}
+  function hurtOf_(s){const gs=gst[s.p?s.p.nfl:'']||{},over=!live||gs.state==='post';return hurtMarks(s.id,wk,over)}
   const lw=LINEUPS(wk);
   const official=id=>{for(const t in lw){const r=lw[t].find(x=>x.id===id);if(r)return r.act}return null};
   $('#tm-chart-lg').innerHTML=sel.map((s,i)=>{
@@ -260,7 +270,7 @@ function curveChart(){
       const mine=s.c[s.c.length-1][1], off=official(s.id);
       const gap=off!=null&&Math.abs(off-mine)>=0.5;
       return`<span class="cl" data-cid="${s.id}"><button data-cf="${s.id}" aria-pressed="${FOC===s.id}" title="metti in evidenza"><i style="background:${curveCol(s.id)}"></i>${esc(s.p?s.p.name:s.id)}</button> ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${(h=>h.stat?` <b class="hs${h.bad?' bad':''}">${h.stat}</b>`:'')(hurtOf_(s))}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}<button class="cx" data-cx="${s.id}" aria-label="Togli ${esc(s.p?s.p.name:'')} dal grafico" title="togli dal grafico">×</button></span>`}).join('')
-    +'<span style="color:#5C6874">pallini grandi: touchdown · INF infortunio · Q in dubbio · ✓ rientrato · OUT non è più rientrato, da lì la linea è a puntini · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
+    +'<span style="color:#5C6874">pallini grandi: touchdown · INF infortunio · Q in dubbio · ✓ rientrato · OUT non è più rientrato, da lì la linea è a puntini · tratteggio: partita non iniziata · le notizie arrivano qualche minuto dopo il fatto · la curva è ricostruita dalle giocate</span>';
   const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?(W<600?340:460):130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
   const maxY=Math.max(12,...sel.flatMap(s=>s.c.map(e=>e[1])))*1.1;
   const maxX=Math.max(3600,...sel.flatMap(s=>s.c.map(e=>e[0])));
@@ -349,7 +359,7 @@ function cross(){
   const jump=near?near.e[1]-(near.j?near.s.c[near.j-1][1]:0):0,m=Math.floor(sec/60),q=sec>3600?5:Math.min(4,Math.floor(sec/900)+1);
   box.innerHTML=`<b>${m}' · ${q>4?'supplementari':q+'° quarto'}</b><div class="rs">${rows.map(r=>`<div class="r${near&&near.s===r.s||FOC===r.s.id?' on':''}"><i style="background:${r.s.col}"></i><span>${esc(window.DWR_LAST(r.s.name))}${r.s.hk.off!=null&&sec>=r.s.hk.off?' <b class="hs bad">out</b>':''}</span><em>${r.out?'—':n1(r.v)}</em></div>`).join('')}</div>`+
     (near?`<p><b>${esc(near.s.name)}: ${jump>0?'+':''}${n1(jump)}</b>${near.e[2]?esc(near.e[2]):''}${near.e[3]?'<br>'+esc(near.e[3]):''}</p>`:'')+
-    (nh?`<p><b>${esc(nh.s.name)}</b>${esc(nh.o.t)}${nh.o.n?'<br><small>'+esc(nh.o.n)+'</small>':''}</p>`:'');
+    (nh?`<p><b>${esc(nh.s.name)}</b>${esc(nh.o.t)}${(nh.o.n||[]).slice(0,3).map(t=>'<br><small>'+esc(t)+'</small>').join('')}</p>`:'');
   box.hidden=false;
   if(W<600){box.style.left=box.style.top='';return}   // sul telefono sta sotto il grafico, per non coprirlo
   const wrap=$('#tm-chart'),k=wrap.querySelector('svg').getBoundingClientRect().width/W,px=X*k,w=box.offsetWidth,ww=wrap.clientWidth;

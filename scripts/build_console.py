@@ -1308,8 +1308,9 @@ def main():
     live, _ = espn_curves(week_now)                   # ESPN: anche partite in corso
     for pid, weeks in live.items():
         curves.setdefault(pid, {}).update(weeks)      # la settimana viva arriva da ESPN
-    hurt = IM.add_news(IM.history(rows, num, y, RAW, gsis_to_espn), RAW, week_now)   # infortuni in partita
-    hurt_live = IM.live(RAW, week_now, week_event_ids(week_now))
+    hurt = IM.history(rows, num, y, RAW, gsis_to_espn)   # infortuni in partita
+    sb_now = os.path.join(RAW, "espn_scoreboard.json")
+    hurt_live = IM.live(RAW, jload(sb_now) if week_event_ids(week_now) else {})
     game_state = week_game_state(y, week_now)
     games_info = week_games(y, week_now)
     tx = transactions(y)

@@ -240,6 +240,10 @@ def main():
         save(name, get(f"https://api.sleeper.com/stats/nfl/{y}/{wk}?season_type=regular",
                        headers={"User-Agent": "curl/8.4.0"}), f"statistiche Sleeper sett. {wk}")
         mark(name, week_now)
+    import injury_marks as IM
+    who = IM.league_players(RAW)
+    n = IM.update_news(RAW, who, lambda u: json.loads(get(u, ua=False, timeout=30)))
+    print(f"  notizie sugli infortuni: {n}/{len(who)} giocatori")
     save("dp_playerids.csv",
          get("https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv"),
          "crosswalk ID")

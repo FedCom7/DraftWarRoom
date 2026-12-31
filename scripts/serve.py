@@ -32,7 +32,7 @@ CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events"
 SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl"
 LIVE_TTL = 25          # secondi di cache: la pagina chiede ogni 30
 _cache = {"at": 0, "payload": None}
-_news = {"at": 0}      # ultima lettura delle notizie sugli infortuni
+_news = {"at": 0, "playing": False}      # ultima lettura delle notizie sugli infortuni
 _final = set()          # partite finite le cui giocate sono già state riscaricate da finite
 _lock = threading.Lock()
 _rebuild = {"running": False}
@@ -90,6 +90,7 @@ def build_live():
 
     lg = espn_league(["mTeam", "mRoster"])
     week = lg.get("scoringPeriodId") or 1
+    squad = {}                        # id giocatore -> nome, squadra NFL, acciaccato
     lineups, roster = {}, {}          # roster: id giocatore -> squadra, adesso
     for t in lg["teams"]:
         rows = []
@@ -97,6 +98,7 @@ def build_live():
             roster[e["playerId"]] = t["id"]
             pl = ((e.get("playerPoolEntry") or {}).get("player") or {})
             stats = pl.get("stats") or []
+            squad[e["playerId"]] = (pl.get("fullName") or "", pl.get("proTeamId"), pl.get("injuryStatus") not in (None, "ACTIVE", "NORMAL"))
             pick = lambda src: next((s.get("appliedTotal") for s in stats
                                      if s.get("scoringPeriodId") == week and s.get("statSourceId") == src), None)
             rows.append({"id": e["playerId"], "slot": B.SLOT.get(e.get("lineupSlotId"), "?"),
@@ -136,14 +138,12 @@ def build_live():
         except Exception:                          # una partita che non risponde non ferma il resto
             pass
 
-    # notizie sugli infortuni: a partite in corso una volta al minuto, più una alla partenza
-    playing = any((g or {}).get("state") == "in" for g in B.week_game_state(SEASON, week).values())
-    if B.week_event_ids(week) and (_news["at"] == 0 or playing and time.time() - _news["at"] > 60):
-        _news["at"] = time.time()
-        try:
-            IM.save_news(RAW, week, fetch(f"{SITE}/injuries"), sb)
-        except Exception as err:                   # senza notizie restano i segni presi dalle giocate
-            print(f"  notizie infortuni non disponibili: {err}")
+    # notizie sugli infortuni: a partite in corso una volta al minuto, più una alla partenza e una alla fine
+    playing = any(g.get("state") == "in" for g in B.week_game_state(SEASON, week).values())
+    ask = _news["at"] == 0 or (playing or _news["playing"]) and time.time() - _news["at"] > 60
+    if ask:
+        _news.update({"at": time.time(), "playing": playing})
+    hurt_live = IM.live(RAW, sb if B.week_event_ids(week) else {}, squad, fetch if ask else None)
 
     game_state = B.week_game_state(SEASON, week)
     curves, _ = B.espn_curves(week)
@@ -151,7 +151,7 @@ def build_live():
     return {"generatedAt": datetime.now().isoformat(timespec="seconds"), "week": week,
             "lineups": lineups, "rec": rec, "own": {str(k): v for k, v in roster.items()},
             "gameState": game_state, "curves": curves, "games": games,
-            "hurtLive": IM.live(RAW, week, B.week_event_ids(week))}
+            "hurtLive": hurt_live}
 
 
 def live_payload():

@@ -163,48 +163,63 @@
   const HURT = /\b([A-Z]{2,3})-(?:\d+-)?([A-Z][A-Za-z']*\.(?:(?:St\.|Van|De|La) )?[A-Za-z'\-]+(?: (?:Jr|Sr|II|III|IV)\b\.?)?) (was injured during|has returned to)/g;
   const HTEAM = { HST: 'HOU', CLV: 'CLE', BLT: 'BAL', ARZ: 'ARI', LA: 'LAR', WAS: 'WSH', JAC: 'JAX' };
   const ROLES = ['receiver', 'passer', 'rusher', 'kicker', 'scorer'];
-  const newsKind = (t) => (/ruled out|(?:won't|will not|not expected to) return|out for the (?:rest|remainder)/i.test(t) ? 'out'
-    : /(?:questionable|doubtful) to return/i.test(t) ? 'q' : null);
+  const NEWS = [
+    ['nout', /ruled out|downgraded to out|(?:won't|will not|not expected to) return|(?:out|done) for the (?:rest|remainder|day|game|night)/i],
+    ['nq', /(?:questionable|doubtful|uncertain|probable) to return/i],
+    ['nret', /has returned|returned to|re-entered|checked back in|back in (?:the|\w+day's) game|cleared to return/i],
+    ['ninj', /locker room|medical tent|carted|exited|left \w+day|(?:being|was) evaluated|suffered|limped|helped off|shaken up|not on the field/i]];
+  const lastOf = (n) => n.replace(/ (?:Jr|Sr|II|III|IV)\.?$/, '').split(' ').slice(1).join(' ');
+  const newsKind = (t, name) => {
+    if (/\b\d+-\d+ (?:\w+ )?(?:win|loss|tie|victory)/i.test(t) || !t.slice(0, 70).toLowerCase().includes(lastOf(name).toLowerCase())) return null;
+    const k = NEWS.find((x) => x[1].test(t));
+    return k ? k[0] : null;
+  };
   const secOf = (pl) => { const c = (pl.clock || {}).value; return c == null ? null : Math.trunc((((pl.period || {}).number || 1) - 1) * 900 + (900 - c)); };
-  let newsAt = 0;
+  const letters = (t) => t.toLowerCase().replace(/[^a-z]/g, '');
+  const newsBy = {};         // id giocatore -> notizie [ora, titolo]
+  let newsAt = 0, wasPlaying = false;
 
-  async function hurtFrom(sb, week) {
-    const hurt = [], touch = {}, key = 'dwr-injnews-' + week;
-    Object.values(plays).forEach((items) => items.forEach((pl) => {
-      const sec = secOf(pl);
-      if (sec == null) return;
-      (pl.participants || []).forEach((part) => {
-        const m = /\/athletes\/(\d+)/.exec(((part.athlete || {}).$ref) || '');
-        if (m && ROLES.includes(part.type)) (touch[m[1]] = touch[m[1]] || []).push(sec);
+  // squad: id -> { name, team, sick }, le rose della lega
+  async function hurtFrom(sb, squad) {
+    const hurt = [], touch = {}, wall = {}, news = {};
+    (sb.events || []).forEach((e) => {
+      const items = plays[e.id];
+      if (!items) return;
+      const w = items.filter((p) => p.wallclock && secOf(p) != null).map((p) => [Date.parse(p.wallclock), secOf(p)]).sort((a, b) => a[0] - b[0]);
+      if (w.length) ((e.competitions || [{}])[0].competitors || []).forEach((c) => { wall[(c.team || {}).id] = w; });
+      items.forEach((pl) => {
+        const sec = secOf(pl);
+        if (sec == null) return;
+        (pl.participants || []).forEach((part) => {
+          const m = /\/athletes\/(\d+)/.exec(((part.athlete || {}).$ref) || '');
+          if (m && ROLES.includes(part.type)) (touch[m[1]] = touch[m[1]] || []).push(sec);
+        });
+        for (const m of (pl.text || '').matchAll(HURT)) hurt.push([HTEAM[m[1]] || m[1], m[2], sec, m[3].startsWith('was') ? 'inj' : 'ret']);
       });
-      for (const m of (pl.text || '').matchAll(HURT)) hurt.push([HTEAM[m[1]] || m[1], m[2], sec, m[3].startsWith('was') ? 'inj' : 'ret']);
-    }));
-    let news = {};
-    try { news = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    });
+    const mine = Object.entries(squad).filter(([, x]) => wall[x.team]);
     const playing = (sb.events || []).some((e) => ((((e.competitions || [{}])[0].status || {}).type) || {}).state === 'in');
-    // ESPN tiene solo l'ultima notizia di ogni giocatore: si conservano quelle già viste
-    if (Object.keys(plays).length && (!newsAt || (playing && Date.now() - newsAt > 60000))) {
+    // notizie di chi risulta acciaccato: una volta al minuto a partite in corso, più una all'apertura e una alla fine
+    if (mine.length && (!newsAt || ((playing || wasPlaying) && Date.now() - newsAt > 60000))) {
       newsAt = Date.now();
-      try {
-        const walls = {};
-        (sb.events || []).forEach((e) => {
-          const w = (plays[e.id] || []).filter((p) => p.wallclock && secOf(p) != null).map((p) => [Date.parse(p.wallclock), secOf(p)]).sort((a, b) => a[0] - b[0]);
-          if (w.length) ((e.competitions || [{}])[0].competitors || []).forEach((c) => { walls[(c.team || {}).id] = w; });
-        });
-        ((await getJSON(`${SITE}/injuries`)).injuries || []).forEach((team) => {
-          const w = walls[team.id];
-          if (!w) return;
-          (team.injuries || []).forEach((i) => {
-            const text = (i.shortComment || '').slice(0, 160), kind = newsKind(i.shortComment || '');
-            const id = (/\/id\/(\d+)/.exec(JSON.stringify((i.athlete || {}).links || [])) || [])[1], ts = Date.parse(i.date);
-            if (!kind || !id || !(ts >= w[0][0] && ts <= w[w.length - 1][0] + 900000)) return;
-            const l = news[id] = news[id] || [];
-            if (!l.some((x) => x[1] === kind && x[2] === text)) l.push([(w.find((x) => x[0] >= ts) || w[w.length - 1])[1], kind, text]);
-          });
-        });
-        try { localStorage.setItem(key, JSON.stringify(news)); } catch (e) {}
-      } catch (err) { /* senza notizie restano i segni presi dalle giocate */ }
+      wasPlaying = playing;
+      const names = new Set(hurt.map((h) => letters(h[1].slice(h[1].indexOf('.') + 1).replace(/ (?:Jr|Sr|II|III|IV)\.?$/, ''))));
+      await Promise.all(mine.filter(([, x]) => x.sick || names.has(letters(lastOf(x.name)))).map(async ([id]) => {
+        try {
+          const f = await getJSON(`https://site.api.espn.com/apis/fantasy/v2/games/ffl/news/players?days=5&limit=30&playerId=${id}`);
+          newsBy[id] = (f.feed || []).filter((x) => x.type === 'Rotowire' && x.published).map((x) => [x.published, x.headline || '']);
+        } catch (err) { /* senza notizie restano i segni presi dalle giocate */ }
+      }));
     }
+    mine.forEach(([id, x]) => {
+      const w = wall[x.team], end = w[w.length - 1];
+      const l = (newsBy[id] || []).map(([at, text]) => {
+        const k = newsKind(text, x.name), ts = Date.parse(at);
+        if (!k || ts < w[0][0] || ts > end[0] + (k === 'nout' ? 900000 : 0)) return null;
+        return [(w.find((q) => q[0] >= ts) || end)[1], k, text.slice(0, 170)];
+      }).filter(Boolean);
+      if (l.length) news[id] = l;
+    });
     return { hurt, touch, news };
   }
 
@@ -263,11 +278,12 @@
     const season = T.season || new Date().getFullYear();
     const lg = await getJSON(`${ESPN}/seasons/${season}/segments/0/leagues/${LEAGUE}?view=mTeam&view=mRoster`);
     const week = lg.scoringPeriodId || 1;
-    const lineups = {}, own = {}, rec = {};
+    const lineups = {}, own = {}, rec = {}, squad = {};
     lg.teams.forEach((t) => {
       const rows = ((t.roster || {}).entries || []).map((e) => {
         own[e.playerId] = t.id;
         const pl = (e.playerPoolEntry || {}).player || {};
+        squad[e.playerId] = { name: pl.fullName || '', team: pl.proTeamId, sick: !['ACTIVE', 'NORMAL', undefined, null].includes(pl.injuryStatus) };
         const stats = pl.stats || [];
         const pick = (src) => { const s = stats.find((x) => x.scoringPeriodId === week && x.statSourceId === src); return s ? s.appliedTotal : null; };
         return { id: e.playerId, slot: SLOT[e.lineupSlotId] || '?', starter: ![20, 21].includes(e.lineupSlotId),
@@ -295,7 +311,7 @@
       generatedAt: new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19),
       week, builtWeek, lineups, rec, own,
       gameState: gameStateFrom(sb), curves: curvesFrom(week), games: gamesFrom(sb, week),
-      hurtLive: await hurtFrom(sb, week),
+      hurtLive: await hurtFrom(sb, squad),
     };
   }
 

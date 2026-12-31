@@ -129,7 +129,8 @@ schede da spostare in Altri numeri. Gli indirizzi delle sezioni (`#lineup`, `#wa
 pagina e scorrono fin lì; quelli delle pagine tolte (`OLD`) portano alla sezione che le sostituisce.
 
 **Infortuni nel grafico dei punti** (`scripts/injury_marks.py`): INF, Q, ✓ e OUT vengono dal testo delle giocate
-e dalle notizie ESPN, con l'ora tradotta in minuto di gioco. Le stesse regole stanno in `web/live.js` per il
+e dall'archivio notizie per giocatore di ESPN fantasy (tutta la stagione, in `data/raw/espn_playernews.json`), con
+l'ora tradotta in minuto di gioco. Le stesse regole stanno in `web/live.js` per il
 sito senza server: vanno cambiate insieme.
 
 **Perché di ogni libero** (`web/parts/pZ_moves.html`, `window.DWR_WHY`): chi propone un giocatore da
