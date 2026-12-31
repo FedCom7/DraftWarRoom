@@ -224,7 +224,7 @@ function curveChart(){
       const gap=off!=null&&Math.abs(off-mine)>=0.5;
       return`<span><i style="background:${SELCOL[i%SELCOL.length]}"></i>${esc(s.p?s.p.name:s.id)} · ${n1(off!=null?off:mine)} punti${st.state==='in'?` <b style="color:var(--live)">in campo ${esc(st.detail||'')}</b>`:st.state==='pre'?' · non ha ancora giocato':''}${gap?` <span style="color:#5C6874">(curva ${n1(mine)})</span>`:''}</span>`}).join('')
     +'<span style="color:#5C6874">pallini grandi: touchdown · tratteggio: partita non iniziata · la curva è ricostruita dalle giocate</span>';
-  const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?240:130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
+  const W=window.DWRC?window.DWRC.wOf(wrap,880):880,H=sel.length?(W<600?340:460):130,L=40,R=86,T=16,B=32;   // margine destro per le etichette
   const maxY=Math.max(12,...sel.flatMap(s=>s.c.map(e=>e[1])))*1.1;
   const maxX=Math.max(3600,...sel.flatMap(s=>s.c.map(e=>e[0])));
   const x=v=>L+v/maxX*(W-L-R),y=v=>H-B-Math.max(0,v)/maxY*(H-B-T);
@@ -235,7 +235,7 @@ function curveChart(){
     g+=`<text x="${x(sec).toFixed(1)}" y="${H-B+14}" fill="#7C8996" font-size="9" text-anchor="middle">${sec/60}'</text>`;
   });
   ['1°','2°','3°','4°'].forEach((q,i)=>{g+=`<text x="${x(900*i+450).toFixed(1)}" y="${T-4}" fill="#4F5C6B" font-size="9" text-anchor="middle">${q} quarto</text>`});
-  for(let i=0;i<=3;i++){const v=maxY*i/3;g+=`<line x1="${L}" y1="${y(v).toFixed(1)}" x2="${W-R}" y2="${y(v).toFixed(1)}" stroke="#141C25"/><text x="${L-6}" y="${(y(v)+3).toFixed(1)}" fill="#7C8996" font-size="9" text-anchor="end">${n0(v)}</text>`}
+  for(let i=0;i<=5;i++){const v=maxY*i/5;g+=`<line x1="${L}" y1="${y(v).toFixed(1)}" x2="${W-R}" y2="${y(v).toFixed(1)}" stroke="#141C25"/><text x="${L-6}" y="${(y(v)+3).toFixed(1)}" fill="#7C8996" font-size="9" text-anchor="end">${n0(v)}</text>`}
   if(!sel.length){
     g+=`<text x="${W/2}" y="${H/2}" fill="#4F5C6B" font-size="12" text-anchor="middle">${any?'Clicca un punteggio, o il nome di una squadra, per disegnare le partite':'Le curve compaiono quando iniziano le partite. Con ◀ in alto vedi le giornate passate'}</text>`;
   }
